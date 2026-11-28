@@ -279,18 +279,44 @@ export const RiderAppView: React.FC<{ openAuth: () => void }> = ({ openAuth }) =
 
   if (!user) {
     return (
-      <div className="max-w-2xl mx-auto px-4 py-16 text-center space-y-4">
-        <BrandLogo variant="horizontal" size="large" className="mx-auto" />
-        <h3 className="font-black text-slate-900 text-xl">EveryBazaar Delivery Partner App</h3>
-        <p className="text-xs text-slate-500 max-w-sm mx-auto font-medium">
-          Sign in or register as a delivery rider in Indore to accept neighbourhood deliveries, earn per-trip payouts and get weekly settlements.
-        </p>
-        <button
-          onClick={openAuth}
-          className="px-6 py-3 bg-[#0B1F3A] hover:bg-[#071324] text-white rounded-2xl text-xs font-black shadow-md transition active:scale-95"
-        >
-          Partner Sign In
-        </button>
+      <div className="max-w-lg mx-auto px-4 py-12 sm:py-16">
+        <div className="bg-white rounded-3xl border border-slate-200/90 p-8 sm:p-10 shadow-card text-center space-y-5">
+          {/* Official EveryBazaar Brand Lockup */}
+          <div className="flex flex-col items-center justify-center gap-3">
+            <div className="flex items-center justify-center gap-3">
+              <BrandLogo variant="symbol" size={52} className="rounded-2xl shadow-xs shrink-0" />
+              <div className="text-left">
+                <div className="text-2xl font-black tracking-tight leading-none">
+                  <span className="text-[#0B1F3B]">Every</span>
+                  <span className="text-[#F5B82E]">Bazaar</span>
+                </div>
+                <p className="text-[11px] font-bold text-slate-500 mt-1">
+                  Shop more. Save more. Live better.
+                </p>
+              </div>
+            </div>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-[10px] font-black uppercase tracking-wider text-amber-900">
+              <Bike className="w-3.5 h-3.5 text-amber-600" />
+              <span>Delivery Partner Portal</span>
+            </span>
+          </div>
+
+          <div className="space-y-2 pt-1">
+            <h2 className="font-black text-slate-900 text-xl sm:text-2xl tracking-tight">
+              EveryBazaar Delivery Partner App
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-500 max-w-sm mx-auto font-medium leading-relaxed">
+              Sign in or register as a delivery rider in Indore to accept neighbourhood deliveries, earn per-trip payouts and get weekly settlements.
+            </p>
+          </div>
+
+          <button
+            onClick={openAuth}
+            className="w-full sm:w-auto px-8 py-3.5 bg-[#0B1F3A] hover:bg-[#071324] text-white rounded-2xl text-xs font-black shadow-md transition active:scale-95"
+          >
+            Partner Sign In
+          </button>
+        </div>
       </div>
     );
   }

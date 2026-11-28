@@ -347,11 +347,13 @@ app.get('/api/categories/:slug/products', async (c) => {
 
     const where: any = {
       isAvailable: true,
-      OR: [
-        { categoryId: { in: targetIds } },
-        { subcategoryId: { in: targetIds } },
-        { category: { contains: category.name } }
-      ]
+      OR: subcategory
+        ? [{ categoryId: { in: targetIds } }, { subcategoryId: { in: targetIds } }]
+        : [
+            { categoryId: { in: targetIds } },
+            { subcategoryId: { in: targetIds } },
+            { category: { contains: category.name } }
+          ]
     };
 
     if (brand && brand !== 'all') where.brand = brand;
@@ -407,7 +409,7 @@ app.get('/api/customer/stores', async (c) => {
       where,
       include: {
         products: {
-          take: 50,
+          take: 250,
           where: { isAvailable: true }
         }
       },
@@ -495,6 +497,166 @@ app.get('/api/customer/products/:id', async (c) => {
     return c.json({ product });
   } catch (err: any) {
     return c.json({ error: 'Failed to fetch product', message: err.message }, 500);
+  }
+});
+
+// CUSTOMER: Get Active Cart
+app.get('/api/customer/cart', authMiddleware, async (c) => {
+  const prisma = c.get('prisma');
+  const user = c.get('user')!;
+  const MIN_MOV_PAISE = 29900;
+
+  try {
+    let cart = await prisma.cart.findFirst({
+      where: { userId: user.id },
+      include: {
+        store: true,
+        items: {
+          include: {
+            product: {
+              include: { store: true }
+            }
+          }
+        }
+      }
+    });
+
+    if (!cart) {
+      cart = await prisma.cart.create({
+        data: { userId: user.id },
+        include: {
+          store: true,
+          items: {
+            include: {
+              product: {
+                include: { store: true }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    const subtotalPaise = cart.items.reduce((sum: number, item: any) => sum + item.unitPricePaise * item.quantity, 0);
+    const shortfallPaise = Math.max(0, MIN_MOV_PAISE - subtotalPaise);
+    const meetsMinimumOrderValue = subtotalPaise >= MIN_MOV_PAISE;
+
+    return c.json({
+      cart,
+      subtotalPaise,
+      minimumOrderValuePaise: MIN_MOV_PAISE,
+      meetsMinimumOrderValue,
+      shortfallPaise
+    });
+  } catch (err: any) {
+    return c.json({ error: 'Failed to fetch cart', message: err.message }, 500);
+  }
+});
+
+// CUSTOMER: Add or Update Cart Item
+app.post('/api/customer/cart/items', authMiddleware, async (c) => {
+  const prisma = c.get('prisma');
+  const user = c.get('user')!;
+
+  try {
+    const body = await c.req.json();
+    const { storeId, productId, quantity } = body;
+    if (!productId || typeof quantity !== 'number' || quantity < 0) {
+      return c.json({ error: 'Invalid cart item payload' }, 400);
+    }
+
+    const product = await prisma.product.findUnique({ where: { id: productId } });
+    if (!product) {
+      return c.json({ error: 'Product not found' }, 404);
+    }
+
+    const resolvedStoreId = storeId || product.storeId;
+
+    let cart = await prisma.cart.findFirst({ where: { userId: user.id } });
+    if (!cart) {
+      cart = await prisma.cart.create({
+        data: { userId: user.id, storeId: resolvedStoreId }
+      });
+    } else if (!cart.storeId && quantity > 0) {
+      await prisma.cart.update({
+        where: { id: cart.id },
+        data: { storeId: resolvedStoreId }
+      });
+    }
+
+    const existingItem = await prisma.cartItem.findFirst({
+      where: { cartId: cart.id, productId }
+    });
+
+    if (quantity === 0) {
+      if (existingItem) {
+        await prisma.cartItem.delete({ where: { id: existingItem.id } });
+      }
+      const remainingCount = await prisma.cartItem.count({ where: { cartId: cart.id } });
+      if (remainingCount === 0) {
+        await prisma.cart.update({ where: { id: cart.id }, data: { storeId: null } });
+      }
+    } else if (existingItem) {
+      await prisma.cartItem.update({
+        where: { id: existingItem.id },
+        data: { quantity, unitPricePaise: product.pricePaise }
+      });
+    } else {
+      await prisma.cartItem.create({
+        data: {
+          cartId: cart.id,
+          productId,
+          quantity,
+          unitPricePaise: product.pricePaise
+        }
+      });
+    }
+
+    const updatedCart = await prisma.cart.findUnique({
+      where: { id: cart.id },
+      include: {
+        store: true,
+        items: {
+          include: {
+            product: { include: { store: true } }
+          }
+        }
+      }
+    });
+
+    return c.json({ message: 'Cart updated', cart: updatedCart });
+  } catch (err: any) {
+    return c.json({ error: 'Failed to update cart', message: err.message }, 500);
+  }
+});
+
+// CUSTOMER: Remove Cart Item
+app.delete('/api/customer/cart/items/:itemId', authMiddleware, async (c) => {
+  const prisma = c.get('prisma');
+  const itemId = c.req.param('itemId');
+
+  try {
+    await prisma.cartItem.delete({ where: { id: itemId } });
+    return c.json({ message: 'Item removed from cart' });
+  } catch (err: any) {
+    return c.json({ error: 'Failed to remove cart item', message: err.message }, 500);
+  }
+});
+
+// CUSTOMER: Clear Cart
+app.delete('/api/customer/cart', authMiddleware, async (c) => {
+  const prisma = c.get('prisma');
+  const user = c.get('user')!;
+
+  try {
+    const cart = await prisma.cart.findFirst({ where: { userId: user.id } });
+    if (cart) {
+      await prisma.cartItem.deleteMany({ where: { cartId: cart.id } });
+      await prisma.cart.update({ where: { id: cart.id }, data: { storeId: null } });
+    }
+    return c.json({ message: 'Cart cleared' });
+  } catch (err: any) {
+    return c.json({ error: 'Failed to clear cart', message: err.message }, 500);
   }
 });
 
