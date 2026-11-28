@@ -84,11 +84,13 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const [showNotifications, setShowNotifications] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
+  const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSearchExpandedMobile, setIsSearchExpandedMobile] = useState(false);
 
   const notifRef = useRef<HTMLDivElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
+  const moreMenuRef = useRef<HTMLDivElement>(null);
 
   // Close menus on click outside
   useEffect(() => {
@@ -98,6 +100,9 @@ export const Navbar: React.FC<NavbarProps> = ({
       }
       if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
         setShowUserMenu(false);
+      }
+      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {
+        setShowMoreMenu(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -134,16 +139,16 @@ export const Navbar: React.FC<NavbarProps> = ({
   const isProvider = user?.role === 'PROVIDER' || isAdmin;
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/90 shadow-2xs">
+    <header className="sticky top-0 z-40 w-full max-w-[100vw] bg-white/95 backdrop-blur-md border-b border-slate-200/90 shadow-2xs">
       {/* ============================================================ */}
       {/* 1. PRIMARY TOP NAVIGATION ROW (DESKTOP & TABLET HIERARCHY)   */}
       {/* ============================================================ */}
-      <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-18 sm:h-20 gap-3">
+      <div className="w-full max-w-[1480px] mx-auto px-3 sm:px-5 lg:px-6">
+        <div className="flex items-center justify-between h-16 sm:h-18 lg:h-20 gap-2 lg:gap-3 min-w-0">
           {/* --- LEFT: LOGO, BRAND & INDORE BADGE --- */}
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2 shrink-0 min-w-0">
             <div
-              className="flex items-center gap-2 cursor-pointer group"
+              className="flex items-center gap-1.5 sm:gap-2 cursor-pointer group shrink-0"
               onClick={() => {
                 if (onNavigateHome) onNavigateHome();
                 if (discoveryMode === 'shop') setCurrentTab('customer');
@@ -153,93 +158,95 @@ export const Navbar: React.FC<NavbarProps> = ({
               title="EveryBazaar — Shop more. Save more. Live better."
             >
               {/* Desktop / Large Screen: Clean Compact Header Logo */}
-              <div className="hidden sm:flex items-center gap-2">
+              <div className="hidden sm:flex items-center gap-1.5 lg:gap-2">
                 <BrandLogo
                   variant="compact"
                   size="medium"
-                  className="h-10 sm:h-11 w-auto group-hover:scale-[1.02] transition-transform"
+                  className="h-9 lg:h-10 min-[1440px]:h-11 w-auto group-hover:scale-[1.02] transition-transform"
                 />
-                <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-50 text-amber-900 border border-amber-300 shadow-2xs self-center">
+                <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-50 text-amber-900 border border-amber-300 shadow-2xs self-center shrink-0">
                   Indore
                 </span>
               </div>
 
-              {/* Mobile: Official EveryBazaar Symbol Badge with Indore Pill */}
-              <div className="flex sm:hidden items-center gap-1.5 shrink-0">
+              {/* Mobile: Official EveryBazaar Symbol Badge */}
+              <div className="flex sm:hidden items-center gap-1 shrink-0">
                 <BrandLogo
                   variant="symbol"
                   size="small"
                   className="h-8 w-8 shrink-0 group-hover:scale-105 transition-transform"
                 />
-                <span className="text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-900 border border-amber-300 shrink-0">
-                  Indore
-                </span>
               </div>
             </div>
           </div>
 
           {/* --- CENTRE: PRIMARY DISCOVERY MODE PILL SEGMENT --- */}
-          {/* Shop | Pharmacy | Services | Delivery Partner */}
+          {/* Desktop >= 1024px (lg): Primary modes + More dropdown on 1024-1439px, full row on >= 1440px */}
           <nav
             aria-label="Primary Discovery Modes"
-            className="hidden md:flex items-center bg-slate-100 p-1 rounded-2xl border border-slate-200 shadow-2xs shrink-0"
+            className="hidden lg:flex items-center bg-slate-100 p-1 rounded-2xl border border-slate-200 shadow-2xs shrink-0"
           >
             <button
               onClick={() => {
+                if (onNavigateHome) onNavigateHome();
                 setDiscoveryMode('shop');
                 setCurrentTab('customer');
               }}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black transition-all ${
+              className={`flex items-center gap-1 px-2 2xl:px-2.5 py-1.5 rounded-xl text-xs font-black whitespace-nowrap transition-all ${
                 discoveryMode === 'shop'
                   ? 'bg-amber-400 text-slate-950 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'
               }`}
             >
-              <ShoppingBag className="w-3.5 h-3.5" />
+              <ShoppingBag className="w-3.5 h-3.5 shrink-0" />
               <span>Shop</span>
             </button>
 
             <button
               onClick={() => {
+                if (onNavigateHome) onNavigateHome();
                 setDiscoveryMode('pharmacy');
                 if (setPharmacyTab) setPharmacyTab('explore');
               }}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black transition-all ${
+              className={`flex items-center gap-1 px-2 2xl:px-2.5 py-1.5 rounded-xl text-xs font-black whitespace-nowrap transition-all ${
                 discoveryMode === 'pharmacy'
                   ? 'bg-amber-400 text-slate-950 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'
               }`}
             >
-              <HeartPulse className="w-3.5 h-3.5" />
+              <HeartPulse className="w-3.5 h-3.5 shrink-0" />
               <span>Pharmacy</span>
             </button>
 
             <button
               onClick={() => {
+                if (onNavigateHome) onNavigateHome();
                 setDiscoveryMode('services');
                 setServicesTab('explore');
               }}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black transition-all ${
+              className={`flex items-center gap-1 px-2 2xl:px-2.5 py-1.5 rounded-xl text-xs font-black whitespace-nowrap transition-all ${
                 discoveryMode === 'services'
                   ? 'bg-amber-400 text-slate-950 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'
               }`}
             >
-              <Wrench className="w-3.5 h-3.5" />
+              <Wrench className="w-3.5 h-3.5 shrink-0" />
               <span>Services</span>
             </button>
 
+            {/* Full row items visible directly at >= 1440px */}
             <button
               onClick={() => {
+                if (onNavigateHome) onNavigateHome();
                 setDiscoveryMode('rider');
               }}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black transition-all ${
+              className={`hidden min-[1440px]:flex items-center gap-1 px-2 2xl:px-2.5 py-1.5 rounded-xl text-xs font-black whitespace-nowrap transition-all ${
                 discoveryMode === 'rider'
                   ? 'bg-amber-400 text-slate-950 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'
               }`}
             >
-              <Bike className="w-3.5 h-3.5" />
+              <Bike className="w-3.5 h-3.5 shrink-0" />
               <span>Delivery Partner</span>
             </button>
 
@@ -248,64 +255,130 @@ export const Navbar: React.FC<NavbarProps> = ({
                 if (onNavigateWholesale) onNavigateWholesale();
                 else setDiscoveryMode('wholesale');
               }}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black transition-all ${
+              className={`hidden min-[1440px]:flex items-center gap-1 px-2 2xl:px-2.5 py-1.5 rounded-xl text-xs font-black whitespace-nowrap transition-all ${
                 discoveryMode === 'wholesale'
                   ? 'bg-[#0B1F3B] text-amber-400 shadow-xs'
                   : 'text-slate-700 hover:text-slate-900 hover:bg-slate-200/50'
               }`}
             >
-              <Briefcase className="w-3.5 h-3.5" />
+              <Briefcase className="w-3.5 h-3.5 shrink-0" />
               <span>WHOLESALE</span>
             </button>
 
             {onNavigateApps && (
               <button
                 onClick={onNavigateApps}
-                className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-black text-indigo-700 hover:bg-indigo-50 transition-all"
+                className="hidden min-[1440px]:flex items-center gap-1 px-2 py-1.5 rounded-xl text-xs font-black whitespace-nowrap text-indigo-700 hover:bg-indigo-50 transition-all"
               >
                 <span>Download Apps</span>
               </button>
             )}
+
+            {/* Compact "More" Menu on 1024px–1439px so desktop never overflows */}
+            <div className="relative min-[1440px]:hidden" ref={moreMenuRef}>
+              <button
+                type="button"
+                onClick={() => setShowMoreMenu(!showMoreMenu)}
+                className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-black whitespace-nowrap transition-all ${
+                  discoveryMode === 'rider' || discoveryMode === 'wholesale'
+                    ? 'bg-[#0B1F3B] text-amber-400 shadow-xs'
+                    : 'text-slate-700 hover:text-slate-900 hover:bg-slate-200/50'
+                }`}
+                aria-expanded={showMoreMenu}
+              >
+                <span>
+                  {discoveryMode === 'wholesale'
+                    ? 'WHOLESALE'
+                    : discoveryMode === 'rider'
+                    ? 'Delivery Partner'
+                    : 'More'}
+                </span>
+                <ChevronDown className="w-3.5 h-3.5" />
+              </button>
+
+              {showMoreMenu && (
+                <div className="absolute right-0 mt-2 w-52 bg-white rounded-2xl shadow-xl border border-slate-200 p-1.5 z-50 space-y-1">
+                  <button
+                    onClick={() => {
+                      if (onNavigateHome) onNavigateHome();
+                      setDiscoveryMode('rider');
+                      setShowMoreMenu(false);
+                    }}
+                    className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-2 ${
+                      discoveryMode === 'rider' ? 'bg-amber-100 text-slate-950' : 'text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    <Bike className="w-4 h-4 text-slate-600" />
+                    <span>Delivery Partner</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      if (onNavigateWholesale) onNavigateWholesale();
+                      else setDiscoveryMode('wholesale');
+                      setShowMoreMenu(false);
+                    }}
+                    className={`w-full text-left px-3 py-2 rounded-xl text-xs font-black flex items-center gap-2 ${
+                      discoveryMode === 'wholesale' ? 'bg-[#0B1F3B] text-amber-400' : 'text-slate-800 hover:bg-slate-100'
+                    }`}
+                  >
+                    <Briefcase className="w-4 h-4" />
+                    <span>WHOLESALE</span>
+                  </button>
+                  {onNavigateApps && (
+                    <button
+                      onClick={() => {
+                        onNavigateApps();
+                        setShowMoreMenu(false);
+                      }}
+                      className="w-full text-left px-3 py-2 rounded-xl text-xs font-black flex items-center gap-2 text-indigo-700 hover:bg-indigo-50"
+                    >
+                      <Sparkles className="w-4 h-4 text-indigo-600" />
+                      <span>Download Apps</span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
           </nav>
 
           {/* --- RIGHT: LOCATION, SEARCH, NOTIFICATIONS, CART, ACCOUNT --- */}
-          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-1.5 lg:gap-2 min-w-0 shrink">
             {/* Compact Location Pill */}
             <button
               type="button"
               onClick={() => setIsLocationModalOpen(true)}
-              className="flex items-center gap-1.5 sm:gap-2 bg-slate-100/90 hover:bg-slate-200/80 border border-slate-200 transition rounded-2xl px-2.5 sm:px-3 py-2 text-left shrink-0 max-w-[130px] sm:max-w-[180px] group cursor-pointer"
+              className="flex items-center gap-1 sm:gap-1.5 bg-slate-100/90 hover:bg-slate-200/80 border border-slate-200 transition rounded-2xl px-1.5 sm:px-2 py-1.5 text-left shrink-0 max-w-[96px] sm:max-w-[120px] 2xl:max-w-[140px] group cursor-pointer"
               title="Change Indore Locality"
             >
-              <div className="w-7 h-7 rounded-xl bg-forest-800 text-amber-300 flex items-center justify-center shrink-0">
-                <MapPin className="w-3.5 h-3.5" />
+              <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-xl bg-forest-800 text-amber-300 flex items-center justify-center shrink-0">
+                <MapPin className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
               </div>
-              <div className="truncate text-left">
-                <span className="text-[10px] font-black uppercase text-forest-800 block truncate leading-none">
+              <div className="truncate text-left min-w-0">
+                <span className="text-[9px] sm:text-[10px] font-black uppercase text-forest-800 block truncate leading-none">
                   {etaText}
                 </span>
-                <span className="font-bold text-slate-900 text-xs block truncate mt-0.5">
+                <span className="font-bold text-slate-900 text-[10px] sm:text-xs block truncate mt-0.5">
                   {localityName}
                 </span>
               </div>
-              <ChevronDown className="w-3 h-3 text-slate-400 shrink-0 group-hover:text-slate-700" />
+              <ChevronDown className="w-3 h-3 text-slate-400 shrink-0 group-hover:text-slate-700 hidden sm:block" />
             </button>
 
-            {/* Desktop Search Input */}
+            {/* Flexible Desktop Search Input (visible at >= 1280px, gracefully shrinks) */}
             {setSearchQuery && (
-              <div className="hidden xl:flex items-center relative w-56 2xl:w-64">
+              <div className="hidden xl:flex items-center relative flex-1 min-w-[100px] w-28 min-[1440px]:w-32 2xl:w-44 max-w-[200px]">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3" />
                 <input
                   type="text"
                   placeholder={discoveryMode === 'shop' ? 'Search groceries...' : discoveryMode === 'pharmacy' ? 'Search medicines...' : 'Search services...'}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-9 pr-7 py-2 text-xs bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-amber-500 font-medium transition"
+                  className="w-full pl-8 pr-6 py-2 text-xs bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-amber-500 font-medium transition min-w-0"
                 />
                 {searchQuery && (
                   <button
                     onClick={() => setSearchQuery('')}
-                    className="absolute right-2.5 text-slate-400 hover:text-slate-600"
+                    className="absolute right-2 text-slate-400 hover:text-slate-600"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -314,15 +387,15 @@ export const Navbar: React.FC<NavbarProps> = ({
             )}
 
             {/* Notification Bell */}
-            <div className="relative" ref={notifRef}>
+            <div className="relative shrink-0" ref={notifRef}>
               <button
                 onClick={() => setShowNotifications(!showNotifications)}
-                className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-slate-100 hover:bg-slate-200/70 border border-slate-200/60 flex items-center justify-center text-slate-600 hover:text-slate-900 transition relative"
+                className="w-8 h-8 sm:w-9 sm:h-9 rounded-2xl bg-slate-100 hover:bg-slate-200/70 border border-slate-200/60 flex items-center justify-center text-slate-600 hover:text-slate-900 transition relative"
                 title="Notifications"
                 aria-label="Notifications"
               >
                 <Bell className="w-4 h-4" />
-                <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-amber-500"></span>
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-amber-500"></span>
               </button>
 
               {showNotifications && (
@@ -366,12 +439,12 @@ export const Navbar: React.FC<NavbarProps> = ({
             {discoveryMode === 'shop' && (
               <button
                 onClick={openCart}
-                className="relative flex items-center gap-1.5 sm:gap-2 bg-slate-900 hover:bg-slate-950 text-white px-3 sm:px-4 py-2 sm:py-2.5 rounded-2xl font-black text-xs transition shadow-sm hover:shadow-md active:scale-95 shrink-0"
+                className="relative flex items-center gap-1 sm:gap-1.5 bg-slate-900 hover:bg-slate-950 text-white px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-2xl font-black text-xs transition shadow-sm hover:shadow-md active:scale-95 shrink-0"
               >
-                <ShoppingBag className="w-4 h-4 text-amber-400" />
+                <ShoppingBag className="w-4 h-4 text-amber-400 shrink-0" />
                 <span className="hidden sm:inline">Cart</span>
                 {cartCount > 0 && (
-                  <span className="bg-amber-500 text-slate-950 text-[11px] font-black px-1.5 py-0.5 rounded-full">
+                  <span className="bg-amber-500 text-slate-950 text-[10px] font-black px-1.5 py-0.5 rounded-full">
                     {cartCount}
                   </span>
                 )}
@@ -379,26 +452,26 @@ export const Navbar: React.FC<NavbarProps> = ({
             )}
 
             {/* Account / User Menu Dropdown */}
-            <div className="relative" ref={userMenuRef}>
+            <div className="relative shrink-0" ref={userMenuRef}>
               {user ? (
                 <button
                   onClick={() => setShowUserMenu(!showUserMenu)}
-                  className="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-2xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-bold transition"
+                  className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-2xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-bold transition"
                 >
-                  <div className="w-6 h-6 rounded-full bg-forest-800 text-amber-300 flex items-center justify-center text-[10px] font-black">
+                  <div className="w-6 h-6 rounded-full bg-forest-800 text-amber-300 flex items-center justify-center text-[10px] font-black shrink-0">
                     {user.name ? user.name.charAt(0).toUpperCase() : 'U'}
                   </div>
-                  <span className="max-w-[70px] sm:max-w-[100px] truncate text-slate-900 text-left hidden sm:inline">
+                  <span className="max-w-[65px] xl:max-w-[75px] 2xl:max-w-[95px] truncate text-slate-900 text-left hidden sm:inline">
                     {user.name}
                   </span>
-                  <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                  <ChevronDown className="w-3 h-3 text-slate-400 shrink-0" />
                 </button>
               ) : (
                 <button
                   onClick={openAuth}
-                  className="flex items-center gap-1.5 px-3 sm:px-4 py-2 sm:py-2.5 text-xs font-black border border-slate-300 hover:border-slate-900 text-slate-900 rounded-2xl transition bg-white shadow-2xs active:scale-95 shrink-0"
+                  className="flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-xs font-black border border-slate-300 hover:border-slate-900 text-slate-900 rounded-2xl transition bg-white shadow-2xs active:scale-95 shrink-0"
                 >
-                  <User className="w-4 h-4 text-slate-500" />
+                  <User className="w-4 h-4 text-slate-500 shrink-0" />
                   <span>Sign In</span>
                 </button>
               )}
@@ -522,16 +595,105 @@ export const Navbar: React.FC<NavbarProps> = ({
               )}
             </div>
 
-            {/* Mobile Menu Hamburger */}
+            {/* Tablet & Mobile Menu Hamburger (< 1024px) */}
             <button
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className="md:hidden w-9 h-9 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-700"
+              className="lg:hidden w-8 h-8 sm:w-9 sm:h-9 rounded-2xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700 shrink-0"
               aria-label="Toggle navigation menu"
+              aria-expanded={isMobileMenuOpen}
             >
-              <Menu className="w-4 h-4" />
+              {isMobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
             </button>
           </div>
         </div>
+
+        {/* Tablet & Mobile Navigation Drawer (< 1024px) */}
+        {isMobileMenuOpen && (
+          <div className="lg:hidden pb-3 pt-1 border-t border-slate-100 space-y-1.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              <button
+                onClick={() => {
+                  if (onNavigateHome) onNavigateHome();
+                  setDiscoveryMode('shop');
+                  setCurrentTab('customer');
+                  setIsMobileMenuOpen(false);
+                }}
+                className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-black border ${
+                  discoveryMode === 'shop' ? 'bg-amber-400 border-amber-500 text-slate-950' : 'bg-slate-50 border-slate-200 text-slate-700'
+                }`}
+              >
+                <ShoppingBag className="w-4 h-4" />
+                <span>Shop</span>
+              </button>
+              <button
+                onClick={() => {
+                  if (onNavigateHome) onNavigateHome();
+                  setDiscoveryMode('pharmacy');
+                  if (setPharmacyTab) setPharmacyTab('explore');
+                  setIsMobileMenuOpen(false);
+                }}
+                className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-black border ${
+                  discoveryMode === 'pharmacy' ? 'bg-amber-400 border-amber-500 text-slate-950' : 'bg-slate-50 border-slate-200 text-slate-700'
+                }`}
+              >
+                <HeartPulse className="w-4 h-4" />
+                <span>Pharmacy</span>
+              </button>
+              <button
+                onClick={() => {
+                  if (onNavigateHome) onNavigateHome();
+                  setDiscoveryMode('services');
+                  setServicesTab('explore');
+                  setIsMobileMenuOpen(false);
+                }}
+                className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-black border ${
+                  discoveryMode === 'services' ? 'bg-amber-400 border-amber-500 text-slate-950' : 'bg-slate-50 border-slate-200 text-slate-700'
+                }`}
+              >
+                <Wrench className="w-4 h-4" />
+                <span>Services</span>
+              </button>
+              <button
+                onClick={() => {
+                  if (onNavigateHome) onNavigateHome();
+                  setDiscoveryMode('rider');
+                  setIsMobileMenuOpen(false);
+                }}
+                className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-black border ${
+                  discoveryMode === 'rider' ? 'bg-amber-400 border-amber-500 text-slate-950' : 'bg-slate-50 border-slate-200 text-slate-700'
+                }`}
+              >
+                <Bike className="w-4 h-4" />
+                <span>Delivery Partner</span>
+              </button>
+              <button
+                onClick={() => {
+                  if (onNavigateWholesale) onNavigateWholesale();
+                  else setDiscoveryMode('wholesale');
+                  setIsMobileMenuOpen(false);
+                }}
+                className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-black border ${
+                  discoveryMode === 'wholesale' ? 'bg-[#0B1F3B] border-[#0B1F3B] text-amber-400' : 'bg-slate-50 border-slate-200 text-slate-800'
+                }`}
+              >
+                <Briefcase className="w-4 h-4" />
+                <span>WHOLESALE</span>
+              </button>
+              {onNavigateApps && (
+                <button
+                  onClick={() => {
+                    onNavigateApps();
+                    setIsMobileMenuOpen(false);
+                  }}
+                  className="flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-black border bg-indigo-50 border-indigo-200 text-indigo-800"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  <span>Download Apps</span>
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Mobile Search Row (if search query enabled) */}
         {setSearchQuery && (
@@ -567,8 +729,8 @@ export const Navbar: React.FC<NavbarProps> = ({
       {/* ============================================================ */}
       {/* 2. SECONDARY CONTEXTUAL NAVIGATION STRIP                     */}
       {/* ============================================================ */}
-      <div className="bg-slate-50/90 border-t border-slate-200/70 py-1.5 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto flex items-center justify-between text-xs overflow-x-auto gap-3">
+      <div className="bg-slate-50/90 border-t border-slate-200/70 py-1.5 px-3 sm:px-5 lg:px-6">
+        <div className="max-w-[1480px] mx-auto flex items-center justify-between text-xs overflow-x-auto gap-3">
           {/* Left Context Label or Mode Pills */}
           <div className="flex items-center gap-2 shrink-0">
             {discoveryMode === 'shop' && (

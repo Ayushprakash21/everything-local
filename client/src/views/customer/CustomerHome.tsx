@@ -448,13 +448,13 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
     <MainContentContainer className="py-6 space-y-6 sm:space-y-8">
       {/* BRANDING SECTION: MADE FOR INDIA. ROOTED IN LOCAL. */}
       <section className="bg-gradient-to-r from-amber-500/10 via-white to-emerald-500/10 border border-amber-200/80 rounded-3xl p-4 sm:p-5 shadow-xs">
-        <div className="flex flex-col md:flex-row items-center justify-between gap-4 text-center md:text-left">
-          <div className="flex flex-col sm:flex-row items-center gap-3.5">
+        <div className="flex flex-col lg:flex-row items-center justify-between gap-4 text-center lg:text-left">
+          <div className="flex flex-col sm:flex-row items-center gap-3.5 min-w-0">
             <div className="w-12 h-12 rounded-2xl overflow-hidden shrink-0 shadow-xs flex items-center justify-center bg-[#0B1F3B]">
               <BrandLogo variant="badge" size={48} className="w-full h-full object-contain" />
             </div>
-            <div>
-              <div className="flex flex-wrap items-center justify-center md:justify-start gap-2">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2">
                 <span className="text-base sm:text-lg font-black text-slate-900 tracking-tight">
                   Made for India. Rooted in Local.
                 </span>
@@ -468,7 +468,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 text-[11px] font-bold text-slate-700 bg-white/80 py-1.5 px-3 rounded-2xl border border-slate-200/80 shrink-0">
+          <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 text-[11px] font-bold text-slate-700 bg-white/80 py-1.5 px-3 rounded-2xl border border-slate-200/80 max-w-full">
             <span className="flex items-center gap-1 text-emerald-800">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
               Indore Hub Active

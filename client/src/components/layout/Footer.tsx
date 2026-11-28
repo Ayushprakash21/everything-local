@@ -23,7 +23,7 @@ export const Footer: React.FC<FooterProps> = ({
     <footer className="w-full bg-white border-t border-slate-200/80 mt-16 sm:mt-24 transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-8">
         {/* Main 5-Column Navigation Grid with Clean Dividers */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-8 md:gap-0 md:divide-x md:divide-slate-200/80 items-start">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-8 lg:gap-0 lg:divide-x lg:divide-slate-200/80 items-start">
           
           {/* COLUMN 1 — BRAND */}
           <div className="md:pr-6 lg:pr-8 flex flex-col items-start space-y-2">
@@ -191,7 +191,7 @@ export const Footer: React.FC<FooterProps> = ({
             </h4>
             
             {/* Social Media Icons Row */}
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
               {/* YouTube */}
               <a
                 href="https://www.youtube.com"
