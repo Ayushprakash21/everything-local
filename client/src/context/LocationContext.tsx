@@ -3,7 +3,23 @@ import { GeocodedLocation, ServiceabilityInfo, CustomerAddress } from '../types'
 import { request } from '../api/client';
 import { useAuth } from './AuthContext';
 
+export type MarketplaceScope = 'INDORE' | 'INDIA';
+
+export interface NationwideDestination {
+  state: string;
+  city: string;
+  pincode: string;
+  isServiceable: boolean;
+  estimatedDeliveryText: string;
+  hub?: string;
+}
+
 interface LocationContextType {
+  marketplaceScope: MarketplaceScope;
+  setMarketplaceScope: (scope: MarketplaceScope) => void;
+  nationwideDestination: NationwideDestination | null;
+  setNationwideDestination: (dest: NationwideDestination | null) => void;
+  verifyPincode: (pincode: string, state?: string, city?: string) => Promise<NationwideDestination>;
   coords: { latitude: number; longitude: number };
   selectedLocation: GeocodedLocation | null;
   serviceability: ServiceabilityInfo | null;
@@ -26,9 +42,63 @@ const LocationContext = createContext<LocationContextType | undefined>(undefined
 
 const LOCAL_STORAGE_KEY = 'everything_local_selected_location';
 const RECENT_LOCATIONS_KEY = 'everything_local_recent_locations';
+const MARKETPLACE_SCOPE_KEY = 'everything_local_marketplace_scope';
+const NATIONWIDE_DEST_KEY = 'everything_local_nationwide_dest';
 
 export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user } = useAuth();
+  const [marketplaceScope, setMarketplaceScopeState] = useState<MarketplaceScope>(() => {
+    try {
+      const saved = localStorage.getItem(MARKETPLACE_SCOPE_KEY);
+      return saved === 'INDIA' ? 'INDIA' : 'INDORE';
+    } catch {
+      return 'INDORE';
+    }
+  });
+  const [nationwideDestination, setNationwideDestinationState] = useState<NationwideDestination | null>(() => {
+    try {
+      const saved = localStorage.getItem(NATIONWIDE_DEST_KEY);
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
+
+  const setMarketplaceScope = useCallback((scope: MarketplaceScope) => {
+    setMarketplaceScopeState(scope);
+    try {
+      localStorage.setItem(MARKETPLACE_SCOPE_KEY, scope);
+    } catch {}
+  }, []);
+
+  const setNationwideDestination = useCallback((dest: NationwideDestination | null) => {
+    setNationwideDestinationState(dest);
+    try {
+      if (dest) localStorage.setItem(NATIONWIDE_DEST_KEY, JSON.stringify(dest));
+      else localStorage.removeItem(NATIONWIDE_DEST_KEY);
+    } catch {}
+  }, []);
+
+  const verifyPincode = useCallback(async (pincode: string, state?: string, city?: string): Promise<NationwideDestination> => {
+    const cleanPin = pincode.trim();
+    const res = await request<{
+      pincode: string;
+      isServiceable: boolean;
+      state: string;
+      hub: string;
+      estimatedDeliveryText: string;
+    }>(`/location/pincode/${encodeURIComponent(cleanPin)}`);
+    const dest: NationwideDestination = {
+      pincode: res.pincode,
+      state: state || res.state,
+      city: city || res.hub.replace(' Hub', ''),
+      isServiceable: res.isServiceable,
+      estimatedDeliveryText: res.estimatedDeliveryText,
+      hub: res.hub
+    };
+    setNationwideDestination(dest);
+    return dest;
+  }, [setNationwideDestination]);
   const [coords, setCoords] = useState<{ latitude: number; longitude: number }>({
     latitude: 22.7533, // Default center of Indore (Vijay Nagar corridor) until detected
     longitude: 75.8937
@@ -294,6 +364,11 @@ export const LocationProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   return (
     <LocationContext.Provider
       value={{
+        marketplaceScope,
+        setMarketplaceScope,
+        nationwideDestination,
+        setNationwideDestination,
+        verifyPincode,
         coords,
         selectedLocation,
         serviceability,

@@ -128,7 +128,7 @@ export function getCategoryFallbackAsset(category?: string, name?: string): stri
     return '/category-images/pharmacy-wellness.webp';
   }
   if (cat.includes('elect') || cat.includes('appliance') || cat.includes('cable') || cat.includes('battery')) {
-    return '/category-images/electronics-electrical.webp';
+    return '/category-images/home-office.webp';
   }
   if (cat.includes('paan') || cat.includes('supari')) {
     return '/category-images/paan-corner.webp';

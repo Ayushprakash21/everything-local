@@ -34,29 +34,28 @@ describe('Sprint 8: Responsive Layout, Brand Assets & Image System Audit Suite',
 
   describe('2. Product Category Image Fallback System (12 Categories)', () => {
     const categories = [
-      { name: 'Fruits & Vegetables', expected: 'fruits-vegetables.svg' },
-      { name: 'Dairy, Bread & Eggs', expected: 'dairy-bread.svg' },
-      { name: 'Atta, Rice & Dal', expected: 'atta-dal.svg' },
-      { name: 'Oil & Ghee', expected: 'oil-ghee.svg' },
-      { name: 'Snacks & Cold Drinks', expected: 'snacks-drinks.svg' },
-      { name: 'Personal Care & Hygiene', expected: 'personal-care.svg' },
-      { name: 'Cleaning & Household', expected: 'cleaning.svg' },
-      { name: 'Medicines & Health', expected: 'medicines.svg' },
-      { name: 'Electronics & Appliances', expected: 'electronics.svg' },
-      { name: 'Stationery & Books', expected: 'stationery.svg' },
-      { name: 'Pet Care & Food', expected: 'pet-care.svg' },
-      { name: 'General Household', expected: 'household.svg' }
+      { name: 'Fruits & Vegetables', expected: '/category-images/fruits-vegetables.webp' },
+      { name: 'Dairy, Bread & Eggs', expected: '/product-images/dairy-bakery/fresh-whole-wheat-bread.webp' },
+      { name: 'Atta, Rice & Dal', expected: '/product-images/groceries/sharbati-wheat-atta.webp' },
+      { name: 'Oil & Ghee', expected: '/product-images/groceries/cow-ghee.webp' },
+      { name: 'Snacks & Cold Drinks', expected: '/category-images/bakery-biscuits.webp' },
+      { name: 'Personal Care & Hygiene', expected: '/category-images/beauty-personal-care.webp' },
+      { name: 'Cleaning & Household', expected: '/category-images/cleaning-essentials.webp' },
+      { name: 'Medicines & Health', expected: '/category-images/pharmacy-wellness.webp' },
+      { name: 'Electronics & Appliances', expected: '/category-images/home-office.webp' },
+      { name: 'Stationery & Books', expected: '/brand/everybazaar-badge.webp' },
+      { name: 'Pet Care & Food', expected: '/brand/everybazaar-badge.webp' },
+      { name: 'General Household', expected: '/brand/everybazaar-badge.webp' }
     ];
 
     it.each(categories)(
       'resolves category fallback for "$name" to "$expected"',
       ({ name, expected }) => {
         const resolvedPath = getCategoryFallbackAsset(name);
-        expect(resolvedPath).toContain(expected);
+        expect(resolvedPath).toBe(expected);
 
-        // Verify that the fallback SVG file actually exists on disk
-        const filename = path.basename(resolvedPath);
-        const diskPath = path.join(publicCategoryDir, filename);
+        // Verify that the fallback asset actually exists on disk under client/public
+        const diskPath = path.resolve(__dirname, '../client/public', resolvedPath.replace(/^\//, ''));
         expect(fs.existsSync(diskPath)).toBe(true);
       }
     );

@@ -192,9 +192,15 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
           <div className="flex items-center gap-2.5">
             <BrandLogo variant="symbol" size="small" className="shrink-0" />
             <div>
-              <h3 className="font-black text-slate-900 text-base">Your Hyperlocal Cart</h3>
+              <h3 className="font-black text-slate-900 text-base">
+                {localStorage.getItem('everything_local_marketplace_scope') === 'INDIA'
+                  ? 'Your Nationwide Cart'
+                  : 'Your Hyperlocal Cart'}
+              </h3>
               <p className="text-[11px] font-semibold text-slate-500">
-                Consolidated Checkout • Indore
+                {localStorage.getItem('everything_local_marketplace_scope') === 'INDIA'
+                  ? 'Pan-India Shipping • Cart items preserved across location changes'
+                  : 'Consolidated Checkout • Indore'}
               </p>
             </div>
           </div>

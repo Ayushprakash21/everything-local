@@ -25,6 +25,10 @@ import {
 
 export const LocationModal: React.FC = () => {
   const {
+    marketplaceScope,
+    setMarketplaceScope,
+    nationwideDestination,
+    verifyPincode,
     selectedLocation,
     coords,
     serviceability,
@@ -52,6 +56,11 @@ export const LocationModal: React.FC = () => {
   const [newAddressLine, setNewAddressLine] = useState('');
   const [newLandmark, setNewLandmark] = useState('');
   const [savingAddress, setSavingAddress] = useState(false);
+  const [pinInput, setPinInput] = useState(nationwideDestination?.pincode || '');
+  const [stateInput, setStateInput] = useState(nationwideDestination?.state || 'Maharashtra');
+  const [cityInput, setCityInput] = useState(nationwideDestination?.city || 'Mumbai');
+  const [pinError, setPinError] = useState<string | null>(null);
+  const [verifyingPin, setVerifyingPin] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -139,7 +148,12 @@ export const LocationModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200">
+    <div
+      className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Select Delivery Location"
+    >
       <div
         className="bg-white w-full max-w-lg rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
@@ -152,10 +166,12 @@ export const LocationModal: React.FC = () => {
             </div>
             <div>
               <h2 className="text-base font-black text-slate-900 tracking-tight">
-                Select Delivery Location
+                {marketplaceScope === 'INDIA' ? 'Whole India Delivery Destination' : 'Select Delivery Location'}
               </h2>
               <p className="text-xs text-slate-500">
-                Discover serviceable Indore neighbourhood stores
+                {marketplaceScope === 'INDIA'
+                  ? 'Verify Indian PIN code for nationwide shipping availability'
+                  : 'Discover serviceable Indore neighbourhood stores'}
               </p>
             </div>
           </div>
@@ -167,6 +183,109 @@ export const LocationModal: React.FC = () => {
             <X className="w-5 h-5" />
           </button>
         </div>
+
+        {/* Scope Switcher: Indore Local vs Whole India */}
+        <div className="px-4 sm:px-5 pt-3 pb-2 bg-white border-b border-slate-100">
+          <div className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-2xl">
+            <button
+              type="button"
+              onClick={() => setMarketplaceScope('INDORE')}
+              className={`py-2 px-3 rounded-xl text-xs font-black transition ${
+                marketplaceScope === 'INDORE'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Indore (Local 15-20 min)
+            </button>
+            <button
+              type="button"
+              onClick={() => setMarketplaceScope('INDIA')}
+              className={`py-2 px-3 rounded-xl text-xs font-black transition ${
+                marketplaceScope === 'INDIA'
+                  ? 'bg-emerald-700 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Whole India (Shipping)
+            </button>
+          </div>
+        </div>
+
+        {marketplaceScope === 'INDIA' && (
+          <div className="p-4 sm:p-5 bg-slate-50/70 border-b border-slate-100 space-y-3">
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">State</label>
+                <select
+                  value={stateInput}
+                  onChange={(e) => setStateInput(e.target.value)}
+                  className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl font-medium"
+                >
+                  {['Delhi NCR', 'Gujarat', 'Karnataka', 'Madhya Pradesh', 'Maharashtra', 'Rajasthan', 'Tamil Nadu', 'Telangana', 'Uttar Pradesh', 'West Bengal'].map((st) => (
+                    <option key={st} value={st}>{st}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">City</label>
+                <input
+                  type="text"
+                  value={cityInput}
+                  onChange={(e) => setCityInput(e.target.value)}
+                  placeholder="e.g. Mumbai, Pune, Delhi"
+                  className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl font-medium"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 mb-1">Delivery PIN Code (6 digits)</label>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  maxLength={6}
+                  value={pinInput}
+                  onChange={(e) => {
+                    setPinInput(e.target.value.replace(/\D/g, ''));
+                    setPinError(null);
+                  }}
+                  placeholder="e.g. 400001, 110001, 560001"
+                  className="flex-1 px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl font-bold tracking-wider"
+                />
+                <button
+                  type="button"
+                  disabled={verifyingPin}
+                  onClick={async () => {
+                    setPinError(null);
+                    if (!/^[1-9][0-9]{5}$/.test(pinInput)) {
+                      setPinError('Enter a valid 6-digit Indian PIN code.');
+                      return;
+                    }
+                    setVerifyingPin(true);
+                    try {
+                      await verifyPincode(pinInput, stateInput, cityInput);
+                      setIsLocationModalOpen(false);
+                    } catch (err: any) {
+                      setPinError(err?.message || 'PIN verification failed');
+                    } finally {
+                      setVerifyingPin(false);
+                    }
+                  }}
+                  className="px-4 py-2 bg-forest-900 hover:bg-forest-950 text-white text-xs font-black rounded-xl transition shrink-0"
+                >
+                  {verifyingPin ? 'Checking...' : 'Verify PIN'}
+                </button>
+              </div>
+              {pinError && <p className="text-[11px] text-rose-600 font-bold mt-1">{pinError}</p>}
+              {nationwideDestination && !pinError && (
+                <div className="mt-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
+                  <span className="font-black">Verified: {nationwideDestination.city}, {nationwideDestination.state} ({nationwideDestination.pincode})</span>
+                  <span className="block text-[11px] text-emerald-700 mt-0.5">Estimated Delivery: {nationwideDestination.estimatedDeliveryText}</span>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* GPS Detection Action Card */}
         <div className="p-4 sm:p-5 border-b border-slate-100 bg-white">

@@ -6,6 +6,8 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { wholesaleRouter } from './workerRoutes/wholesale';
 import { publicAppsRouter, adminAppReleasesRouter } from './workerRoutes/appReleases';
+import { IndoreLocationEngine } from './core/locationEngine';
+import { GeospatialEngine } from './core/geospatial';
 
 declare type D1Database = any;
 declare type R2Bucket = any;
@@ -331,6 +333,8 @@ app.get('/api/categories/:slug/products', async (c) => {
   const brand = c.req.query('brand');
   const inStock = c.req.query('inStock');
   const sortBy = c.req.query('sortBy') || 'relevance';
+  const scope = (c.req.query('scope') || 'INDORE').toUpperCase();
+  const pincode = c.req.query('pincode') || '';
 
   try {
     const category = await prisma.productCategory.findUnique({
@@ -374,12 +378,23 @@ app.get('/api/categories/:slug/products', async (c) => {
       take: 50
     });
 
+    const isNationwide = scope === 'INDIA';
+    const localOnlyCategories = ['Fruits & Vegetables', 'Dairy, Bread & Eggs', 'Chicken, Meat & Fish', 'Paan Corner'];
+    const enrichedProducts = products.map((p: any) => ({
+      ...p,
+      shippingScope: localOnlyCategories.includes(category.name) ? 'INDORE_ONLY' : 'NATIONWIDE',
+      estimatedDelivery: isNationwide
+        ? (localOnlyCategories.includes(category.name) ? 'Indore Local Only' : (pincode ? '3-5 business days' : '4-6 business days (Pan-India)'))
+        : '15-20 min'
+    }));
+
     const allBrands = Array.from(new Set(products.map((p) => p.brand).filter(Boolean)));
 
     return c.json({
       category,
+      scope,
       subcategories: category.children,
-      products,
+      products: enrichedProducts,
       filters: { brands: allBrands }
     });
   } catch (err: any) {
@@ -392,6 +407,8 @@ app.get('/api/customer/stores', async (c) => {
   const prisma = c.get('prisma');
   const category = c.req.query('category');
   const search = c.req.query('search');
+  const scope = (c.req.query('scope') || 'INDORE').toUpperCase();
+  const pincode = c.req.query('pincode') || '';
 
   try {
     const where: any = { isOpen: true };
@@ -416,7 +433,15 @@ app.get('/api/customer/stores', async (c) => {
       take: 30
     });
 
-    return c.json({ stores });
+    const isNationwide = scope === 'INDIA';
+    const enrichedStores = stores.map((s: any) => ({
+      ...s,
+      shippingScope: 'NATIONWIDE',
+      deliveryEta: isNationwide ? (pincode ? '3-5 business days' : '4-6 business days') : '15-20 min',
+      isNationwideEligible: true
+    }));
+
+    return c.json({ stores: enrichedStores, scope });
   } catch (err: any) {
     return c.json({ error: 'Failed to fetch stores', message: err.message }, 500);
   }
@@ -657,6 +682,231 @@ app.delete('/api/customer/cart', authMiddleware, async (c) => {
     return c.json({ message: 'Cart cleared' });
   } catch (err: any) {
     return c.json({ error: 'Failed to clear cart', message: err.message }, 500);
+  }
+});
+
+// LOCATION: Popular Indore Localities
+app.get('/api/location/localities', (c) => {
+  const localities = IndoreLocationEngine.getPopularLocalities();
+  return c.json({ localities });
+});
+
+// LOCATION: Verify Indian PIN Code & Nationwide Shipping Serviceability
+app.get('/api/location/pincode/:pin', (c) => {
+  const pin = (c.req.param('pin') || '').trim();
+  if (!/^[1-9][0-9]{5}$/.test(pin)) {
+    return c.json({ error: 'Please enter a valid 6-digit Indian PIN code' }, 400);
+  }
+  const zoneMap: Record<string, { state: string; hub: string; eta: string; serviceable: boolean }> = {
+    '1': { state: 'Delhi / NCR / Punjab / Haryana', hub: 'Delhi NCR Hub', eta: '3-4 business days', serviceable: true },
+    '2': { state: 'Uttar Pradesh / Uttarakhand', hub: 'Lucknow / Noida Hub', eta: '3-4 business days', serviceable: true },
+    '3': { state: 'Rajasthan / Gujarat', hub: 'Jaipur / Ahmedabad Hub', eta: '2-4 business days', serviceable: true },
+    '4': { state: pin.startsWith('452') ? 'Madhya Pradesh (Indore)' : 'Maharashtra / Madhya Pradesh', hub: pin.startsWith('452') ? 'Indore Central Hub' : 'Mumbai / Pune / Bhopal Hub', eta: pin.startsWith('452') ? '1-2 business days' : '2-3 business days', serviceable: true },
+    '5': { state: 'Telangana / Andhra Pradesh / Karnataka', hub: 'Hyderabad / Bengaluru Hub', eta: '3-5 business days', serviceable: true },
+    '6': { state: 'Tamil Nadu / Kerala', hub: 'Chennai / Kochi Hub', eta: '4-5 business days', serviceable: true },
+    '7': { state: 'West Bengal / Odisha / North East', hub: 'Kolkata Hub', eta: '4-6 business days', serviceable: true },
+    '8': { state: 'Bihar / Jharkhand', hub: 'Patna / Ranchi Hub', eta: '4-5 business days', serviceable: true },
+    '9': { state: 'Army Postal Service (APO/FPO)', hub: 'Special Logistics', eta: 'Not serviceable for retail courier', serviceable: false }
+  };
+  const info = zoneMap[pin[0]];
+  return c.json({
+    pincode: pin,
+    isServiceable: info.serviceable,
+    state: info.state,
+    hub: info.hub,
+    estimatedDeliveryText: info.eta,
+    isIndoreLocal: pin.startsWith('452')
+  });
+});
+
+// LOCATION: Search Localities / Roads / PINs
+app.get('/api/location/search', async (c) => {
+  const q = (c.req.query('q') || '').trim();
+  const results = await IndoreLocationEngine.searchAddresses(q);
+  return c.json({ results });
+});
+
+// LOCATION: Reverse Geocode GPS Coordinates
+app.get('/api/location/reverse', async (c) => {
+  const lat = parseFloat(c.req.query('lat') || '');
+  const lng = parseFloat(c.req.query('lng') || '');
+  if (isNaN(lat) || isNaN(lng)) {
+    return c.json({ error: 'Valid latitude and longitude required' }, 400);
+  }
+  const address = await IndoreLocationEngine.reverseGeocode({ latitude: lat, longitude: lng });
+  return c.json({ address });
+});
+
+// LOCATION: Evaluate Store Serviceability
+app.get('/api/location/serviceability', async (c) => {
+  const prisma = c.get('prisma');
+  const lat = parseFloat(c.req.query('lat') || '');
+  const lng = parseFloat(c.req.query('lng') || '');
+  if (isNaN(lat) || isNaN(lng)) {
+    return c.json({ error: 'Valid latitude and longitude required' }, 400);
+  }
+  try {
+    const customerCoord = { latitude: lat, longitude: lng };
+    const stores = await prisma.store.findMany({ where: { isOpen: true, isVerified: true } });
+    const evaluatedStores = stores.map((s: any) => {
+      const serv = GeospatialEngine.evaluateServiceability(
+        { latitude: s.latitude, longitude: s.longitude },
+        customerCoord,
+        s.serviceRadiusKm
+      );
+      let estimatedTime = 'Store Pickup Only';
+      if (serv.isServiceable) {
+        estimatedTime = serv.distanceKm <= 1.2 ? '15-20 min' : serv.distanceKm <= 2.5 ? '20-30 min' : '25-35 min';
+      }
+      return {
+        storeId: s.id,
+        storeName: s.name,
+        category: s.category,
+        distanceKm: serv.distanceKm,
+        isDeliveryServiceable: serv.isServiceable,
+        isPickupAvailable: serv.isPickupAvailable,
+        serviceRadiusKm: s.serviceRadiusKm,
+        estimatedTime
+      };
+    });
+    const serviceableStores = evaluatedStores.filter((s: any) => s.isDeliveryServiceable);
+    const minDistance = evaluatedStores.length > 0 ? Math.min(...evaluatedStores.map((s: any) => s.distanceKm)) : 0;
+    let overallEta = 'Store Pickup Only';
+    if (serviceableStores.length > 0) {
+      const nearest = Math.min(...serviceableStores.map((s: any) => s.distanceKm));
+      overallEta = nearest <= 1.2 ? '15-20 min' : nearest <= 2.5 ? '20-30 min' : '25-35 min';
+    }
+    return c.json({
+      customerLocation: customerCoord,
+      isAnyStoreServiceable: serviceableStores.length > 0,
+      serviceableStoreCount: serviceableStores.length,
+      totalStoreCount: stores.length,
+      nearestStoreDistanceKm: minDistance,
+      deliveryEta: overallEta,
+      stores: evaluatedStores
+    });
+  } catch (err: any) {
+    return c.json({ error: 'Failed to evaluate serviceability', message: err.message }, 500);
+  }
+});
+
+// CUSTOMER: Saved Addresses
+app.get('/api/customer/addresses', authMiddleware, async (c) => {
+  const prisma = c.get('prisma');
+  const user = c.get('user')!;
+  try {
+    const addresses = await prisma.customerAddress.findMany({
+      where: { userId: user.id },
+      orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }]
+    });
+    return c.json({ addresses });
+  } catch (err: any) {
+    return c.json({ error: 'Failed to fetch saved addresses', message: err.message }, 500);
+  }
+});
+
+app.post('/api/customer/addresses', authMiddleware, async (c) => {
+  const prisma = c.get('prisma');
+  const user = c.get('user')!;
+  try {
+    const body = await c.req.json();
+    if (!body.addressLine || String(body.addressLine).trim().length < 3) {
+      return c.json({ error: 'Address line must be at least 3 characters' }, 400);
+    }
+    if (body.isDefault) {
+      await prisma.customerAddress.updateMany({
+        where: { userId: user.id, isDefault: true },
+        data: { isDefault: false }
+      });
+    }
+    const address = await prisma.customerAddress.create({
+      data: {
+        userId: user.id,
+        label: body.label || 'Home',
+        addressLine: String(body.addressLine).trim(),
+        landmark: body.landmark || null,
+        city: body.city || 'Indore',
+        pincode: String(body.pincode || '452001').slice(0, 6),
+        latitude: Number(body.latitude || 22.7244),
+        longitude: Number(body.longitude || 75.8839),
+        isDefault: Boolean(body.isDefault)
+      }
+    });
+    return c.json({ address }, 201);
+  } catch (err: any) {
+    return c.json({ error: 'Failed to save address', message: err.message }, 400);
+  }
+});
+
+app.put('/api/customer/addresses/:id/default', authMiddleware, async (c) => {
+  const prisma = c.get('prisma');
+  const user = c.get('user')!;
+  const id = c.req.param('id');
+  try {
+    const exists = await prisma.customerAddress.findFirst({ where: { id, userId: user.id } });
+    if (!exists) return c.json({ error: 'Address not found' }, 404);
+    await prisma.customerAddress.updateMany({ where: { userId: user.id, isDefault: true }, data: { isDefault: false } });
+    await prisma.customerAddress.update({ where: { id }, data: { isDefault: true } });
+    return c.json({ message: 'Default address updated' });
+  } catch (err: any) {
+    return c.json({ error: 'Failed to set default address', message: err.message }, 500);
+  }
+});
+
+app.delete('/api/customer/addresses/:id', authMiddleware, async (c) => {
+  const prisma = c.get('prisma');
+  const user = c.get('user')!;
+  const id = c.req.param('id');
+  try {
+    const exists = await prisma.customerAddress.findFirst({ where: { id, userId: user.id } });
+    if (!exists) return c.json({ error: 'Address not found' }, 404);
+    await prisma.customerAddress.delete({ where: { id } });
+    return c.json({ message: 'Address removed successfully' });
+  } catch (err: any) {
+    return c.json({ error: 'Failed to delete address', message: err.message }, 500);
+  }
+});
+
+// CUSTOMER: 4-Tier Delivery Priority Quote
+app.post('/api/customer/delivery/quote', async (c) => {
+  const prisma = c.get('prisma');
+  try {
+    const body = await c.req.json();
+    const storeIds: string[] = body.storeIds || body.merchantIds || [];
+    if (!Array.isArray(storeIds) || storeIds.length === 0) {
+      return c.json({ error: 'storeIds array is required' }, 400);
+    }
+    const custLat = Number(body.customerLat || GeospatialEngine.INDORE_LANDMARKS.PALASIA.latitude);
+    const custLng = Number(body.customerLng || GeospatialEngine.INDORE_LANDMARKS.PALASIA.longitude);
+    const stores = await prisma.store.findMany({ where: { id: { in: storeIds } } });
+    const maxDistKm = stores.length > 0
+      ? Math.max(...stores.map((s: any) => GeospatialEngine.calculateDistanceKm({ latitude: s.latitude, longitude: s.longitude }, { latitude: custLat, longitude: custLng })))
+      : 1.5;
+    const extraStops = Math.max(0, storeIds.length - 1);
+    const extraPickupStopPaise = extraStops * 1500;
+    const distFee = Math.round(Math.max(0, maxDistKm - 1.5) * 600);
+    const tiers = [
+      { tier: 'EXPRESS_15_20', tierCode: 'EXPRESS_15_20', label: 'Express 15-20 Min', etaMinutes: '15-20 min', feasible: maxDistKm <= 4.0, baseFee: 3500 },
+      { tier: 'PRIORITY_30_40', tierCode: 'PRIORITY_30_40', label: '30-40 Min Priority', etaMinutes: '30-40 min', feasible: maxDistKm <= 7.0, baseFee: 2500 },
+      { tier: 'STANDARD_60', tierCode: 'STANDARD_60', label: 'Standard 60 Min', etaMinutes: '45-60 min', feasible: true, baseFee: 1500 },
+      { tier: 'STORE_PICKUP', tierCode: 'STORE_PICKUP', label: 'Self Store Pickup', etaMinutes: 'Ready in 15 min', feasible: true, baseFee: 0 }
+    ];
+    const quotes = tiers.map((t) => {
+      const totalDeliveryPaise = t.tier === 'STORE_PICKUP' ? 0 : t.baseFee + distFee + extraPickupStopPaise;
+      return {
+        ...t,
+        isServiceable: t.feasible,
+        pricing: {
+          baseFeePaise: t.baseFee,
+          distanceFeePaise: t.tier === 'STORE_PICKUP' ? 0 : distFee,
+          extraPickupStopPaise: t.tier === 'STORE_PICKUP' ? 0 : extraPickupStopPaise,
+          totalDeliveryPaise
+        }
+      };
+    });
+    return c.json({ quotes });
+  } catch (err: any) {
+    return c.json({ error: 'Failed to calculate delivery quote', message: err.message }, 500);
   }
 });
 

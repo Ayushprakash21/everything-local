@@ -194,7 +194,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
   onNavigateToPharmacy,
   onOpenPrescriptionUpload
 }) => {
-  const { coords, selectedLocation, serviceability, setIsLocationModalOpen } = useLocation();
+  const { coords, selectedLocation, serviceability, setIsLocationModalOpen, marketplaceScope, nationwideDestination } = useLocation();
 
   const [stores, setStores] = useState<Store[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -251,12 +251,12 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
     }
   ];
 
-  // Dynamic store fetch using detected GPS / selected Indore locality coordinates
+  // Dynamic store fetch using detected GPS / selected Indore locality coordinates & marketplace scope
   const fetchStores = async () => {
     setLoading(true);
     try {
       const res = await request<{ stores: Store[] }>(
-        `/customer/stores?lat=${coords.latitude}&lng=${coords.longitude}`
+        `/customer/stores?lat=${coords.latitude}&lng=${coords.longitude}&scope=${marketplaceScope}&pincode=${encodeURIComponent(nationwideDestination?.pincode || '')}`
       );
       setStores(res.stores || []);
     } catch (err) {
@@ -268,7 +268,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
 
   useEffect(() => {
     fetchStores();
-  }, [coords.latitude, coords.longitude]);
+  }, [coords.latitude, coords.longitude, marketplaceScope, nationwideDestination?.pincode]);
 
   // Rotate banner every 6s
   useEffect(() => {

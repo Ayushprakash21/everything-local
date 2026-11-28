@@ -77,6 +77,9 @@ export const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const { user, logout } = useAuth();
   const {
+    marketplaceScope,
+    setMarketplaceScope,
+    nationwideDestination,
     selectedLocation,
     serviceability,
     setIsLocationModalOpen
@@ -85,14 +88,16 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [showNotifications, setShowNotifications] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
+  const [showScopeMenu, setShowScopeMenu] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSearchExpandedMobile, setIsSearchExpandedMobile] = useState(false);
 
   const notifRef = useRef<HTMLDivElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
   const moreMenuRef = useRef<HTMLDivElement>(null);
+  const scopeMenuRef = useRef<HTMLDivElement>(null);
 
-  // Close menus on click outside
+  // Close menus on click outside or Escape key
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
@@ -104,9 +109,25 @@ export const Navbar: React.FC<NavbarProps> = ({
       if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {
         setShowMoreMenu(false);
       }
+      if (scopeMenuRef.current && !scopeMenuRef.current.contains(e.target as Node)) {
+        setShowScopeMenu(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowNotifications(false);
+        setShowUserMenu(false);
+        setShowMoreMenu(false);
+        setShowScopeMenu(false);
+        setIsMobileMenuOpen(false);
+      }
     };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, []);
 
   const sampleNotifications = [
@@ -139,14 +160,15 @@ export const Navbar: React.FC<NavbarProps> = ({
   const isProvider = user?.role === 'PROVIDER' || isAdmin;
 
   return (
+    <>
     <header className="sticky top-0 z-40 w-full max-w-[100vw] bg-white/95 backdrop-blur-md border-b border-slate-200/90 shadow-2xs">
       {/* ============================================================ */}
-      {/* 1. PRIMARY TOP NAVIGATION ROW (DESKTOP & TABLET HIERARCHY)   */}
+      {/* 1. PRIMARY TOP NAVIGATION ROW (3-GROUP RESPONSIVE LAYOUT)    */}
       {/* ============================================================ */}
       <div className="w-full max-w-[1480px] mx-auto px-3 sm:px-5 lg:px-6">
-        <div className="flex items-center justify-between h-16 sm:h-18 lg:h-20 gap-2 lg:gap-3 min-w-0">
-          {/* --- LEFT: LOGO, BRAND & INDORE BADGE --- */}
-          <div className="flex items-center gap-2 shrink-0 min-w-0">
+        <div className="flex items-center justify-between h-16 sm:h-18 lg:h-20 gap-2 xl:gap-3 min-w-0">
+          {/* --- GROUP A: BRANDING (LOGO, BRAND NAME & INDORE BADGE) --- */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <div
               className="flex items-center gap-1.5 sm:gap-2 cursor-pointer group shrink-0"
               onClick={() => {
@@ -157,19 +179,16 @@ export const Navbar: React.FC<NavbarProps> = ({
               }}
               title="EveryBazaar — Shop more. Save more. Live better."
             >
-              {/* Desktop / Large Screen: Clean Compact Header Logo */}
-              <div className="hidden sm:flex items-center gap-1.5 lg:gap-2">
+              {/* Tablet & Desktop: Clean Compact Header Logo */}
+              <div className="hidden sm:flex items-center gap-1.5">
                 <BrandLogo
                   variant="compact"
                   size="medium"
-                  className="h-9 lg:h-10 min-[1440px]:h-11 w-auto group-hover:scale-[1.02] transition-transform"
+                  className="h-8 xl:h-9 min-[1645px]:h-10 w-auto shrink-0 group-hover:scale-[1.02] transition-transform"
                 />
-                <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-50 text-amber-900 border border-amber-300 shadow-2xs self-center shrink-0">
-                  Indore
-                </span>
               </div>
 
-              {/* Mobile: Official EveryBazaar Symbol Badge */}
+              {/* Mobile (< 640px): Official EveryBazaar Symbol Badge */}
               <div className="flex sm:hidden items-center gap-1 shrink-0">
                 <BrandLogo
                   variant="symbol"
@@ -178,10 +197,78 @@ export const Navbar: React.FC<NavbarProps> = ({
                 />
               </div>
             </div>
+
+            {/* Clickable Marketplace Scope Dropdown (INDORE / WHOLE INDIA) */}
+            <div className="relative shrink-0" ref={scopeMenuRef}>
+              <button
+                type="button"
+                onClick={() => setShowScopeMenu(!showScopeMenu)}
+                aria-expanded={showScopeMenu}
+                aria-haspopup="listbox"
+                aria-label="Select Marketplace Location Scope"
+                className="flex items-center gap-1 text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 shadow-2xs transition cursor-pointer whitespace-nowrap"
+              >
+                <span>{marketplaceScope === 'INDIA' ? 'WHOLE INDIA' : 'INDORE'}</span>
+                <ChevronDown className="w-3 h-3 text-amber-700 shrink-0" />
+              </button>
+
+              {showScopeMenu && (
+                <div
+                  role="listbox"
+                  aria-label="Marketplace Scope Options"
+                  className="absolute left-0 mt-2 w-72 max-w-[calc(100vw-1.5rem)] bg-white rounded-2xl shadow-xl border border-slate-200 p-1.5 z-50 space-y-1"
+                >
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={marketplaceScope === 'INDORE'}
+                    onClick={() => {
+                      setMarketplaceScope('INDORE');
+                      setShowScopeMenu(false);
+                    }}
+                    className={`w-full text-left px-3 py-2.5 rounded-xl flex items-start gap-2.5 transition ${
+                      marketplaceScope === 'INDORE'
+                        ? 'bg-emerald-50 border border-emerald-200 text-slate-900'
+                        : 'hover:bg-slate-50 text-slate-700'
+                    }`}
+                  >
+                    <MapPin className={`w-4 h-4 mt-0.5 shrink-0 ${marketplaceScope === 'INDORE' ? 'text-emerald-600' : 'text-slate-400'}`} />
+                    <div className="min-w-0">
+                      <div className="text-xs font-black text-slate-900">Indore — Local Marketplace</div>
+                      <div className="text-[11px] text-slate-500">15-20 min hyperlocal stores &amp; services</div>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={marketplaceScope === 'INDIA'}
+                    onClick={() => {
+                      setMarketplaceScope('INDIA');
+                      setShowScopeMenu(false);
+                      if (!nationwideDestination?.pincode) {
+                        setIsLocationModalOpen(true);
+                      }
+                    }}
+                    className={`w-full text-left px-3 py-2.5 rounded-xl flex items-start gap-2.5 transition ${
+                      marketplaceScope === 'INDIA'
+                        ? 'bg-emerald-50 border border-emerald-200 text-slate-900'
+                        : 'hover:bg-slate-50 text-slate-700'
+                    }`}
+                  >
+                    <MapPin className={`w-4 h-4 mt-0.5 shrink-0 ${marketplaceScope === 'INDIA' ? 'text-emerald-600' : 'text-slate-400'}`} />
+                    <div className="min-w-0">
+                      <div className="text-xs font-black text-slate-900">Whole India — Nationwide Marketplace</div>
+                      <div className="text-[11px] text-slate-500">Pan-India shipping • Verified PIN delivery</div>
+                    </div>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
 
-          {/* --- CENTRE: PRIMARY DISCOVERY MODE PILL SEGMENT --- */}
-          {/* Desktop >= 1024px (lg): Primary modes + More dropdown on 1024-1439px, full row on >= 1440px */}
+          {/* --- GROUP B: PRIMARY NAVIGATION (>= 1024px) --- */}
+          {/* Full 6-item row at >= 1366px; compact 3-item + More dropdown at 1024px-1365px */}
           <nav
             aria-label="Primary Discovery Modes"
             className="hidden lg:flex items-center bg-slate-100 p-1 rounded-2xl border border-slate-200 shadow-2xs shrink-0"
@@ -192,7 +279,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 setDiscoveryMode('shop');
                 setCurrentTab('customer');
               }}
-              className={`flex items-center gap-1 px-2 2xl:px-2.5 py-1.5 rounded-xl text-xs font-black whitespace-nowrap transition-all ${
+              className={`flex items-center gap-1 px-2 min-[1645px]:px-2.5 py-1.5 rounded-xl text-[11px] min-[1645px]:text-xs font-black whitespace-nowrap transition-all ${
                 discoveryMode === 'shop'
                   ? 'bg-amber-400 text-slate-950 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'
@@ -208,7 +295,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 setDiscoveryMode('pharmacy');
                 if (setPharmacyTab) setPharmacyTab('explore');
               }}
-              className={`flex items-center gap-1 px-2 2xl:px-2.5 py-1.5 rounded-xl text-xs font-black whitespace-nowrap transition-all ${
+              className={`flex items-center gap-1 px-2 min-[1645px]:px-2.5 py-1.5 rounded-xl text-[11px] min-[1645px]:text-xs font-black whitespace-nowrap transition-all ${
                 discoveryMode === 'pharmacy'
                   ? 'bg-amber-400 text-slate-950 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'
@@ -224,7 +311,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 setDiscoveryMode('services');
                 setServicesTab('explore');
               }}
-              className={`flex items-center gap-1 px-2 2xl:px-2.5 py-1.5 rounded-xl text-xs font-black whitespace-nowrap transition-all ${
+              className={`flex items-center gap-1 px-2 min-[1645px]:px-2.5 py-1.5 rounded-xl text-[11px] min-[1645px]:text-xs font-black whitespace-nowrap transition-all ${
                 discoveryMode === 'services'
                   ? 'bg-amber-400 text-slate-950 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'
@@ -234,13 +321,13 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span>Services</span>
             </button>
 
-            {/* Full row items visible directly at >= 1440px */}
+            {/* Full desktop navigation items visible directly at >= 1366px */}
             <button
               onClick={() => {
                 if (onNavigateHome) onNavigateHome();
                 setDiscoveryMode('rider');
               }}
-              className={`hidden min-[1440px]:flex items-center gap-1 px-2 2xl:px-2.5 py-1.5 rounded-xl text-xs font-black whitespace-nowrap transition-all ${
+              className={`hidden min-[1366px]:flex items-center gap-1 px-2 min-[1645px]:px-2.5 py-1.5 rounded-xl text-[11px] min-[1645px]:text-xs font-black whitespace-nowrap transition-all ${
                 discoveryMode === 'rider'
                   ? 'bg-amber-400 text-slate-950 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'
@@ -255,7 +342,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 if (onNavigateWholesale) onNavigateWholesale();
                 else setDiscoveryMode('wholesale');
               }}
-              className={`hidden min-[1440px]:flex items-center gap-1 px-2 2xl:px-2.5 py-1.5 rounded-xl text-xs font-black whitespace-nowrap transition-all ${
+              className={`hidden min-[1366px]:flex items-center gap-1 px-2 min-[1645px]:px-2.5 py-1.5 rounded-xl text-[11px] min-[1645px]:text-xs font-black whitespace-nowrap transition-all ${
                 discoveryMode === 'wholesale'
                   ? 'bg-[#0B1F3B] text-amber-400 shadow-xs'
                   : 'text-slate-700 hover:text-slate-900 hover:bg-slate-200/50'
@@ -268,18 +355,18 @@ export const Navbar: React.FC<NavbarProps> = ({
             {onNavigateApps && (
               <button
                 onClick={onNavigateApps}
-                className="hidden min-[1440px]:flex items-center gap-1 px-2 py-1.5 rounded-xl text-xs font-black whitespace-nowrap text-indigo-700 hover:bg-indigo-50 transition-all"
+                className="hidden min-[1366px]:flex items-center gap-1 px-2 min-[1645px]:px-2.5 py-1.5 rounded-xl text-[11px] min-[1645px]:text-xs font-black whitespace-nowrap text-indigo-700 hover:bg-indigo-50 transition-all"
               >
                 <span>Download Apps</span>
               </button>
             )}
 
-            {/* Compact "More" Menu on 1024px–1439px so desktop never overflows */}
-            <div className="relative min-[1440px]:hidden" ref={moreMenuRef}>
+            {/* Compact "More" Menu on 1024px-1365px */}
+            <div className="relative min-[1366px]:hidden" ref={moreMenuRef}>
               <button
                 type="button"
                 onClick={() => setShowMoreMenu(!showMoreMenu)}
-                className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-black whitespace-nowrap transition-all ${
+                className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-black whitespace-nowrap transition-all ${
                   discoveryMode === 'rider' || discoveryMode === 'wholesale'
                     ? 'bg-[#0B1F3B] text-amber-400 shadow-xs'
                     : 'text-slate-700 hover:text-slate-900 hover:bg-slate-200/50'
@@ -297,7 +384,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
 
               {showMoreMenu && (
-                <div className="absolute right-0 mt-2 w-52 bg-white rounded-2xl shadow-xl border border-slate-200 p-1.5 z-50 space-y-1">
+                <div className="absolute right-0 mt-2 w-52 max-w-[calc(100vw-1.5rem)] bg-white rounded-2xl shadow-xl border border-slate-200 p-1.5 z-50 space-y-1">
                   <button
                     onClick={() => {
                       if (onNavigateHome) onNavigateHome();
@@ -341,13 +428,13 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
           </nav>
 
-          {/* --- RIGHT: LOCATION, SEARCH, NOTIFICATIONS, CART, ACCOUNT --- */}
-          <div className="flex items-center gap-1 sm:gap-1.5 lg:gap-2 min-w-0 shrink">
+          {/* --- GROUP C: USER ACTIONS (LOCATION, SEARCH, NOTIFICATIONS, CART, ACCOUNT) --- */}
+          <div className="flex-1 min-w-0 flex items-center justify-end gap-1 sm:gap-1.5 xl:gap-2">
             {/* Compact Location Pill */}
             <button
               type="button"
               onClick={() => setIsLocationModalOpen(true)}
-              className="flex items-center gap-1 sm:gap-1.5 bg-slate-100/90 hover:bg-slate-200/80 border border-slate-200 transition rounded-2xl px-1.5 sm:px-2 py-1.5 text-left shrink-0 max-w-[96px] sm:max-w-[120px] 2xl:max-w-[140px] group cursor-pointer"
+              className="flex items-center gap-1 sm:gap-1.5 bg-slate-100/90 hover:bg-slate-200/80 border border-slate-200 transition rounded-2xl px-1.5 sm:px-2 py-1.5 text-left shrink min-w-0 max-w-[74px] min-[375px]:max-w-[100px] sm:max-w-[122px] min-[1645px]:max-w-[148px] group cursor-pointer"
               title="Change Indore Locality"
             >
               <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-xl bg-forest-800 text-amber-300 flex items-center justify-center shrink-0">
@@ -355,19 +442,23 @@ export const Navbar: React.FC<NavbarProps> = ({
               </div>
               <div className="truncate text-left min-w-0">
                 <span className="text-[9px] sm:text-[10px] font-black uppercase text-forest-800 block truncate leading-none">
-                  {etaText}
+                  {marketplaceScope === 'INDIA' ? 'NATIONWIDE' : etaText}
                 </span>
                 <span className="font-bold text-slate-900 text-[10px] sm:text-xs block truncate mt-0.5">
-                  {localityName}
+                  {marketplaceScope === 'INDIA'
+                    ? (nationwideDestination?.pincode
+                        ? `${nationwideDestination.city} ${nationwideDestination.pincode}`
+                        : 'Select PIN')
+                    : localityName}
                 </span>
               </div>
               <ChevronDown className="w-3 h-3 text-slate-400 shrink-0 group-hover:text-slate-700 hidden sm:block" />
             </button>
 
-            {/* Flexible Desktop Search Input (visible at >= 1280px, gracefully shrinks) */}
+            {/* Flexible Inline Search Input (visible at >= 768px / md, shrinks cleanly before any control) */}
             {setSearchQuery && (
-              <div className="hidden xl:flex items-center relative flex-1 min-w-[100px] w-28 min-[1440px]:w-32 2xl:w-44 max-w-[200px]">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3" />
+              <div className="hidden md:flex items-center relative flex-1 min-w-[88px] max-w-[200px] min-[1645px]:max-w-[240px]">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 pointer-events-none" />
                 <input
                   type="text"
                   placeholder={discoveryMode === 'shop' ? 'Search groceries...' : discoveryMode === 'pharmacy' ? 'Search medicines...' : 'Search services...'}
@@ -379,6 +470,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <button
                     onClick={() => setSearchQuery('')}
                     className="absolute right-2 text-slate-400 hover:text-slate-600"
+                    aria-label="Clear search"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -386,8 +478,8 @@ export const Navbar: React.FC<NavbarProps> = ({
               </div>
             )}
 
-            {/* Notification Bell */}
-            <div className="relative shrink-0" ref={notifRef}>
+            {/* Notification Bell (hidden below 360px to keep 320px unclipped) */}
+            <div className="relative shrink-0 hidden min-[360px]:block" ref={notifRef}>
               <button
                 onClick={() => setShowNotifications(!showNotifications)}
                 className="w-8 h-8 sm:w-9 sm:h-9 rounded-2xl bg-slate-100 hover:bg-slate-200/70 border border-slate-200/60 flex items-center justify-center text-slate-600 hover:text-slate-900 transition relative"
@@ -469,10 +561,11 @@ export const Navbar: React.FC<NavbarProps> = ({
               ) : (
                 <button
                   onClick={openAuth}
-                  className="flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-xs font-black border border-slate-300 hover:border-slate-900 text-slate-900 rounded-2xl transition bg-white shadow-2xs active:scale-95 shrink-0"
+                  aria-label="Sign In"
+                  className="flex items-center gap-1 sm:gap-1.5 px-2 min-[375px]:px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-[11px] min-[375px]:text-xs font-black border border-slate-300 hover:border-slate-900 text-slate-900 rounded-2xl transition bg-white shadow-2xs active:scale-95 shrink-0"
                 >
-                  <User className="w-4 h-4 text-slate-500 shrink-0" />
-                  <span>Sign In</span>
+                  <User className="w-3.5 h-3.5 min-[375px]:w-4 min-[375px]:h-4 text-slate-500 shrink-0" />
+                  <span className="hidden min-[360px]:inline">Sign In</span>
                 </button>
               )}
 
@@ -695,11 +788,11 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         )}
 
-        {/* Mobile Search Row (if search query enabled) */}
+        {/* Mobile Search Row (below 768px only; >= 768px uses inline Group C search) */}
         {setSearchQuery && (
-          <div className="xl:hidden pb-3">
+          <div className="md:hidden pb-2.5">
             <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-2.5" />
               <input
                 type="text"
                 placeholder={
@@ -717,6 +810,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <button
                   onClick={() => setSearchQuery('')}
                   className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600"
+                  aria-label="Clear mobile search"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -898,10 +992,12 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       </div>
 
+    </header>
+
       {/* ============================================================ */}
-      {/* 3. MOBILE BOTTOM NAVIGATION BAR                              */}
+      {/* 3. MOBILE BOTTOM NAVIGATION BAR (OUTSIDE HEADER BACKDROP-BLUR) */}
       {/* ============================================================ */}
-      <div className="flex md:hidden border-t border-slate-200 bg-white fixed bottom-0 left-0 right-0 z-40 px-2 py-1.5 justify-around text-[10px] font-bold shadow-lg">
+      <nav aria-label="Mobile Bottom Navigation" className="flex md:hidden border-t border-slate-200 bg-white fixed bottom-0 left-0 right-0 z-40 px-2 py-1.5 justify-around text-[10px] font-bold shadow-lg">
         <button
           onClick={() => {
             setDiscoveryMode('shop');
@@ -964,7 +1060,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <User className="w-4 h-4" />
           <span>{user ? 'Account' : 'Sign In'}</span>
         </button>
-      </div>
-    </header>
+      </nav>
+    </>
   );
 };

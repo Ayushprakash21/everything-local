@@ -79,6 +79,12 @@ export const CategoryListingView: React.FC<CategoryListingViewProps> = ({
         if (selectedSubcategorySlug) url += `&subcategory=${selectedSubcategorySlug}`;
         if (selectedBrand !== 'all') url += `&brand=${encodeURIComponent(selectedBrand)}`;
         if (inStockOnly) url += `&inStock=true`;
+        try {
+          const scope = localStorage.getItem('everything_local_marketplace_scope') || 'INDORE';
+          const destRaw = localStorage.getItem('everything_local_nationwide_dest');
+          const pin = destRaw ? (JSON.parse(destRaw).pincode || '') : '';
+          url += `&scope=${scope}&pincode=${encodeURIComponent(pin)}`;
+        } catch {}
 
         const res = await request<CategoryResponse>(url);
         if (mounted) {

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, Suspense, lazy } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LocationProvider, useLocation } from './context/LocationContext';
 import { CartProvider, useCart } from './context/CartContext';
@@ -9,30 +9,31 @@ import { StorefrontView } from './views/customer/StorefrontView';
 import { CartCheckoutDrawer } from './views/customer/CartCheckoutDrawer';
 import { CustomerOrdersView } from './views/customer/CustomerOrdersView';
 import { OrderTrackingView } from './views/customer/OrderTrackingView';
-import { MerchantDashboard } from './views/merchant/MerchantDashboard';
-import { AdminDashboard } from './views/admin/AdminDashboard';
 import { AuthModal } from './views/auth/AuthModal';
+
+const MerchantDashboard = lazy(() => import('./views/merchant/MerchantDashboard').then((m) => ({ default: m.MerchantDashboard })));
+const AdminDashboard = lazy(() => import('./views/admin/AdminDashboard').then((m) => ({ default: m.AdminDashboard })));
 
 // Services Ecosystem Views
 import { ServicesHomeView } from './views/services/ServicesHomeView';
 import { ServiceProviderDetailView } from './views/services/ServiceProviderDetailView';
 import { CustomerBookingsView } from './views/services/CustomerBookingsView';
-import { ProviderConsoleView } from './views/services/ProviderConsoleView';
+const ProviderConsoleView = lazy(() => import('./views/services/ProviderConsoleView').then((m) => ({ default: m.ProviderConsoleView })));
 
 // Pharmacy & Medical Ecosystem Views
 import { PharmacyHomeView } from './views/pharmacy/PharmacyHomeView';
 import { PharmacyPrescriptionUploadView } from './views/pharmacy/PharmacyPrescriptionUploadView';
 import { CustomerPrescriptionsView } from './views/pharmacy/CustomerPrescriptionsView';
-import { PharmacistConsoleView } from './views/pharmacy/PharmacistConsoleView';
+const PharmacistConsoleView = lazy(() => import('./views/pharmacy/PharmacistConsoleView').then((m) => ({ default: m.PharmacistConsoleView })));
 
 // Version 1.0 Logistics & Lifestyle Views
-import { RiderAppView } from './views/rider/RiderAppView';
+const RiderAppView = lazy(() => import('./views/rider/RiderAppView').then((m) => ({ default: m.RiderAppView })));
 import { HouseholdView } from './views/customer/HouseholdView';
 import { CommunityDealsView } from './views/customer/CommunityDealsView';
-import { AboutUsView } from './views/about/AboutUsView';
-import { WholesaleMarketplaceView } from './views/wholesale/WholesaleMarketplaceView';
-import { WholesalerConsoleView } from './views/wholesale/WholesalerConsoleView';
-import { AppsPortalView } from './views/apps/AppsPortalView';
+const AboutUsView = lazy(() => import('./views/about/AboutUsView').then((m) => ({ default: m.AboutUsView })));
+const WholesaleMarketplaceView = lazy(() => import('./views/wholesale/WholesaleMarketplaceView').then((m) => ({ default: m.WholesaleMarketplaceView })));
+const WholesalerConsoleView = lazy(() => import('./views/wholesale/WholesalerConsoleView').then((m) => ({ default: m.WholesalerConsoleView })));
+const AppsPortalView = lazy(() => import('./views/apps/AppsPortalView').then((m) => ({ default: m.AppsPortalView })));
 import { AIAssistantModal } from './components/AIAssistantModal';
 import { BrandLogo } from './components/BrandLogo';
 import { Footer } from './components/layout/Footer';
@@ -306,6 +307,7 @@ function MainLayout() {
       />
 
       <main className="flex-1">
+        <Suspense fallback={<div className="max-w-7xl mx-auto px-4 py-12 text-center text-xs font-bold text-slate-500">Loading EveryBazaar...</div>}>
         {currentRoute === 'about' ? (
           <AboutUsView
             onNavigateHome={() => navigateTo('/')}
@@ -489,6 +491,7 @@ function MainLayout() {
         )}
           </>
         )}
+        </Suspense>
       </main>
 
       {/* Floating Ask Tara Assistant Button (Shop Mode) */}
