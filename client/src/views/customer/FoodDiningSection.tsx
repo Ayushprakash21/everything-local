@@ -27,23 +27,24 @@ interface FoodDiningSectionProps {
 }
 
 const R2_FOOD_BASE = 'https://everything-local-api.everything-local.workers.dev/media/public/demo-products/food-delivery-restaurants';
+const R2_BAKERY_BASE = 'https://everything-local-api.everything-local.workers.dev/media/public/demo-products/bakery-desserts';
 
 export const CUISINE_CARDS = [
-  { id: 'North Indian', label: 'North Indian', img: `${R2_FOOD_BASE}/food-delivery-restaurants-002-paneer-butter-masala.webp` },
-  { id: 'South Indian', label: 'South Indian', img: `${R2_FOOD_BASE}/food-delivery-restaurants-005-masala-dosa-sambar.webp` },
-  { id: 'Chinese', label: 'Chinese', img: `${R2_FOOD_BASE}/food-delivery-restaurants-008-veg-hakka-noodles.webp` },
-  { id: 'Italian', label: 'Italian', img: `${R2_FOOD_BASE}/food-delivery-restaurants-014-penne-alfredo-pasta.webp` },
-  { id: 'Pizza', label: 'Pizza', img: `${R2_FOOD_BASE}/food-delivery-restaurants-007-margherita-cheese-pizza.webp` },
-  { id: 'Burgers', label: 'Burgers', img: `${R2_FOOD_BASE}/food-delivery-restaurants-013-veg-burger-fries.webp` },
-  { id: 'Biryani', label: 'Biryani', img: `${R2_FOOD_BASE}/food-delivery-restaurants-004-hyderabadi-veg-biryani.webp` },
+  { id: 'North Indian', label: 'North Indian', img: `${R2_FOOD_BASE}/food-delivery-restaurants-016-paneer-butter-masala.webp` },
+  { id: 'South Indian', label: 'South Indian', img: `${R2_FOOD_BASE}/food-delivery-restaurants-061-masala-dosa-sambar-edition-61.webp` },
+  { id: 'Chinese', label: 'Chinese', img: `${R2_FOOD_BASE}/food-delivery-restaurants-002-indori-poha-jalebi-combo.webp` },
+  { id: 'Italian', label: 'Italian', img: `${R2_FOOD_BASE}/food-delivery-restaurants-017-paneer-butter-masala.webp` },
+  { id: 'Pizza', label: 'Pizza', img: `${R2_FOOD_BASE}/food-delivery-restaurants-018-paneer-butter-masala.webp` },
+  { id: 'Burgers', label: 'Burgers', img: `${R2_FOOD_BASE}/food-delivery-restaurants-076-chole-bhature-plate-edition-76.webp` },
+  { id: 'Biryani', label: 'Biryani', img: `${R2_FOOD_BASE}/food-delivery-restaurants-046-hyderabadi-veg-biryani-edition-46.webp` },
   { id: 'Street Food', label: 'Street Food', img: `${R2_FOOD_BASE}/food-delivery-restaurants-001-indori-poha-jalebi-combo.webp` },
-  { id: 'Chaat', label: 'Chaat', img: `${R2_FOOD_BASE}/food-delivery-restaurants-015-samosa-chutney-plate.webp` },
-  { id: 'Fast Food', label: 'Fast Food', img: `${R2_FOOD_BASE}/food-delivery-restaurants-011-pav-bhaji-butter.webp` },
-  { id: 'Healthy Food', label: 'Healthy Food', img: `${R2_FOOD_BASE}/food-delivery-restaurants-003-dal-bafla-thali.webp` },
-  { id: 'Pure Vegetarian', label: 'Pure Vegetarian', img: `${R2_FOOD_BASE}/food-delivery-restaurants-009-paneer-tikka-platter.webp` },
-  { id: 'Jain Food', label: 'Jain Food', img: `${R2_FOOD_BASE}/food-delivery-restaurants-010-butter-naan-dal-makhani.webp` },
-  { id: 'Non-Vegetarian', label: 'Non-Vegetarian', img: `${R2_FOOD_BASE}/food-delivery-restaurants-004-hyderabadi-veg-biryani.webp` },
-  { id: 'Cafe & Coffee', label: 'Cafe & Coffee', img: 'https://everything-local-api.everything-local.workers.dev/media/public/demo-products/bakery-desserts/bakery-desserts-003-butter-croissant.webp' },
+  { id: 'Chaat', label: 'Chaat', img: `${R2_FOOD_BASE}/food-delivery-restaurants-077-chole-bhature-plate-edition-77.webp` },
+  { id: 'Fast Food', label: 'Fast Food', img: `${R2_FOOD_BASE}/food-delivery-restaurants-003-indori-poha-jalebi-combo.webp` },
+  { id: 'Healthy Food', label: 'Healthy Food', img: `${R2_FOOD_BASE}/food-delivery-restaurants-031-dal-bafla-thali-edition-31.webp` },
+  { id: 'Pure Vegetarian', label: 'Pure Vegetarian', img: `${R2_FOOD_BASE}/food-delivery-restaurants-032-dal-bafla-thali-edition-32.webp` },
+  { id: 'Jain Food', label: 'Jain Food', img: `${R2_FOOD_BASE}/food-delivery-restaurants-033-dal-bafla-thali-edition-33.webp` },
+  { id: 'Non-Vegetarian', label: 'Non-Vegetarian', img: `${R2_FOOD_BASE}/food-delivery-restaurants-047-hyderabadi-veg-biryani-edition-47.webp` },
+  { id: 'Cafe & Coffee', label: 'Cafe & Coffee', img: `${R2_BAKERY_BASE}/bakery-desserts-010-butter-croissants-fresh-baked.webp` },
 ];
 
 const ADDON_OPTIONS = [
@@ -368,8 +369,8 @@ export const FoodDiningSection: React.FC<FoodDiningSectionProps> = ({
             const coverImg =
               rest.coverImageUrl ||
               (rest.id?.includes('1')
-                ? `${R2_FOOD_BASE}/food-delivery-restaurants-003-dal-bafla-thali.webp`
-                : `${R2_FOOD_BASE}/food-delivery-restaurants-002-paneer-butter-masala.webp`);
+                ? `${R2_FOOD_BASE}/food-delivery-restaurants-031-dal-bafla-thali-edition-31.webp`
+                : `${R2_FOOD_BASE}/food-delivery-restaurants-016-paneer-butter-masala.webp`);
             return (
               <div
                 key={rest.id}

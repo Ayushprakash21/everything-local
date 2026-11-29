@@ -42,8 +42,8 @@ export const CATEGORY_IMAGE_MAP: Record<string, string> = {
   'electricals-hardware': 'https://everything-local-api.everything-local.workers.dev/media/public/demo-products/electricals-hardware/electricals-hardware-001-9w-led-bulb-cool-daylight.webp',
 
   // Pooja Samagri & Flowers
-  'pooja-samagri-spiritual': 'https://everything-local-api.everything-local.workers.dev/media/public/demo-products/pooja-samagri-spiritual/pooja-samagri-spiritual-001-brass-pooja-thali-set.webp',
-  'flowers-gifts': 'https://everything-local-api.everything-local.workers.dev/media/public/demo-products/pooja-samagri-spiritual/pooja-samagri-spiritual-010-marigold-garland-mala.webp',
+  'pooja-samagri-spiritual': 'https://everything-local-api.everything-local.workers.dev/media/public/demo-products/pooja-samagri-spiritual/pooja-samagri-spiritual-002-brass-pooja-thali-set.webp',
+  'flowers-gifts': 'https://everything-local-api.everything-local.workers.dev/media/public/demo-products/pooja-samagri-spiritual/pooja-samagri-spiritual-001-brass-oil-diya-lamp.webp',
   'local-dairy': '/category-images/dairy-bread-eggs.webp',
   'pet-supplies': '/category-images/pet-care.webp',
 
