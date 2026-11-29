@@ -15,11 +15,13 @@ export const CATEGORY_IMAGE_MAP: Record<string, string> = {
 
   // 3. Grocery & Daily Essentials
   'grocery-daily-essentials': '/category-images/grocery-daily-essentials.webp',
+  'groceries-daily-essentials': '/category-images/grocery-daily-essentials.webp',
   'grocery': '/category-images/grocery-daily-essentials.webp',
   'groceries': '/category-images/grocery-daily-essentials.webp',
 
   // 4. Clothing & Fashion
   'clothing-fashion': '/category-images/clothing-fashion.webp',
+  'fashion-clothing': '/category-images/clothing-fashion.webp',
   'fashion': '/category-images/clothing-fashion.webp',
   'clothing': '/category-images/clothing-fashion.webp',
 
@@ -29,12 +31,21 @@ export const CATEGORY_IMAGE_MAP: Record<string, string> = {
 
   // 6. Home, Kitchen & Décor
   'home-kitchen-decor': '/category-images/home-kitchen-decor.webp',
+  'home-decor-living': '/category-images/home-kitchen-decor.webp',
   'home-kitchen': '/category-images/home-kitchen-decor.webp',
   'kitchen': '/category-images/home-kitchen-decor.webp',
 
-  // 7. Electronics & Electrical Décor
+  // 7. Electronics & Electricals
   'electronics-electrical-decor': '/category-images/electronics-electrical-decor.webp',
+  'electronics-gadgets': '/category-images/electronics-electrical-decor.webp',
   'electronics': '/category-images/electronics-electrical-decor.webp',
+  'electricals-hardware': 'https://everything-local-api.everything-local.workers.dev/media/public/demo-products/electricals-hardware/electricals-hardware-001-9w-led-bulb-cool-daylight.webp',
+
+  // Pooja Samagri & Flowers
+  'pooja-samagri-spiritual': 'https://everything-local-api.everything-local.workers.dev/media/public/demo-products/pooja-samagri-spiritual/pooja-samagri-spiritual-001-brass-pooja-thali-set.webp',
+  'flowers-gifts': 'https://everything-local-api.everything-local.workers.dev/media/public/demo-products/pooja-samagri-spiritual/pooja-samagri-spiritual-010-marigold-garland-mala.webp',
+  'local-dairy': '/category-images/dairy-bread-eggs.webp',
+  'pet-supplies': '/category-images/pet-care.webp',
 
   // 8. Jewellery & Accessories
   'jewellery-accessories': '/category-images/jewellery-accessories.webp',

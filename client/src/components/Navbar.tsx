@@ -45,13 +45,14 @@ import {
   Menu,
   FileText,
   Info,
+  UtensilsCrossed,
 } from 'lucide-react';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
 interface NavbarProps {
-  discoveryMode: 'shop' | 'services' | 'pharmacy' | 'rider' | 'wholesale';
-  setDiscoveryMode: (mode: 'shop' | 'services' | 'pharmacy' | 'rider' | 'wholesale') => void;
+  discoveryMode: 'shop' | 'food' | 'services' | 'pharmacy' | 'rider' | 'wholesale';
+  setDiscoveryMode: (mode: 'shop' | 'food' | 'services' | 'pharmacy' | 'rider' | 'wholesale') => void;
   currentTab: 'customer' | 'merchant' | 'admin' | 'orders';
   setCurrentTab: (tab: 'customer' | 'merchant' | 'admin' | 'orders') => void;
   servicesTab: 'explore' | 'bookings' | 'provider';
@@ -427,9 +428,10 @@ export const Navbar: React.FC<NavbarProps> = ({
             {(
               [
                 { id: 'shop', label: 'Shop', icon: <ShoppingBag className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateHome) onNavigateHome(); setDiscoveryMode('shop'); setCurrentTab('customer'); } },
+                { id: 'food', label: 'Food', icon: <UtensilsCrossed className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateHome) onNavigateHome(); setDiscoveryMode('food'); } },
                 { id: 'pharmacy', label: 'Pharmacy', icon: <HeartPulse className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateHome) onNavigateHome(); setDiscoveryMode('pharmacy'); if (setPharmacyTab) setPharmacyTab('explore'); } },
                 { id: 'services', label: 'Services', icon: <Wrench className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateHome) onNavigateHome(); setDiscoveryMode('services'); setServicesTab('explore'); } },
-                { id: 'wholesale', label: 'WHOLESALE', icon: <Briefcase className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateWholesale) onNavigateWholesale(); else setDiscoveryMode('wholesale'); } },
+                { id: 'wholesale', label: 'Wholesale', icon: <Briefcase className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateWholesale) onNavigateWholesale(); else setDiscoveryMode('wholesale'); } },
               ] as const
             ).map(({ id, label, icon, action }) => (
               <button
@@ -531,6 +533,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <div className="grid grid-cols-2 gap-1.5">
                     {[
                       { id: 'shop' as const, label: 'Shop', icon: <ShoppingBag className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateHome) onNavigateHome(); setDiscoveryMode('shop'); setCurrentTab('customer'); } },
+                      { id: 'food' as const, label: 'Food', icon: <UtensilsCrossed className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateHome) onNavigateHome(); setDiscoveryMode('food'); } },
                       { id: 'pharmacy' as const, label: 'Pharmacy', icon: <HeartPulse className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateHome) onNavigateHome(); setDiscoveryMode('pharmacy'); if (setPharmacyTab) setPharmacyTab('explore'); } },
                       { id: 'services' as const, label: 'Services', icon: <Wrench className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateHome) onNavigateHome(); setDiscoveryMode('services'); setServicesTab('explore'); } },
                       { id: 'rider' as const, label: 'Delivery Partner', icon: <Bike className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateHome) onNavigateHome(); setDiscoveryMode('rider'); } },

@@ -3,6 +3,7 @@ import { request, formatPaise } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { ProductCard } from '../../components/ProductCard';
 import { ProductDetailModal } from '../../components/ProductDetailModal';
+import { FoodDiningSection } from './FoodDiningSection';
 import {
   Shirt,
   Home,
@@ -32,6 +33,7 @@ interface MultiVerticalProps {
   onAddToCart: (storeId: string, productId: string) => void;
   onSelectCategorySlug: (slug: string) => void;
   onOpenServices: () => void;
+  onOpenFood?: () => void;
   onOpenAuth: () => void;
 }
 
@@ -41,21 +43,12 @@ export const MultiVerticalDiscoverySections: React.FC<MultiVerticalProps> = ({
   onAddToCart,
   onSelectCategorySlug,
   onOpenServices,
+  onOpenFood,
   onOpenAuth
 }) => {
   const { user } = useAuth();
-  const [categories, setCategories] = useState<any[]>([]);
   const [sections, setSections] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-
-  // Food vertical state
-  const [vegOnly, setVegOnly] = useState(false);
-  const [jainOnly, setJainOnly] = useState(false);
-  const [activeRestaurant, setActiveRestaurant] = useState<any>(null);
-  const [foodCart, setFoodCart] = useState<Record<string, { item: any; qty: number }>>({});
-  const [scheduledFor, setScheduledFor] = useState('');
-  const [foodOrderSuccess, setFoodOrderSuccess] = useState<string | null>(null);
-  const [placingFoodOrder, setPlacingFoodOrder] = useState(false);
 
   // Dairy subscription state
   const [subModalProduct, setSubModalProduct] = useState<any>(null);
@@ -67,23 +60,17 @@ export const MultiVerticalDiscoverySections: React.FC<MultiVerticalProps> = ({
 
   // Fashion filter & selected product modal
   const [fashionFilter, setFashionFilter] = useState<string>('ALL');
+  const [sweetsBakeryTab, setSweetsBakeryTab] = useState<string>('ALL');
   const [poojaFilter, setPoojaFilter] = useState<string>('ALL');
   const [selectedProduct, setSelectedProduct] = useState<any>(null);
-  const [myFoodOrders, setMyFoodOrders] = useState<any[]>([]);
-  const [menuVegOnly, setMenuVegOnly] = useState(false);
-  const [menuJainOnly, setMenuJainOnly] = useState(false);
 
   useEffect(() => {
     let mounted = true;
     const loadData = async () => {
       try {
         const qs = lat && lng ? `?lat=${lat}&lng=${lng}` : '';
-        const [catRes, discRes] = await Promise.all([
-          request<{ categories: any[] }>('/verticals/categories'),
-          request<{ sections: any }>(`/verticals/discover${qs}`)
-        ]);
+        const discRes = await request<{ sections: any }>(`/verticals/discover${qs}`);
         if (!mounted) return;
-        setCategories(catRes.categories || []);
         setSections(discRes.sections || null);
       } catch (err) {
         console.warn('Failed to load multi-vertical discovery:', err);
@@ -100,57 +87,7 @@ export const MultiVerticalDiscoverySections: React.FC<MultiVerticalProps> = ({
     request<{ subscriptions: any[] }>('/verticals/dairy/subscriptions')
       .then((res) => setMySubscriptions(res.subscriptions || []))
       .catch(() => {});
-    request<{ orders: any[] }>('/verticals/food-orders')
-      .then((res) => setMyFoodOrders(res.orders || []))
-      .catch(() => {});
   }, [user]);
-
-  const handleOpenRestaurant = async (rest: any) => {
-    try {
-      const res = await request<{ restaurant: any }>(`/verticals/restaurants/${rest.id}/menu`);
-      setActiveRestaurant(res.restaurant || rest);
-      setFoodCart({});
-      setFoodOrderSuccess(null);
-    } catch {
-      setActiveRestaurant(rest);
-    }
-  };
-
-  const handlePlaceFoodOrder = async () => {
-    if (!user) {
-      onOpenAuth();
-      return;
-    }
-    if (!activeRestaurant) return;
-    const entries = Object.values(foodCart).filter((e) => e.qty > 0);
-    if (entries.length === 0) return;
-
-    setPlacingFoodOrder(true);
-    try {
-      const res = await request<{ success: boolean; order: any }>('/verticals/food-orders', {
-        method: 'POST',
-        body: JSON.stringify({
-          restaurantId: activeRestaurant.id,
-          items: entries.map((e) => ({
-            menuItemId: e.item.id,
-            quantity: e.qty,
-            unitPricePaise: e.item.pricePaise
-          })),
-          scheduledFor: scheduledFor || null,
-          paymentMethod: 'UPI'
-        })
-      });
-      setFoodOrderSuccess(`Food Order ${res.order?.orderNumber || ''} placed! Estimated prep: ${activeRestaurant.avgPrepMinutes || 25} mins.`);
-      if (res.order) {
-        setMyFoodOrders((prev) => [res.order, ...prev]);
-      }
-      setFoodCart({});
-    } catch (err: any) {
-      alert(err.message || 'Could not place food order');
-    } finally {
-      setPlacingFoodOrder(false);
-    }
-  };
 
   const handleCreateDairySubscription = async () => {
     if (!user) {
@@ -209,137 +146,13 @@ export const MultiVerticalDiscoverySections: React.FC<MultiVerticalProps> = ({
 
   return (
     <div className="space-y-10 mt-8">
-      {/* 1. Centralized 15-Vertical Quick Strip */}
-      {categories.length > 0 && (
-        <section>
-          <div className="flex items-center justify-between mb-3">
-            <div>
-              <h3 className="text-base sm:text-lg font-black text-slate-900">Indore Marketplace Verticals</h3>
-              <p className="text-xs text-slate-500">15 hyperlocal verticals curated for Indore</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 overflow-x-auto pb-2 no-scrollbar">
-            {categories.map((cat: any) => (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => {
-                  if (cat.slug === 'home-services') onOpenServices();
-                  else onSelectCategorySlug(cat.slug);
-                }}
-                className="shrink-0 px-3.5 py-2 rounded-xl bg-white hover:bg-amber-50 border border-slate-200 hover:border-amber-300 text-xs font-bold text-slate-800 shadow-2xs transition cursor-pointer whitespace-nowrap"
-              >
-                {cat.name}
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* 2. Restaurants Near You (Food Delivery Vertical) */}
-      {sections.restaurants && sections.restaurants.length > 0 && (
-        <section>
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl bg-orange-100 text-orange-700 flex items-center justify-center">
-                <UtensilsCrossed className="w-4 h-4" />
-              </div>
-              <div>
-                <h3 className="text-base sm:text-lg font-black text-slate-900">Restaurants Near You</h3>
-                <p className="text-xs text-slate-500">Fresh Indore kitchens, Pure Veg &amp; Jain specials</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setVegOnly(!vegOnly)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer flex items-center gap-1 ${
-                  vegOnly ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-200'
-                }`}
-              >
-                <Leaf className="w-3.5 h-3.5" />
-                <span>Pure Veg</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setJainOnly(!jainOnly)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                  jainOnly ? 'bg-amber-500 text-slate-950 border-amber-500' : 'bg-white text-slate-700 border-slate-200'
-                }`}
-              >
-                Jain Food
-              </button>
-            </div>
-          </div>
-
-          {myFoodOrders.length > 0 && (
-            <div className="mb-4 bg-orange-50/80 border border-orange-200 rounded-2xl p-3.5 space-y-2">
-              <div className="text-xs font-black text-orange-950 flex items-center gap-1.5">
-                <UtensilsCrossed className="w-3.5 h-3.5" /> Your Restaurant Orders ({myFoodOrders.length})
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                {myFoodOrders.slice(0, 3).map((fo) => (
-                  <div key={fo.id} className="bg-white rounded-xl p-2.5 border border-orange-100 flex items-center justify-between gap-2 text-xs">
-                    <div className="min-w-0">
-                      <p className="font-bold text-slate-900 truncate">{fo.orderNumber}</p>
-                      <p className="text-[11px] text-slate-500">
-                        {formatPaise(fo.totalPaise)} • {fo.status}
-                        {fo.scheduledFor ? ` • ${fo.scheduledFor}` : ''}
-                      </p>
-                    </div>
-                    <span className="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-900 font-bold text-[10px] shrink-0">
-                      FOOD
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredRestaurants.map((rest: any) => (
-              <div
-                key={rest.id}
-                onClick={() => handleOpenRestaurant(rest)}
-                className="bg-white rounded-2xl border border-slate-200 hover:border-amber-400 p-4 shadow-xs hover:shadow-md transition cursor-pointer flex flex-col justify-between gap-3"
-              >
-                <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h4 className="font-black text-slate-900 text-sm">{rest.store?.name}</h4>
-                      <p className="text-xs text-slate-500 mt-0.5">{rest.cuisineTypes}</p>
-                    </div>
-                    <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-lg text-[11px] font-black shrink-0">
-                      <Star className="w-3 h-3 fill-emerald-600 text-emerald-600" />
-                      {rest.rating}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 mt-2.5 text-[11px] font-bold">
-                    <span className="text-slate-600 flex items-center gap-1">
-                      <Clock className="w-3 h-3 text-amber-600" />
-                      {rest.avgPrepMinutes} min prep
-                    </span>
-                    <span className="text-slate-400">•</span>
-                    <span className="text-slate-600">{rest.openingTime}–{rest.closingTime}</span>
-                    {rest.isPureVeg && (
-                      <span className="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-md text-[10px]">PURE VEG</span>
-                    )}
-                    {rest.supportsJain && (
-                      <span className="bg-amber-100 text-amber-900 px-2 py-0.5 rounded-md text-[10px]">JAIN MENU</span>
-                    )}
-                  </div>
-                </div>
-                <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs">
-                  <span className="text-slate-500 font-medium">Min order {formatPaise(rest.minOrderPaise)}</span>
-                  <span className="font-black text-forest-800 flex items-center gap-1">
-                    View Menu <ArrowRight className="w-3.5 h-3.5" />
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
+      {/* 1. Dedicated Food & Dining Vertical (Separated from Retail Shopping) */}
+      <FoodDiningSection
+        lat={lat}
+        lng={lng}
+        onOpenAuth={onOpenAuth}
+        onOpenFullFoodPage={onOpenFood}
+      />
 
       {/* 3. Local Dairy & Subscriptions */}
       {sections.dairy && sections.dairy.length > 0 && (
@@ -458,31 +271,62 @@ export const MultiVerticalDiscoverySections: React.FC<MultiVerticalProps> = ({
         </section>
       )}
 
-      {/* 5. Famous Indore Sweets & Mithai */}
+      {/* 5. Dedicated Sweet Shops & Bakeries Section */}
       {sections.sweets && sections.sweets.length > 0 && (
-        <section>
-          <div className="flex items-center justify-between mb-4">
+        <section id="sweet-shops-bakeries-section">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center">
                 <Sparkles className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="text-base sm:text-lg font-black text-slate-900">Famous Indore Sweets &amp; Mithai</h3>
-                <p className="text-xs text-slate-500">Weight-based packs (250g/500g/1kg), festival gift boxes &amp; fresh Indori namkeen</p>
+                <h3 className="text-base sm:text-lg font-black text-slate-900">Sweet Shops &amp; Bakeries</h3>
+                <p className="text-xs text-slate-500">Local mithai, Indori namkeen, cakes, pastries, ice cream &amp; festival gift hampers</p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => onSelectCategorySlug('sweet-shops-mithai')}
-              className="text-xs font-black text-forest-800 hover:underline cursor-pointer"
-            >
-              View All →
-            </button>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {['ALL', 'Mithai', 'Namkeen', 'Cakes & Bakery', 'Gift Hampers'].map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setSweetsBakeryTab(tab)}
+                  className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border cursor-pointer whitespace-nowrap ${
+                    sweetsBakeryTab === tab ? 'bg-amber-500 text-slate-950 border-amber-500' : 'bg-white text-slate-700 border-slate-200'
+                  }`}
+                >
+                  {tab === 'ALL' ? 'All' : tab}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => onSelectCategorySlug('sweet-shops-mithai')}
+                className="text-xs font-black text-forest-800 hover:underline cursor-pointer ml-1"
+              >
+                Mithai →
+              </button>
+              <button
+                type="button"
+                onClick={() => onSelectCategorySlug('bakery-desserts')}
+                className="text-xs font-black text-forest-800 hover:underline cursor-pointer"
+              >
+                Bakeries →
+              </button>
+            </div>
           </div>
           <div className="product-grid-responsive">
-            {sections.sweets.map((p: any) => (
-              <ProductCard key={p.id} product={p} storeName={p.store?.name} onAddToCart={() => onAddToCart(p.storeId, p.id)} onSelectProduct={setSelectedProduct} />
-            ))}
+            {sections.sweets
+              .filter((p: any) => {
+                if (sweetsBakeryTab === 'ALL') return true;
+                const hay = `${p.name} ${p.description || ''} ${p.category || ''}`.toLowerCase();
+                if (sweetsBakeryTab === 'Mithai') return hay.includes('katli') || hay.includes('ladoo') || hay.includes('jamun') || hay.includes('barfi') || hay.includes('mithai') || hay.includes('jalebi');
+                if (sweetsBakeryTab === 'Namkeen') return hay.includes('sev') || hay.includes('namkeen') || hay.includes('mixture');
+                if (sweetsBakeryTab === 'Cakes & Bakery') return hay.includes('cake') || hay.includes('pastry') || hay.includes('bread') || hay.includes('bakery') || hay.includes('ice cream');
+                if (sweetsBakeryTab === 'Gift Hampers') return hay.includes('gift') || hay.includes('hamper') || hay.includes('box') || hay.includes('festival');
+                return true;
+              })
+              .map((p: any) => (
+                <ProductCard key={p.id} product={p} storeName={p.store?.name} onAddToCart={() => onAddToCart(p.storeId, p.id)} onSelectProduct={setSelectedProduct} />
+              ))}
           </div>
         </section>
       )}
@@ -580,127 +424,6 @@ export const MultiVerticalDiscoverySections: React.FC<MultiVerticalProps> = ({
           </div>
         )}
       </section>
-
-      {/* Restaurant Menu & Food Order Modal */}
-      {activeRestaurant && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
-            <div className="p-4 sm:p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
-              <div>
-                <h3 className="font-black text-slate-900 text-base">{activeRestaurant.store?.name}</h3>
-                <p className="text-xs text-slate-500">
-                  {activeRestaurant.cuisineTypes} • {activeRestaurant.avgPrepMinutes} min prep • {activeRestaurant.openingTime}–{activeRestaurant.closingTime}
-                </p>
-              </div>
-              <button onClick={() => setActiveRestaurant(null)} className="w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center cursor-pointer">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-4 sm:p-5 overflow-y-auto flex-1 space-y-3">
-              {!foodOrderSuccess && (
-                <div className="flex items-center gap-2 pb-1">
-                  <button
-                    type="button"
-                    onClick={() => setMenuVegOnly(!menuVegOnly)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer flex items-center gap-1 ${
-                      menuVegOnly ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200'
-                    }`}
-                  >
-                    <Leaf className="w-3 h-3" /> Veg Only
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setMenuJainOnly(!menuJainOnly)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${
-                      menuJainOnly ? 'bg-amber-500 text-slate-950 border-amber-500' : 'bg-white text-slate-600 border-slate-200'
-                    }`}
-                  >
-                    Jain Option
-                  </button>
-                </div>
-              )}
-              {foodOrderSuccess ? (
-                <div className="p-6 bg-emerald-50 border border-emerald-200 rounded-2xl text-center space-y-2">
-                  <CheckCircle2 className="w-10 h-10 text-emerald-600 mx-auto" />
-                  <h4 className="font-black text-emerald-950">{foodOrderSuccess}</h4>
-                  <p className="text-xs text-emerald-800">Tracked separately under Restaurant Orders.</p>
-                </div>
-              ) : (
-                (activeRestaurant.menuItems || [])
-                  .filter((item: any) => (!menuVegOnly || item.isVeg) && (!menuJainOnly || item.isJain))
-                  .map((item: any) => {
-                  const qty = foodCart[item.id]?.qty || 0;
-                  return (
-                    <div key={item.id} className="p-3.5 rounded-2xl border border-slate-200 flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span className={`w-3 h-3 rounded-xs border flex items-center justify-center ${item.isVeg ? 'border-emerald-600' : 'border-rose-600'}`}>
-                            <span className={`w-1.5 h-1.5 rounded-full ${item.isVeg ? 'bg-emerald-600' : 'bg-rose-600'}`} />
-                          </span>
-                          <span className="font-bold text-slate-900 text-sm">{item.name}</span>
-                          {item.isJain && (
-                            <span className="text-[10px] font-black bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded-md">JAIN</span>
-                          )}
-                        </div>
-                        {item.description && <p className="text-xs text-slate-500 mt-1">{item.description}</p>}
-                        <p className="text-sm font-extrabold text-slate-900 mt-1.5">{formatPaise(item.pricePaise)}</p>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        {qty === 0 ? (
-                          <button
-                            type="button"
-                            onClick={() => setFoodCart({ ...foodCart, [item.id]: { item, qty: 1 } })}
-                            className="px-3.5 py-1.5 rounded-xl bg-forest-900 text-white text-xs font-black cursor-pointer"
-                          >
-                            + ADD
-                          </button>
-                        ) : (
-                          <div className="flex items-center gap-2 bg-forest-900 text-white px-2.5 py-1 rounded-xl text-xs font-black">
-                            <button onClick={() => setFoodCart({ ...foodCart, [item.id]: { item, qty: Math.max(0, qty - 1) } })} className="cursor-pointer"><Minus className="w-3 h-3" /></button>
-                            <span>{qty}</span>
-                            <button onClick={() => setFoodCart({ ...foodCart, [item.id]: { item, qty: qty + 1 } })} className="cursor-pointer"><Plus className="w-3 h-3" /></button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-
-            {!foodOrderSuccess && Object.values(foodCart).some((e) => e.qty > 0) && (
-              <div className="p-4 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2 text-xs">
-                  <span className="font-bold text-slate-600">Schedule (optional):</span>
-                  <input
-                    type="text"
-                    placeholder="e.g. Today 8:30 PM"
-                    value={scheduledFor}
-                    onChange={(e) => setScheduledFor(e.target.value)}
-                    className="px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs bg-white"
-                  />
-                </div>
-                <button
-                  type="button"
-                  disabled={placingFoodOrder}
-                  onClick={handlePlaceFoodOrder}
-                  className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs flex items-center gap-2 cursor-pointer"
-                >
-                  <ShoppingBag className="w-4 h-4" />
-                  <span>
-                    {placingFoodOrder
-                      ? 'Placing...'
-                      : `Place Food Order • ${formatPaise(
-                          Object.values(foodCart).reduce((sum, e) => sum + e.item.pricePaise * e.qty, 0)
-                        )}`}
-                  </span>
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
 
       {/* Dairy Subscription Modal */}
       {subModalProduct && (

@@ -6,6 +6,7 @@ import { Navbar } from './components/Navbar';
 import { LocationModal } from './components/LocationModal';
 import { GpsConfirmationModal } from './components/GpsConfirmationModal';
 import { CustomerHome, SHOPPING_CATEGORIES } from './views/customer/CustomerHome';
+import { FoodDiningSection } from './views/customer/FoodDiningSection';
 import { StorefrontView } from './views/customer/StorefrontView';
 import { CartCheckoutDrawer } from './views/customer/CartCheckoutDrawer';
 import { CustomerCheckoutView } from './views/customer/CustomerCheckoutView';
@@ -61,8 +62,8 @@ function MainLayout() {
   const { user } = useAuth();
   const { selectedLocation, setIsLocationModalOpen } = useLocation();
 
-  // Primary Ecosystem Discovery Mode: 'shop' vs 'services' vs 'pharmacy' vs 'rider' vs 'wholesale'
-  const [discoveryMode, setDiscoveryMode] = useState<'shop' | 'services' | 'pharmacy' | 'rider' | 'wholesale'>(() => {
+  // Primary Ecosystem Discovery Mode: 'shop' vs 'food' vs 'services' vs 'pharmacy' vs 'rider' vs 'wholesale'
+  const [discoveryMode, setDiscoveryMode] = useState<'shop' | 'food' | 'services' | 'pharmacy' | 'rider' | 'wholesale'>(() => {
     if (typeof window !== 'undefined' && window.location.pathname.toLowerCase().startsWith('/wholesale')) {
       return 'wholesale';
     }
@@ -368,6 +369,16 @@ function MainLayout() {
         ) : (
           <>
             {/* ==================================================== */}
+            {/* 1B. FOOD & DINING VERTICAL (SEPARATE ORDERING)       */}
+            {/* ==================================================== */}
+            {discoveryMode === 'food' && (
+              <FoodDiningSection
+                fullPage
+                onOpenAuth={() => setIsAuthOpen(true)}
+              />
+            )}
+
+            {/* ==================================================== */}
             {/* 1. SHOP DISCOVERY ECOSYSTEM (RETAIL COMMERCE)       */}
             {/* ==================================================== */}
             {discoveryMode === 'shop' && (
@@ -401,6 +412,7 @@ function MainLayout() {
                       setDiscoveryMode('pharmacy');
                       setPharmacyTab('explore');
                     }}
+                    onNavigateToFood={() => setDiscoveryMode('food')}
                     onOpenPrescriptionUpload={() => {
                       setDiscoveryMode('pharmacy');
                       setPharmacyTab('upload');

@@ -66,6 +66,7 @@ interface CustomerHomeProps {
   setSearchQuery?: (q: string) => void;
   onOpenCategories?: () => void;
   onNavigateToPharmacy?: () => void;
+  onNavigateToFood?: () => void;
   onOpenPrescriptionUpload?: () => void;
 }
 
@@ -200,6 +201,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
   setSearchQuery,
   onOpenCategories,
   onNavigateToPharmacy,
+  onNavigateToFood,
   onOpenPrescriptionUpload
 }) => {
   const { coords, selectedLocation, serviceability, setIsLocationModalOpen } = useLocation();
@@ -756,6 +758,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
             onOpenServices={() => {
               window.location.hash = 'services';
             }}
+            onOpenFood={onNavigateToFood}
             onOpenAuth={() => {
               window.dispatchEvent(new CustomEvent('eb:open-auth'));
             }}

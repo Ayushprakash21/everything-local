@@ -33,6 +33,13 @@ const CATEGORY_PALETTES: Record<string, { bg: string; hoverBorder: string; badge
   'pet-care': { bg: 'bg-amber-50/70', hoverBorder: 'group-hover:border-amber-400', badgeText: 'text-amber-700' }
 };
 
+const EXCLUDED_FROM_RETAIL_GRID = new Set([
+  'food-delivery-restaurants',
+  'home-services',
+  'sweet-shops-mithai',
+  'bakery-desserts',
+]);
+
 export const HomepageCategoryGrid: React.FC<HomepageCategoryGridProps> = ({
   onSelectCategory,
   selectedCategorySlug
@@ -48,7 +55,13 @@ export const HomepageCategoryGrid: React.FC<HomepageCategoryGridProps> = ({
         setLoading(true);
         const data = await request<{ categories: ProductCategory[] }>('/categories/homepage');
         if (mounted && data.categories) {
-          setCategories(data.categories);
+          const retailOnly = data.categories.filter(
+            (c) =>
+              !EXCLUDED_FROM_RETAIL_GRID.has(c.slug) &&
+              c.department !== 'FOOD' &&
+              c.department !== 'SERVICES'
+          );
+          setCategories(retailOnly);
         }
       } catch (err: any) {
         if (mounted) {
@@ -100,11 +113,11 @@ export const HomepageCategoryGrid: React.FC<HomepageCategoryGridProps> = ({
             <h2 className="text-base sm:text-lg font-black text-slate-900 tracking-tight flex items-center gap-1.5">
               Explore by Category
               <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 tracking-wide">
-                20 Aisles
+                {categories.length} Retail Aisles
               </span>
             </h2>
             <p className="text-[11px] sm:text-xs text-slate-500 font-medium hidden sm:block">
-              Daily essentials, groceries, local Malwa snacks & fresh farm produce
+              Retail shopping: groceries, fashion, home decor, electronics, pooja &amp; daily essentials
             </p>
           </div>
         </div>
