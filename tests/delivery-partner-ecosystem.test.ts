@@ -44,10 +44,10 @@ describe('Everything Local — Delivery Partner Ecosystem Master Test Suite', ()
     expect(otpReq.body.success).toBe(true);
     expect(otpReq.body.message).toContain('OTP sent successfully');
 
-    // Verify OTP (in development/test, fallback OTP is 123456)
+    // Verify OTP using the dynamically generated test OTP
     const verifyRes = await request(app)
       .post('/api/delivery-partner/auth/verify-otp')
-      .send({ phone: testPhone, otp: '123456' });
+      .send({ phone: testPhone, otp: otpReq.body.devOtp });
     expect(verifyRes.status).toBe(200);
     expect(verifyRes.body.token).toBeDefined();
     expect(verifyRes.body.user.role).toBe('RIDER');

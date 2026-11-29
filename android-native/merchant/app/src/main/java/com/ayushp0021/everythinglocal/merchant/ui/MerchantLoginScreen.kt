@@ -102,7 +102,7 @@ fun MerchantLoginScreen(
                         value = emailOrPhone,
                         onValueChange = { emailOrPhone = it },
                         label = { Text("Registered Email or Phone") },
-                        placeholder = { Text("e.g. sharma.kirana@everythinglocal.in") },
+                        placeholder = { Text("e.g. sharma.kirana@everybazaar.in") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )

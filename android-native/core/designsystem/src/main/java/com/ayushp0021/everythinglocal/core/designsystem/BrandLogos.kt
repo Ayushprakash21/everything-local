@@ -79,7 +79,7 @@ fun CustomerBrandLogo(
             }
             if (variant != LogoVariant.COMPACT) {
                 Text(
-                    "Your Neighbourhood. Your Marketplace. • Made for India. Rooted in Local.",
+                    "Your Neighbourhood. Your Marketplace.",
                     fontSize = 10.sp,
                     color = subtitleColor,
                     fontWeight = FontWeight.SemiBold

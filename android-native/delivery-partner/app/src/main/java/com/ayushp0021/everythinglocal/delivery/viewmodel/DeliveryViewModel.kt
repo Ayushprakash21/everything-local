@@ -22,6 +22,7 @@ import java.net.UnknownHostException
 data class DeliveryUiState(
     val isLoggedIn: Boolean = false,
     val isLoading: Boolean = false,
+    val resendCooldownSeconds: Int = 0,
     val errorMessage: String? = null,
     val successMessage: String? = null,
     val profile: DeliveryPartnerProfile? = null,
@@ -42,10 +43,21 @@ class DeliveryViewModel(
     val uiState: StateFlow<DeliveryUiState> = _uiState.asStateFlow()
 
     private var loginJob: Job? = null
+    private var countdownJob: Job? = null
 
     init {
         if (_uiState.value.isLoggedIn) {
             refreshDashboard()
+        }
+    }
+
+    private fun startResendCountdown() {
+        countdownJob?.cancel()
+        countdownJob = viewModelScope.launch {
+            for (sec in 60 downTo 0) {
+                _uiState.update { it.copy(resendCooldownSeconds = sec) }
+                kotlinx.coroutines.delay(1000L)
+            }
         }
     }
 
@@ -132,6 +144,7 @@ class DeliveryViewModel(
                         onSuccess = { res ->
                             if (res.success) {
                                 Log.d(TAG, "sendOtp succeeded for mobile ...${cleaned.takeLast(4)}")
+                                startResendCountdown()
                                 _uiState.update {
                                     it.copy(
                                         successMessage = res.message.ifBlank { "OTP sent successfully to +91 $cleaned" }
@@ -177,7 +190,7 @@ class DeliveryViewModel(
 
         val cleaned = phone.replace(Regex("[^0-9]"), "").takeLast(10)
         val cleanedOtp = otp.trim()
-        if (cleanedOtp.length < 4) {
+        if (cleanedOtp.length != 6) {
             _uiState.update {
                 it.copy(
                     errorMessage = "Please enter the complete 6-digit verification code.",
@@ -197,6 +210,7 @@ class DeliveryViewModel(
                     result.fold(
                         onSuccess = { res ->
                             if (res.success && res.token.isNotBlank()) {
+                                countdownJob?.cancel()
                                 Log.d(TAG, "verifyOtp succeeded. Partner userId=${res.user.id}, role=${res.user.role}")
                                 _uiState.update { state ->
                                     state.copy(

@@ -87,7 +87,7 @@ fun ProfileScreen(
                             color = TextDark
                         )
                         Text(
-                            state.user?.email ?: "ayush@everythinglocal.in",
+                            state.user?.email ?: "ayush@everybazaar.in",
                             fontSize = 12.sp,
                             color = TextMuted
                         )
@@ -208,7 +208,7 @@ fun ProfileScreen(
                     CustomerBrandLogo(variant = LogoVariant.LIGHT)
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        "Your Neighbourhood. Your Marketplace. • Made for India. Rooted in Local.",
+                        "Your Neighbourhood. Your Marketplace.",
                         fontWeight = FontWeight.Black,
                         fontSize = 13.sp,
                         color = ForestGreen
@@ -441,7 +441,7 @@ fun ProfileScreen(
                         value = emailInput,
                         onValueChange = { emailInput = it },
                         label = { Text("Email or Mobile") },
-                        placeholder = { Text("ayush@everythinglocal.in") },
+                        placeholder = { Text("ayush@everybazaar.in") },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
                     )

@@ -1,7 +1,7 @@
-# EveryBazaar v2.0.0 Release APK SHA-256 Checksums
-# Build Date: 2026-11-29
+# EveryBazaar Release v2.0.0 — Official SHA-256 Checksums
+# Generated on: 2026-11-29T17:19:27Z
 
-f1ae8b0e304e78d1052bc91ba6eb724139b560c782b1caa248b08ce11e6ab52f  EveryBazaar-Customer-v2.0.0.apk  (12.33 MB)
-81d6424242a68896cf18a056d12c5e8ea38269a30c603ac4d66ccd011d25a7ec  EveryBazaar-Seller-v2.0.0.apk  (34.78 MB)
-41209590e7ff794e094239f2e349db61be1220b47c78e47ab8e8d1c26da91bb0  EveryBazaar-Delivery-Partner-v2.0.0.apk  (12.95 MB)
-146cc47ac62ae3e26d6d35a527b877fb67ceaa293ed3b2578130bb82e3502704  EveryBazaar-Wholesaler-v2.0.0.apk  (12.91 MB)
+7717ace7d74269f6ca64a1284d50a12a60efb4203d2d1a6d890c74055aef5985  EveryBazaar-Customer-v2.0.0.apk
+44b94c69d8735466d35b8429a7165582b7308e93475d04d15b738beff5ab56ec  EveryBazaar-Delivery-Partner-v2.0.0.apk
+8eb6e5f06af5cb19eaba7aac55ae7fe68490c20e4fb6b219b4068b1d063de254  EveryBazaar-Seller-v2.0.0.apk
+1ce7e33950ce09d17a5e88481dd938488da9fe7d4cd3b892d95ac55b00213443  EveryBazaar-Wholesaler-v2.0.0.apk

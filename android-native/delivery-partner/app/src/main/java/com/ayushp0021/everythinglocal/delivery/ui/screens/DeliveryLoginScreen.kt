@@ -48,7 +48,7 @@ fun DeliveryLoginScreen(
     val focusManager = LocalFocusManager.current
 
     val isPhoneValid = phone.replace(Regex("[^0-9]"), "").length == 10
-    val isOtpValid = otp.trim().length >= 4
+    val isOtpValid = otp.trim().length == 6
 
     Box(
         modifier = Modifier
@@ -370,9 +370,17 @@ fun DeliveryLoginScreen(
                                     // Resent successfully
                                 }
                             },
-                            enabled = !state.isLoading
+                            enabled = !state.isLoading && state.resendCooldownSeconds == 0
                         ) {
-                            Text("Resend Code", color = DeliveryGreenDark, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = if (state.resendCooldownSeconds > 0)
+                                    "Resend in ${state.resendCooldownSeconds}s"
+                                else
+                                    "Resend Code",
+                                color = if (state.resendCooldownSeconds > 0) DeliveryTextMuted else DeliveryGreenDark,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
                 }

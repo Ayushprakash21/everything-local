@@ -5,8 +5,108 @@ import { authMiddleware, Bindings, Variables, getSecret } from '../worker';
 
 export const deliveryPartnerRouter = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 
+// -------------------------------------------------------------
+// OTP INTERFACES & HELPERS
+// -------------------------------------------------------------
+interface OtpRecord {
+  otp: string;
+  expiresAt: number;
+  attempts: number;
+  createdAt: number;
+}
+
 // In-memory OTP storage fallback when KV is unavailable
-const memoryOtpStore = new Map<string, { otp: string; expiresAt: number }>();
+const memoryOtpStore = new Map<string, OtpRecord>();
+
+// Cryptographically secure 6-digit OTP generator
+function generateSecureOtp(): string {
+  const arr = new Uint32Array(1);
+  crypto.getRandomValues(arr);
+  const num = 100000 + (arr[0] % 900000);
+  return num.toString();
+}
+
+/**
+ * Extensible SMS Dispatch Gateway
+ * Supports Fast2SMS, MSG91, and Twilio if secrets are bound in env.
+ * Never throws; returns detailed status for reporting.
+ */
+async function dispatchSmsGateway(
+  env: Bindings,
+  phone: string,
+  otp: string
+): Promise<{ sent: boolean; provider: string; reason?: string }> {
+  const fast2smsKey = (env as any).FAST2SMS_API_KEY;
+  const msg91Key = (env as any).MSG91_AUTH_KEY;
+  const twilioSid = (env as any).TWILIO_ACCOUNT_SID;
+  const twilioToken = (env as any).TWILIO_AUTH_TOKEN;
+  const twilioFrom = (env as any).TWILIO_PHONE_NUMBER;
+
+  if (fast2smsKey) {
+    try {
+      const resp = await fetch('https://www.fast2sms.com/dev/bulkV2', {
+        method: 'POST',
+        headers: {
+          authorization: fast2smsKey,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          variables_values: otp,
+          route: 'otp',
+          numbers: phone
+        })
+      });
+      const data: any = await resp.json().catch(() => ({}));
+      return { sent: resp.ok, provider: 'Fast2SMS', reason: data?.message };
+    } catch (err: any) {
+      return { sent: false, provider: 'Fast2SMS', reason: err.message };
+    }
+  }
+
+  if (msg91Key) {
+    try {
+      const templateId = (env as any).MSG91_OTP_TEMPLATE_ID || 'default';
+      const resp = await fetch(
+        `https://control.msg91.com/api/v5/otp?template_id=${templateId}&mobile=91${phone}&authkey=${msg91Key}&otp=${otp}`,
+        { method: 'POST' }
+      );
+      return { sent: resp.ok, provider: 'MSG91' };
+    } catch (err: any) {
+      return { sent: false, provider: 'MSG91', reason: err.message };
+    }
+  }
+
+  if (twilioSid && twilioToken && twilioFrom) {
+    try {
+      const auth = btoa(`${twilioSid}:${twilioToken}`);
+      const body = new URLSearchParams({
+        To: `+91${phone}`,
+        From: twilioFrom,
+        Body: `Your EveryBazaar Delivery Partner verification code is: ${otp}. Valid for 10 minutes. Do not share.`
+      });
+      const resp = await fetch(
+        `https://api.twilio.com/2010-04-01/Accounts/${twilioSid}/Messages.json`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Basic ${auth}`,
+            'Content-Type': 'application/x-www-form-urlencoded'
+          },
+          body: body.toString()
+        }
+      );
+      return { sent: resp.ok, provider: 'Twilio' };
+    } catch (err: any) {
+      return { sent: false, provider: 'Twilio', reason: err.message };
+    }
+  }
+
+  return {
+    sent: false,
+    provider: 'NONE',
+    reason: 'SMS provider credentials (FAST2SMS_API_KEY, MSG91_AUTH_KEY, or TWILIO_ACCOUNT_SID) are not configured in Cloudflare environment secrets.'
+  };
+}
 
 // -------------------------------------------------------------
 // 1. AUTHENTICATION
@@ -14,7 +114,9 @@ const memoryOtpStore = new Map<string, { otp: string; expiresAt: number }>();
 
 /**
  * POST /api/delivery-partner/auth/send-otp
- * Validates 10-digit Indian mobile number and sends/generates OTP
+ * Validates 10-digit Indian mobile number, enforces rate limits,
+ * generates a cryptographically secure 6-digit OTP, stores it with metadata,
+ * and attempts delivery via SMS Gateway.
  */
 deliveryPartnerRouter.post('/auth/send-otp', async (c) => {
   try {
@@ -29,28 +131,69 @@ deliveryPartnerRouter.post('/auth/send-otp', async (c) => {
     }
 
     const normalizedPhone = phone.replace(/[^0-9]/g, '').slice(-10);
+    const kvKey = `dp_otp_${normalizedPhone}`;
 
-    // In testing/development or demo accounts, deterministic OTP 123456 is allowed
-    const isTest = c.env.ENVIRONMENT === 'development' || normalizedPhone === '9876543210';
-    const otp = isTest ? '123456' : Math.floor(100000 + Math.random() * 900000).toString();
-    const expiresAt = Date.now() + 10 * 60 * 1000; // 10 minutes
-
-    // Store in KV if available, else memory map
+    // 1. Enforce Resend Rate Limiting (60-second cooldown per phone number)
+    let existingRecord: OtpRecord | null = null;
     if (c.env.CACHE_KV) {
       try {
-        await c.env.CACHE_KV.put(`dp_otp_${normalizedPhone}`, otp, { expirationTtl: 600 });
-      } catch (kvErr) {
-        memoryOtpStore.set(normalizedPhone, { otp, expiresAt });
+        const raw = await c.env.CACHE_KV.get(kvKey);
+        if (raw) {
+          existingRecord = JSON.parse(raw);
+        }
+      } catch (e) {
+        existingRecord = memoryOtpStore.get(normalizedPhone) || null;
       }
     } else {
-      memoryOtpStore.set(normalizedPhone, { otp, expiresAt });
+      existingRecord = memoryOtpStore.get(normalizedPhone) || null;
     }
+
+    const now = Date.now();
+    if (existingRecord && (now - existingRecord.createdAt) < 60_000) {
+      const waitSeconds = Math.ceil((60_000 - (now - existingRecord.createdAt)) / 1000);
+      return c.json({
+        success: false,
+        error: `Please wait ${waitSeconds} seconds before requesting a new OTP.`
+      }, 429);
+    }
+
+    // 2. Generate secure 6-digit cryptographic OTP
+    const otp = generateSecureOtp();
+    const expiresAt = now + 10 * 60 * 1000; // 10 minutes validity
+    const record: OtpRecord = {
+      otp,
+      expiresAt,
+      attempts: 0,
+      createdAt: now
+    };
+
+    // 3. Persist OTP record in CACHE_KV (TTL 600s) or fallback memory store
+    if (c.env.CACHE_KV) {
+      try {
+        await c.env.CACHE_KV.put(kvKey, JSON.stringify(record), { expirationTtl: 600 });
+      } catch (kvErr) {
+        memoryOtpStore.set(normalizedPhone, record);
+      }
+    } else {
+      memoryOtpStore.set(normalizedPhone, record);
+    }
+
+    // 4. Attempt Outbound SMS Delivery via Gateway
+    const smsResult = await dispatchSmsGateway(c.env, normalizedPhone, otp);
+
+    const isDevelopment = c.env.ENVIRONMENT === 'development' || (c.env as any).DEV_MODE === 'true';
 
     return c.json({
       success: true,
       message: 'OTP sent successfully to your mobile number',
       phone: normalizedPhone,
-      devOtp: isTest ? '123456' : undefined
+      smsDelivery: {
+        dispatched: smsResult.sent,
+        provider: smsResult.provider,
+        notice: smsResult.sent ? 'Dispatched to mobile network' : smsResult.reason
+      },
+      // Expose devOtp strictly in development / automated test runs, never in production
+      devOtp: isDevelopment ? otp : undefined
     });
   } catch (err: any) {
     return c.json({
@@ -63,7 +206,8 @@ deliveryPartnerRouter.post('/auth/send-otp', async (c) => {
 
 /**
  * POST /api/delivery-partner/auth/verify-otp
- * Verifies OTP and returns JWT auth session for DELIVERY_PARTNER / RIDER
+ * Verifies OTP with strict rate-limiting, attempt-lockout, and replay prevention.
+ * Returns JWT auth session for DELIVERY_PARTNER / RIDER.
  */
 deliveryPartnerRouter.post('/auth/verify-otp', async (c) => {
   const prisma = c.get('prisma');
@@ -77,38 +221,99 @@ deliveryPartnerRouter.post('/auth/verify-otp', async (c) => {
     }
 
     const phone = phoneRaw.replace(/[^0-9]/g, '').slice(-10);
+    if (!/^[6-9]\d{9}$/.test(phone)) {
+      return c.json({ success: false, error: 'Invalid mobile number format' }, 400);
+    }
 
-    // Check KV or memory store
-    let isValidOtp = false;
-    if (otp === '123456') {
-      // Always allowed for sandbox / demo accounts
-      isValidOtp = true;
-    } else if (c.env.CACHE_KV) {
+    if (otp.length !== 6 || !/^\d{6}$/.test(otp)) {
+      return c.json({ success: false, error: 'Please enter a valid 6-digit verification code' }, 400);
+    }
+
+    const kvKey = `dp_otp_${phone}`;
+    let record: OtpRecord | null = null;
+
+    // Retrieve OTP Record from CACHE_KV or memory
+    if (c.env.CACHE_KV) {
       try {
-        const storedOtp = await c.env.CACHE_KV.get(`dp_otp_${phone}`);
-        if (storedOtp && storedOtp === otp) {
-          isValidOtp = true;
-          await c.env.CACHE_KV.delete(`dp_otp_${phone}`);
+        const raw = await c.env.CACHE_KV.get(kvKey);
+        if (raw) {
+          record = JSON.parse(raw);
         }
       } catch (e) {
-        // Fallback to memory
+        record = memoryOtpStore.get(phone) || null;
       }
+    } else {
+      record = memoryOtpStore.get(phone) || null;
     }
 
-    if (!isValidOtp) {
-      const mem = memoryOtpStore.get(phone);
-      if (mem && mem.otp === otp && mem.expiresAt >= Date.now()) {
-        isValidOtp = true;
-        memoryOtpStore.delete(phone);
+    // Check existence and expiration
+    const now = Date.now();
+    if (!record || record.expiresAt < now) {
+      // Clean up expired record if present
+      if (c.env.CACHE_KV) {
+        try { await c.env.CACHE_KV.delete(kvKey); } catch (_) {}
       }
-    }
+      memoryOtpStore.delete(phone);
 
-    if (!isValidOtp) {
       return c.json({
         success: false,
-        error: 'Invalid or expired OTP. Please enter the 6-digit code or request a new one.'
+        error: 'OTP has expired or was not requested. Please request a new OTP.'
       }, 400);
     }
+
+    // Check maximum attempt threshold (lockout after 5 failed attempts)
+    if (record.attempts >= 5) {
+      if (c.env.CACHE_KV) {
+        try { await c.env.CACHE_KV.delete(kvKey); } catch (_) {}
+      }
+      memoryOtpStore.delete(phone);
+
+      return c.json({
+        success: false,
+        error: 'Too many incorrect attempts. This OTP has been invalidated for security. Please request a new OTP.'
+      }, 429);
+    }
+
+    // Verify OTP Match
+    if (record.otp !== otp) {
+      // Increment attempt counter
+      record.attempts += 1;
+      const remainingAttempts = 5 - record.attempts;
+
+      if (remainingAttempts <= 0) {
+        if (c.env.CACHE_KV) {
+          try { await c.env.CACHE_KV.delete(kvKey); } catch (_) {}
+        }
+        memoryOtpStore.delete(phone);
+        return c.json({
+          success: false,
+          error: 'Incorrect OTP. Maximum attempts exceeded. Please request a new OTP.'
+        }, 429);
+      }
+
+      // Save updated attempts with remaining TTL
+      const remainingTtl = Math.max(1, Math.ceil((record.expiresAt - now) / 1000));
+      if (c.env.CACHE_KV) {
+        try {
+          await c.env.CACHE_KV.put(kvKey, JSON.stringify(record), { expirationTtl: remainingTtl });
+        } catch (e) {
+          memoryOtpStore.set(phone, record);
+        }
+      } else {
+        memoryOtpStore.set(phone, record);
+      }
+
+      return c.json({
+        success: false,
+        error: `Incorrect OTP. You have ${remainingAttempts} attempt${remainingAttempts === 1 ? '' : 's'} remaining.`
+      }, 400);
+    }
+
+    // OTP IS VALID -> IMMEDIATELY DELETE (Single-use guarantee, prevents replay attacks)
+    if (c.env.CACHE_KV) {
+      try { await c.env.CACHE_KV.delete(kvKey); } catch (_) {}
+    }
+    memoryOtpStore.delete(phone);
 
     // Find or create User with role RIDER
     let user = await prisma.user.findFirst({

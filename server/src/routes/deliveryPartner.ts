@@ -23,8 +23,21 @@ const upload = multer({
   limits: { fileSize: 10 * 1024 * 1024 } // 10 MB limit
 });
 
-// Mock OTP store for development/testing (in production, integrate SMS gateway)
-const otpStore = new Map<string, { otp: string; expiresAt: Date }>();
+interface ExpressOtpRecord {
+  otp: string;
+  expiresAt: number;
+  attempts: number;
+  createdAt: number;
+}
+
+// Memory OTP store for Express server
+const otpStore = new Map<string, ExpressOtpRecord>();
+
+function generateExpressSecureOtp(): string {
+  const buf = crypto.randomBytes(4);
+  const num = 100000 + (buf.readUInt32BE(0) % 900000);
+  return num.toString();
+}
 
 // -------------------------------------------------------------
 // 1. AUTHENTICATION & ONBOARDING
@@ -36,23 +49,36 @@ const otpStore = new Map<string, { otp: string; expiresAt: Date }>();
 router.post('/auth/send-otp', async (req: Request, res: Response): Promise<void> => {
   try {
     const { phone } = req.body;
-    if (!phone || typeof phone !== 'string' || phone.length < 10) {
-      res.status(400).json({ error: 'Valid 10-digit mobile number required' });
+    if (!phone || typeof phone !== 'string' || !/^[6-9]\d{9}$/.test(phone.replace(/[^0-9]/g, '').slice(-10))) {
+      res.status(400).json({ error: 'Valid 10-digit Indian mobile number required' });
       return;
     }
 
-    // Generate secure 6-digit OTP (deterministic 123456 strictly restricted to automated test runs)
-    const otp = process.env.NODE_ENV === 'test'
-      ? '123456'
-      : Math.floor(100000 + Math.random() * 900000).toString();
-    const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+    const normalized = phone.replace(/[^0-9]/g, '').slice(-10);
+    const existing = otpStore.get(normalized);
+    const now = Date.now();
 
-    otpStore.set(phone, { otp, expiresAt });
+    // Enforce 60s resend cooldown
+    if (existing && (now - existing.createdAt) < 60_000) {
+      const waitSeconds = Math.ceil((60_000 - (now - existing.createdAt)) / 1000);
+      res.status(429).json({ error: `Please wait ${waitSeconds} seconds before requesting a new OTP.` });
+      return;
+    }
+
+    const otp = generateExpressSecureOtp();
+    const expiresAt = now + 10 * 60 * 1000; // 10 minutes
+
+    otpStore.set(normalized, {
+      otp,
+      expiresAt,
+      attempts: 0,
+      createdAt: now
+    });
 
     res.json({
       success: true,
       message: 'OTP sent successfully to your mobile number',
-      phone,
+      phone: normalized,
       // Provide OTP in response strictly during automated test runs
       devOtp: process.env.NODE_ENV === 'test' ? otp : undefined
     });
@@ -72,21 +98,40 @@ router.post('/auth/verify-otp', async (req: Request, res: Response): Promise<voi
       return;
     }
 
-    const stored = otpStore.get(phone);
-    const isTest = process.env.NODE_ENV === 'test';
-    const isValidStored = stored && stored.otp === otp && stored.expiresAt >= new Date();
-    const isTestAllowed = isTest && otp === '123456';
+    const normalized = phone.replace(/[^0-9]/g, '').slice(-10);
+    const record = otpStore.get(normalized);
+    const now = Date.now();
 
-    if (!isValidStored && !isTestAllowed) {
-      res.status(400).json({ error: 'Invalid or expired OTP' });
+    if (!record || record.expiresAt < now) {
+      otpStore.delete(normalized);
+      res.status(400).json({ error: 'OTP has expired or was not requested. Please request a new OTP.' });
       return;
     }
 
-    otpStore.delete(phone);
+    if (record.attempts >= 5) {
+      otpStore.delete(normalized);
+      res.status(429).json({ error: 'Too many incorrect attempts. This OTP has been invalidated for security. Please request a new OTP.' });
+      return;
+    }
+
+    if (record.otp !== otp) {
+      record.attempts += 1;
+      const remaining = 5 - record.attempts;
+      if (remaining <= 0) {
+        otpStore.delete(normalized);
+        res.status(429).json({ error: 'Incorrect OTP. Maximum attempts exceeded. Please request a new OTP.' });
+        return;
+      }
+      res.status(400).json({ error: `Incorrect OTP. You have ${remaining} attempt${remaining === 1 ? '' : 's'} remaining.` });
+      return;
+    }
+
+    // Correct OTP verified -> Immediately delete to prevent replay
+    otpStore.delete(normalized);
 
     // Find or create user with role RIDER
     let user = await prisma.user.findFirst({
-      where: { phone }
+      where: { phone: normalized }
     });
 
     let isNewUser = false;
@@ -95,9 +140,9 @@ router.post('/auth/verify-otp', async (req: Request, res: Response): Promise<voi
       const dummyPasswordHash = await bcrypt.hash(`delivery_${Date.now()}`, 10);
       user = await prisma.user.create({
         data: {
-          name: `Partner ${phone.slice(-4)}`,
-          phone,
-          email: `courier.${phone.replace(/[^0-9]/g, '')}@everythinglocal.in`,
+          name: `Partner ${normalized.slice(-4)}`,
+          phone: normalized,
+          email: `courier.${normalized}@everybazaar.in`,
           passwordHash: dummyPasswordHash,
           role: 'RIDER'
         }
@@ -355,12 +400,31 @@ router.get('/profile', authenticateToken, async (req: Request, res: Response): P
       }
     });
 
-    if (!partner) {
-      res.status(404).json({ error: 'Partner profile not found' });
-      return;
+    let profile = partner;
+    if (!profile) {
+      const riderCode = `EB-RIDER-IND-${Math.floor(1000 + Math.random() * 9000)}`;
+      profile = await prisma.riderProfile.create({
+        data: {
+          userId: req.user!.userId,
+          riderCode,
+          drivingLicenceNumber: 'PENDING',
+          vehicleType: 'SCOOTER',
+          vehicleNumber: 'PENDING',
+          bankAccountNumber: 'PENDING',
+          bankIfsc: 'PENDING',
+          serviceArea: 'Indore Hyperlocal',
+          approvalStatus: 'DRAFT',
+          isOnline: false
+        },
+        include: {
+          user: { select: { id: true, name: true, phone: true, email: true } },
+          vehicles: true,
+          documents: true
+        }
+      });
     }
 
-    res.json({ partner });
+    res.json({ partner: profile });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
