@@ -9,8 +9,10 @@ import { MainContentContainer } from '../../components/layout/MainContentContain
 import { HomepageCategoryGrid } from '../../components/category/HomepageCategoryGrid';
 import { CategoryListingView } from './CategoryListingView';
 import {
+  FilterToolbar,
   FilterDropdown,
   FilterTogglePill,
+  FilterResetButton,
   SortDropdown
 } from '../../components/common/FilterToolbar';
 import {
@@ -654,7 +656,28 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               </span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-2 text-xs min-w-0">
+              {/* In-stock toggle */}
+              <FilterTogglePill
+                label="In Stock Only"
+                isActive={inStockOnly}
+                onToggle={() => setInStockOnly(!inStockOnly)}
+              />
+
+              {/* Brand filter */}
+              {availableBrands.length > 2 && (
+                <FilterDropdown
+                  icon={<Tag className="w-3.5 h-3.5" />}
+                  label="Brand:"
+                  value={selectedBrand}
+                  onChange={setSelectedBrand}
+                  allOptionLabel="All Brands"
+                  allOptionValue="all"
+                  options={availableBrands.filter((b) => b !== 'all')}
+                  maxSelectWidthClass="max-w-[100px] sm:max-w-[135px] md:max-w-[160px]"
+                />
+              )}
+
               {/* Sort by dropdown */}
               <SortDropdown
                 label="Sort:"
@@ -668,26 +691,15 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                 ]}
               />
 
-              {/* Brand filter */}
-              {availableBrands.length > 2 && (
-                <FilterDropdown
-                  label="Brand:"
-                  value={selectedBrand}
-                  onChange={setSelectedBrand}
-                  allOptionLabel="All Brands"
-                  allOptionValue="all"
-                  options={availableBrands.filter((b) => b !== 'all')}
-                  maxSelectWidthClass="max-w-[120px] sm:max-w-[160px]"
+              {/* Independent Reset Filter Action */}
+              {(selectedBrand !== 'all' || inStockOnly) && (
+                <FilterResetButton
+                  onReset={() => {
+                    setSelectedBrand('all');
+                    setInStockOnly(false);
+                  }}
                 />
               )}
-
-              {/* In-stock toggle */}
-              <FilterTogglePill
-                label="In Stock Only"
-                isActive={inStockOnly}
-                onToggle={() => setInStockOnly(!inStockOnly)}
-                activeColorClass="bg-emerald-600 text-white border-emerald-600"
-              />
             </div>
           </div>
 

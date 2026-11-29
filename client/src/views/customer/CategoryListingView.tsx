@@ -293,7 +293,7 @@ export const CategoryListingView: React.FC<CategoryListingViewProps> = ({
                 allOptionLabel="All Brands"
                 allOptionValue="all"
                 options={data.filters.brands}
-                maxSelectWidthClass="max-w-[120px] sm:max-w-[160px] md:max-w-[200px]"
+                maxSelectWidthClass="max-w-[100px] sm:max-w-[135px] md:max-w-[160px]"
               />
             )}
 
