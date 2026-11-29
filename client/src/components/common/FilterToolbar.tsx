@@ -22,11 +22,12 @@ export interface FilterDropdownProps {
 /**
  * FilterDropdown
  * Clean, robust custom-styled dropdown pill with:
- * - Proper horizontal padding & guaranteed right clearance (never collides with chevron)
- * - Text ellipsis truncation for long brand/option names
- * - Balanced label and value typography
- * - Responsive adaptive max width
- * - Unified height and border radius
+ * - 100% native select accessibility & full-pill clickability via invisible overlay
+ * - Single custom Lucide chevron (zero double-arrow artifacts across all browsers)
+ * - Perfect vertical baseline alignment between label ("Brand:") and selected value
+ * - Guaranteed right spacing between text and chevron (never collides)
+ * - Text ellipsis truncation for long brand names
+ * - Unified height (h-8 sm:h-8.5) and border radius (rounded-xl)
  */
 export const FilterDropdown: React.FC<FilterDropdownProps> = ({
   icon,
@@ -37,10 +38,10 @@ export const FilterDropdown: React.FC<FilterDropdownProps> = ({
   allOptionLabel,
   allOptionValue = 'all',
   className = '',
-  maxSelectWidthClass = 'max-w-[95px] sm:max-w-[125px] md:max-w-[155px]',
+  maxSelectWidthClass = 'max-w-[95px] sm:max-w-[130px] md:max-w-[160px]',
   id
 }) => {
-  // Find current label for tooltip / accessibility
+  // Find current label for tooltip / presentation
   const currentOption = options.find((opt) => {
     const val = typeof opt === 'string' ? opt : opt.value;
     return val === value;
@@ -59,46 +60,45 @@ export const FilterDropdown: React.FC<FilterDropdownProps> = ({
       title={`${label} ${currentLabel}`}
       className={`group relative inline-flex items-center h-8 sm:h-8.5 bg-slate-50 hover:bg-slate-100/90 border border-slate-200/90 hover:border-slate-300 rounded-xl px-2.5 transition-all focus-within:ring-2 focus-within:ring-amber-400/30 focus-within:border-amber-400 shrink-0 min-w-0 ${className}`}
     >
-      {icon && (
-        <span className="text-slate-400 group-hover:text-slate-600 shrink-0 flex items-center mr-1.5 transition-colors">
-          {icon}
+      {/* 1. Visible custom presentation layer with perfect flexbox layout */}
+      <div className="flex items-center gap-1.5 min-w-0 pointer-events-none select-none">
+        {icon && (
+          <span className="text-slate-400 group-hover:text-slate-600 shrink-0 flex items-center transition-colors">
+            {icon}
+          </span>
+        )}
+        <span className="font-semibold text-slate-500 shrink-0 text-[11px] sm:text-xs">
+          {label}
         </span>
-      )}
-      <span className="font-semibold text-slate-500 shrink-0 select-none text-[11px] sm:text-xs mr-1">
-        {label}
-      </span>
-      <div className="relative inline-flex items-center min-w-0 max-w-full">
-        <select
-          id={id}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          style={{
-            WebkitAppearance: 'none',
-            MozAppearance: 'none',
-            appearance: 'none',
-            backgroundImage: 'none',
-            paddingRight: '1.35rem', // Guarantees text never touches or clips under chevron
-            textOverflow: 'ellipsis'
-          }}
-          className={`bg-transparent bg-none font-bold text-slate-800 text-[11px] sm:text-xs focus:outline-none cursor-pointer appearance-none border-0 p-0 m-0 ${maxSelectWidthClass} truncate leading-tight focus:ring-0`}
-        >
-          {allOptionLabel && (
-            <option value={allOptionValue} className="text-slate-800 font-medium py-1">
-              {allOptionLabel}
-            </option>
-          )}
-          {options.map((opt) => {
-            const val = typeof opt === 'string' ? opt : opt.value;
-            const lbl = typeof opt === 'string' ? opt : opt.label;
-            return (
-              <option key={val} value={val} className="text-slate-800 font-medium py-1">
-                {lbl}
-              </option>
-            );
-          })}
-        </select>
-        <ChevronDown className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-600 pointer-events-none absolute right-0 top-1/2 -translate-y-1/2 shrink-0 transition-colors" />
+        <span className={`font-bold text-slate-800 text-[11px] sm:text-xs truncate ${maxSelectWidthClass}`}>
+          {currentLabel}
+        </span>
+        <ChevronDown className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-600 shrink-0 ml-0.5 transition-colors" />
       </div>
+
+      {/* 2. Invisible 100% accessible functional native select overlay */}
+      <select
+        id={id}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        aria-label={`${label} ${currentLabel}`}
+        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
+      >
+        {allOptionLabel && (
+          <option value={allOptionValue}>
+            {allOptionLabel}
+          </option>
+        )}
+        {options.map((opt) => {
+          const val = typeof opt === 'string' ? opt : opt.value;
+          const lbl = typeof opt === 'string' ? opt : opt.label;
+          return (
+            <option key={val} value={val}>
+              {lbl}
+            </option>
+          );
+        })}
+      </select>
     </div>
   );
 };
@@ -151,34 +151,30 @@ export interface FilterResetButtonProps {
   onReset: () => void;
   label?: string;
   className?: string;
-  withDivider?: boolean;
 }
 
 /**
  * FilterResetButton
- * Distinct, independently clickable reset action with:
- * - Clear left margin & optional subtle vertical divider so it never jams into dropdowns
+ * Distinct, independently clickable reset action:
+ * - Generous spacing (ml-1 sm:ml-1.5) so it never jams into dropdowns
  * - Standalone hover and active state
- * - Consistent button height and border radius
+ * - Consistent button height (h-8 sm:h-8.5) and border radius
  */
 export const FilterResetButton: React.FC<FilterResetButtonProps> = ({
   onReset,
   label = 'Reset',
-  className = '',
-  withDivider = true
+  className = ''
 }) => {
   return (
-    <div className={`inline-flex items-center shrink-0 ${withDivider ? 'pl-2 sm:pl-2.5 ml-0.5 sm:ml-1 border-l border-slate-200' : ''}`}>
-      <button
-        type="button"
-        onClick={onReset}
-        className={`group inline-flex items-center h-8 sm:h-8.5 gap-1.5 px-2.5 rounded-xl border border-slate-200/90 bg-white hover:bg-rose-50 hover:border-rose-200 text-slate-600 hover:text-rose-700 font-bold text-[11px] sm:text-xs transition-all cursor-pointer shrink-0 shadow-2xs select-none active:scale-95 ${className}`}
-        title="Reset all filters"
-      >
-        <RotateCcw className="w-3 h-3 shrink-0 text-slate-400 group-hover:text-rose-600 transition-colors" />
-        <span>{label}</span>
-      </button>
-    </div>
+    <button
+      type="button"
+      onClick={onReset}
+      className={`group inline-flex items-center h-8 sm:h-8.5 gap-1.5 px-3 rounded-xl border border-slate-200/90 bg-white hover:bg-rose-50 hover:border-rose-200 text-slate-600 hover:text-rose-700 font-bold text-[11px] sm:text-xs transition-all cursor-pointer shrink-0 shadow-2xs select-none active:scale-95 ml-1 sm:ml-1.5 ${className}`}
+      title="Reset all filters"
+    >
+      <RotateCcw className="w-3.5 h-3.5 shrink-0 text-slate-400 group-hover:text-rose-600 transition-colors" />
+      <span>{label}</span>
+    </button>
   );
 };
 
@@ -193,6 +189,7 @@ export interface SortDropdownProps {
 /**
  * SortDropdown
  * Custom sort selector formatted to align seamlessly with filter toolbars.
+ * Uses the same invisible select overlay to eliminate native browser arrows.
  */
 export const SortDropdown: React.FC<SortDropdownProps> = ({
   value,
@@ -201,35 +198,38 @@ export const SortDropdown: React.FC<SortDropdownProps> = ({
   label = 'Sort by:',
   className = ''
 }) => {
+  const currentOption = options.find((opt) => opt.value === value);
+  const currentLabel = currentOption ? currentOption.label : value;
+
   return (
     <div
+      title={`${label} ${currentLabel}`}
       className={`group relative inline-flex items-center h-8 sm:h-8.5 bg-slate-50 hover:bg-slate-100/90 border border-slate-200/90 hover:border-slate-300 rounded-xl px-2.5 transition-all focus-within:ring-2 focus-within:ring-amber-400/30 focus-within:border-amber-400 shrink-0 min-w-0 ${className}`}
     >
-      <span className="font-semibold text-slate-500 shrink-0 select-none text-[11px] sm:text-xs mr-1">
-        {label}
-      </span>
-      <div className="relative inline-flex items-center min-w-0">
-        <select
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          style={{
-            WebkitAppearance: 'none',
-            MozAppearance: 'none',
-            appearance: 'none',
-            backgroundImage: 'none',
-            paddingRight: '1.35rem', // Guarantees text never clips under chevron
-            textOverflow: 'ellipsis'
-          }}
-          className="bg-transparent bg-none font-bold text-slate-800 text-[11px] sm:text-xs focus:outline-none cursor-pointer appearance-none border-0 p-0 m-0 max-w-[110px] sm:max-w-[145px] truncate leading-tight focus:ring-0"
-        >
-          {options.map((opt) => (
-            <option key={opt.value} value={opt.value} className="text-slate-800 font-medium py-1">
-              {opt.label}
-            </option>
-          ))}
-        </select>
-        <ChevronDown className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-600 pointer-events-none absolute right-0 top-1/2 -translate-y-1/2 shrink-0 transition-colors" />
+      {/* Visible custom presentation layer */}
+      <div className="flex items-center gap-1.5 min-w-0 pointer-events-none select-none">
+        <span className="font-semibold text-slate-500 shrink-0 text-[11px] sm:text-xs">
+          {label}
+        </span>
+        <span className="font-bold text-slate-800 text-[11px] sm:text-xs truncate max-w-[110px] sm:max-w-[145px]">
+          {currentLabel}
+        </span>
+        <ChevronDown className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-600 shrink-0 ml-0.5 transition-colors" />
       </div>
+
+      {/* Invisible functional native select overlay */}
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        aria-label={`${label} ${currentLabel}`}
+        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
+      >
+        {options.map((opt) => (
+          <option key={opt.value} value={opt.value}>
+            {opt.label}
+          </option>
+        ))}
+      </select>
     </div>
   );
 };
