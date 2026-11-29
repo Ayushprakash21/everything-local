@@ -381,14 +381,10 @@ app.get('/api/categories/:slug/products', async (c) => {
       take: 50
     });
 
-    const isNationwide = scope === 'INDIA';
-    const localOnlyCategories = ['Fruits & Vegetables', 'Dairy, Bread & Eggs', 'Chicken, Meat & Fish', 'Paan Corner'];
     const enrichedProducts = products.map((p: any) => ({
       ...p,
-      shippingScope: localOnlyCategories.includes(category.name) ? 'INDORE_ONLY' : 'NATIONWIDE',
-      estimatedDelivery: isNationwide
-        ? (localOnlyCategories.includes(category.name) ? 'Indore Local Only' : (pincode ? '3-5 business days' : '4-6 business days (Pan-India)'))
-        : '15-20 min'
+      shippingScope: 'INDORE_ONLY',
+      estimatedDelivery: '15-20 min'
     }));
 
     const allBrands = Array.from(new Set(products.map((p) => p.brand).filter(Boolean)));
@@ -467,8 +463,7 @@ app.get('/api/customer/stores', async (c) => {
         ...s,
         distanceKm,
         isServiceable,
-        deliveryEta,
-        isNationwideEligible: true
+        deliveryEta
       };
     });
 
@@ -737,7 +732,7 @@ app.get('/api/location/localities', (c) => {
   return c.json({ localities });
 });
 
-// LOCATION: Verify Indian PIN Code & Local Serviceability
+// LOCATION: Verify Indore PIN Code & Local Hyperlocal Serviceability
 app.get('/api/location/pincode/:pin', async (c) => {
   const prisma = c.get('prisma');
   const pin = (c.req.param('pin') || '').trim();
@@ -745,7 +740,7 @@ app.get('/api/location/pincode/:pin', async (c) => {
     return c.json({ error: 'Please enter a valid 6-digit Indian PIN code' }, 400);
   }
 
-  // Check if any registered store in EveryBazaar is in this PIN code
+  // Check if any registered store in Everything Local is in this PIN code or if it's an Indore PIN
   let localStoreCount = 0;
   let isLocalServiceable = false;
   try {
@@ -758,28 +753,17 @@ app.get('/api/location/pincode/:pin', async (c) => {
     console.warn('Could not query stores for pincode:', err);
   }
 
-  const zoneMap: Record<string, { state: string; hub: string; eta: string; serviceable: boolean }> = {
-    '1': { state: 'Delhi / NCR / Punjab / Haryana', hub: 'Delhi NCR Hub', eta: '3-4 business days', serviceable: true },
-    '2': { state: 'Uttar Pradesh / Uttarakhand', hub: 'Lucknow / Noida Hub', eta: '3-4 business days', serviceable: true },
-    '3': { state: 'Rajasthan / Gujarat', hub: 'Jaipur / Ahmedabad Hub', eta: '2-4 business days', serviceable: true },
-    '4': { state: pin.startsWith('452') ? 'Madhya Pradesh (Indore)' : 'Maharashtra / Madhya Pradesh', hub: pin.startsWith('452') ? 'Indore Central Hub' : 'Mumbai / Pune / Bhopal Hub', eta: pin.startsWith('452') ? '1-2 business days' : '2-3 business days', serviceable: true },
-    '5': { state: 'Telangana / Andhra Pradesh / Karnataka', hub: 'Hyderabad / Bengaluru Hub', eta: '3-5 business days', serviceable: true },
-    '6': { state: 'Tamil Nadu / Kerala', hub: 'Chennai / Kochi Hub', eta: '4-5 business days', serviceable: true },
-    '7': { state: 'West Bengal / Odisha / North East', hub: 'Kolkata Hub', eta: '4-6 business days', serviceable: true },
-    '8': { state: 'Bihar / Jharkhand', hub: 'Patna / Ranchi Hub', eta: '4-5 business days', serviceable: true },
-    '9': { state: 'Army Postal Service (APO/FPO)', hub: 'Special Logistics', eta: 'Not serviceable for retail courier', serviceable: false }
-  };
-  const info = zoneMap[pin[0]] || { state: 'India', hub: 'Regional Hub', eta: '3-5 business days', serviceable: true };
+  const isIndorePin = pin.startsWith('452') || pin.startsWith('453') || isLocalServiceable;
 
   return c.json({
     pincode: pin,
-    isServiceable: isLocalServiceable || info.serviceable,
-    isLocalHyperlocal: isLocalServiceable,
+    isServiceable: isIndorePin,
+    isLocalHyperlocal: isIndorePin,
     localStoreCount,
-    state: info.state,
-    hub: info.hub,
-    estimatedDeliveryText: isLocalServiceable ? '15-20 min' : info.eta,
-    isIndoreLocal: pin.startsWith('452')
+    state: 'Madhya Pradesh',
+    hub: 'Indore Central Hub',
+    estimatedDeliveryText: isIndorePin ? '15-20 min' : 'Outside Indore hyperlocal delivery zone',
+    isIndoreLocal: isIndorePin
   });
 });
 

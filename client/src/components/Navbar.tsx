@@ -77,9 +77,6 @@ export const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const { user, logout } = useAuth();
   const {
-    marketplaceScope,
-    setMarketplaceScope,
-    nationwideDestination,
     selectedLocation,
     serviceability,
     setIsLocationModalOpen
@@ -88,7 +85,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [showNotifications, setShowNotifications] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
-  const [showScopeMenu, setShowScopeMenu] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSearchExpandedMobile, setIsSearchExpandedMobile] = useState(false);
 
@@ -109,16 +105,12 @@ export const Navbar: React.FC<NavbarProps> = ({
       if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {
         setShowMoreMenu(false);
       }
-      if (scopeMenuRef.current && !scopeMenuRef.current.contains(e.target as Node)) {
-        setShowScopeMenu(false);
-      }
     };
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setShowNotifications(false);
         setShowUserMenu(false);
         setShowMoreMenu(false);
-        setShowScopeMenu(false);
         setIsMobileMenuOpen(false);
       }
     };
@@ -392,14 +384,10 @@ export const Navbar: React.FC<NavbarProps> = ({
               </div>
               <div className="truncate text-left min-w-0">
                 <span className="text-[9px] sm:text-[10px] font-black uppercase text-forest-800 block truncate leading-none">
-                  {marketplaceScope === 'INDIA' ? 'NATIONWIDE' : etaText}
+                  {etaText}
                 </span>
                 <span className="font-bold text-slate-900 text-[10px] sm:text-xs block truncate mt-0.5">
-                  {marketplaceScope === 'INDIA'
-                    ? (nationwideDestination?.pincode
-                        ? `${nationwideDestination.city} ${nationwideDestination.pincode}`
-                        : 'Select PIN')
-                    : localityName}
+                  {localityName}
                 </span>
               </div>
               <ChevronDown className="w-3 h-3 text-slate-400 shrink-0 group-hover:text-slate-700 hidden sm:block" />

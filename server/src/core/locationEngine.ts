@@ -85,6 +85,51 @@ export const INDIA_CITY_HUBS: Record<string, CityHub> = {
         keywords: ['rajwada', 'sarafa', 'bada sarafa', 'cloth market', 'mg road', '452002']
       },
       {
+        name: 'MP Nagar',
+        subLocality: 'Central Commercial Hub / Scheme 78',
+        road: 'Ring Road',
+        pincode: '452001',
+        latitude: 22.7210,
+        longitude: 75.8790,
+        keywords: ['mp nagar', 'maharana pratap nagar', 'central hub', 'scheme 78', '452001']
+      },
+      {
+        name: 'Arera Colony',
+        subLocality: 'Regional Trade Hub / Palasia Extn',
+        road: 'Kanadia Road',
+        pincode: '452016',
+        latitude: 22.7050,
+        longitude: 75.8900,
+        keywords: ['arera colony', 'arera', 'palasia extn', '452016']
+      },
+      {
+        name: 'Kolar Road',
+        subLocality: 'Bypass Link / South Zone',
+        road: 'Bypass Road',
+        pincode: '452018',
+        latitude: 22.7150,
+        longitude: 75.9100,
+        keywords: ['kolar road', 'kolar', 'bypass link', '452018']
+      },
+      {
+        name: 'Lashkar',
+        subLocality: 'Siyaganj Commercial Market',
+        road: 'Station Road',
+        pincode: '452007',
+        latitude: 22.7140,
+        longitude: 75.8620,
+        keywords: ['lashkar', 'siyaganj', 'wholesale market', 'lohamandi', '452007']
+      },
+      {
+        name: 'City Centre',
+        subLocality: 'MG Road / Treasure Island Mall',
+        road: 'MG Road',
+        pincode: '452001',
+        latitude: 22.7225,
+        longitude: 75.8760,
+        keywords: ['city centre', 'treasure island', 'ti mall', 'mg road', 'south tukoganj', '452001']
+      },
+      {
         name: 'Bhawarkua',
         subLocality: 'Vishnupuri / Holkar Science',
         road: 'Bhawarkua Main Road',
@@ -764,35 +809,29 @@ export class DynamicLocationEngine {
   }
 
   /**
-   * Get curated popular localities for quick selection across pilot cities
+   * Get curated popular localities for quick selection across Indore
    */
   public static getCuratedPopularLocalities(): GeocodedAddress[] {
-    const list: GeocodedAddress[] = [];
-    // Prioritize Indore, Bhopal, Delhi, Mumbai, Bengaluru for fast tabs
-    for (const hub of Object.values(INDIA_CITY_HUBS)) {
-      for (const loc of hub.popularLocalities.slice(0, 3)) {
-        list.push({
-          id: `pop-${hub.city.toLowerCase()}-${loc.name.toLowerCase().replace(/[^a-z0-9]/g, '-')}`,
-          name: `${loc.name}, ${hub.city}`,
-          locality: loc.name,
-          subLocality: loc.subLocality,
-          road: loc.road,
-          city: hub.city,
-          district: hub.city,
-          state: hub.state,
-          stateCode: hub.stateCode,
-          country: 'India',
-          countryCode: 'IN',
-          pincode: loc.pincode,
-          latitude: loc.latitude,
-          longitude: loc.longitude,
-          formattedAddress: `${loc.subLocality ? loc.subLocality + ', ' : ''}${loc.name}, ${hub.city} - ${loc.pincode}`,
-          isInsideIndia: true,
-          provider: 'knowledge_base'
-        });
-      }
-    }
-    return list;
+    const hub = INDIA_CITY_HUBS.INDORE;
+    return hub.popularLocalities.map((loc) => ({
+      id: `hub-indore-${loc.name.toLowerCase().replace(/[^a-z0-9]/g, '-')}`,
+      name: `${loc.name}, Indore`,
+      locality: loc.name,
+      subLocality: loc.subLocality,
+      road: loc.road,
+      city: 'Indore',
+      district: 'Indore',
+      state: 'Madhya Pradesh',
+      stateCode: 'MP',
+      country: 'India',
+      countryCode: 'IN',
+      pincode: loc.pincode,
+      latitude: loc.latitude,
+      longitude: loc.longitude,
+      formattedAddress: `${loc.subLocality ? loc.subLocality + ', ' : ''}${loc.name}, Indore, MP - ${loc.pincode}`,
+      isInsideIndia: true,
+      provider: 'knowledge_base'
+    }));
   }
 
   /**

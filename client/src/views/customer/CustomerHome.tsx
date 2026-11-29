@@ -194,7 +194,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
   onNavigateToPharmacy,
   onOpenPrescriptionUpload
 }) => {
-  const { coords, selectedLocation, serviceability, setIsLocationModalOpen, marketplaceScope, nationwideDestination } = useLocation();
+  const { coords, selectedLocation, serviceability, setIsLocationModalOpen } = useLocation();
 
   const [stores, setStores] = useState<Store[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
