@@ -138,12 +138,6 @@ export const MultiVerticalDiscoverySections: React.FC<MultiVerticalProps> = ({
     return text.includes(fashionFilter.toLowerCase());
   });
 
-  const filteredRestaurants = (sections.restaurants || []).filter((r: any) => {
-    if (vegOnly && !r.isPureVeg) return false;
-    if (jainOnly && !r.supportsJain) return false;
-    return true;
-  });
-
   return (
     <div className="space-y-10 mt-8">
       {/* 1. Dedicated Food & Dining Vertical (Separated from Retail Shopping) */}

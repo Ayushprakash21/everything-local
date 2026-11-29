@@ -29,7 +29,7 @@ test.describe('Food & Dining vs Retail Shopping Separation', () => {
     const foodSection = page.locator('#food-dining-section');
     await expect(foodSection).toBeVisible({ timeout: 15000 });
     await expect(foodSection.getByText('Discover restaurants, cafes and local food favourites near you.')).toBeVisible();
-    await expect(foodSection.getByText('North Indian')).toBeVisible();
+    await expect(foodSection.getByText('North Indian').first()).toBeVisible();
     await expect(foodSection.getByText('Jain Food').first()).toBeVisible();
     await expect(foodSection.getByText('DEMO LISTING').first()).toBeVisible();
 
