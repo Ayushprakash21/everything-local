@@ -81,7 +81,12 @@ function MainLayout() {
   const [isAIOpen, setIsAIOpen] = useState<boolean>(false);
 
   // Shop navigation
-  const [currentTab, setCurrentTab] = useState<'customer' | 'merchant' | 'admin' | 'orders' | 'checkout'>('customer');
+  const [currentTab, setCurrentTab] = useState<'customer' | 'merchant' | 'admin' | 'orders' | 'checkout'>(() => {
+    if (typeof window !== 'undefined' && window.location.pathname.toLowerCase().startsWith('/admin')) {
+      return 'admin';
+    }
+    return 'customer';
+  });
   const [selectedStoreId, setSelectedStoreId] = useState<string | null>(null);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [pendingCheckoutOrder, setPendingCheckoutOrder] = useState<any | null>(null);

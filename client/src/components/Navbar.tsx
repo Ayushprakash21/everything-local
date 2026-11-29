@@ -157,7 +157,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   // ── Role checks ───────────────────────────────────────────────────────────
   const isMerchant = user?.role === 'MERCHANT';
-  const isAdmin = user?.role === 'ADMIN';
+  const isAdmin = ['ADMIN', 'SUPER_ADMIN', 'OPERATIONS_ADMIN', 'CATALOGUE_ADMIN', 'FINANCE_ADMIN'].includes(String(user?.role || '').toUpperCase());
   const isPharmacist = user?.role === 'PHARMACIST' || isAdmin;
   const isProvider = user?.role === 'PROVIDER' || isAdmin;
 

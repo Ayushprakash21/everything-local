@@ -11,6 +11,15 @@ import { AdminCategoryManagementView } from './AdminCategoryManagementView';
 import { AdminCatalogueEnvironmentView } from './CatalogueEnvironmentView';
 import { AdminWholesaleView } from './AdminWholesaleView';
 import { AdminAppReleaseManagerView } from './AdminAppReleaseManagerView';
+import { AdminSidebar } from './AdminSidebar';
+import {
+  AdminOverviewView,
+  AdminBrandsView,
+  AdminInventoryView,
+  AdminCouponsView,
+  AdminCustomersView,
+  AdminSystemControlsView,
+} from './AdminOverviewAndControls';
 import {
   Shield,
   TrendingUp,
@@ -30,16 +39,36 @@ import {
   Building2,
   Layers,
   Database,
-  Smartphone
+  Smartphone,
+  Menu
 } from 'lucide-react';
 
+const ADMIN_ROLE_ALLOWLIST = new Set(['ADMIN', 'SUPER_ADMIN', 'OPERATIONS_ADMIN', 'CATALOGUE_ADMIN', 'FINANCE_ADMIN']);
+
 export const AdminDashboard: React.FC<{ openAuth: () => void }> = ({ openAuth }) => {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const [metrics, setMetrics] = useState<any>(null);
   const [merchants, setMerchants] = useState<Store[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [ledger, setLedger] = useState<FinancialLedgerEntry[]>([]);
-  const [activeTab, setActiveTab] = useState<'overview' | 'control_tower' | 'delivery_operations' | 'onboarding' | 'catalogue_environments' | 'product_imagery' | 'categories' | 'wholesale' | 'app_releases' | 'delivery_pricing' | 'settlements' | 'orders' | 'ledger' | 'services' | 'pharmacies'>('catalogue_environments');
+  const [activeSection, setActiveSection] = useState<string>(() => {
+    if (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin/')) {
+      return window.location.pathname.replace('/admin/', '').split('/')[0] || 'overview';
+    }
+    return 'overview';
+  });
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    try { return localStorage.getItem('eb_admin_sidebar_collapsed') === 'true'; } catch { return false; }
+  });
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(() => {
+    try {
+      const saved = localStorage.getItem('eb_admin_sidebar_groups');
+      return saved ? JSON.parse(saved) : { dashboard: true, marketplace: true, merchants: true, delivery: true };
+    } catch {
+      return { dashboard: true, marketplace: true, merchants: true, delivery: true };
+    }
+  });
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [controlMetrics, setControlMetrics] = useState<any>(null);
   const [liveTasks, setLiveTasks] = useState<any[]>([]);
   const [onlineRiders, setOnlineRiders] = useState<any[]>([]);
@@ -50,8 +79,46 @@ export const AdminDashboard: React.FC<{ openAuth: () => void }> = ({ openAuth })
   const [adminPharmacies, setAdminPharmacies] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const navigateSection = (sectionId: string) => {
+    setActiveSection(sectionId);
+    if (typeof window !== 'undefined') {
+      const targetUrl = `/admin/${sectionId}`;
+      if (window.location.pathname !== targetUrl) {
+        window.history.pushState({ adminSection: sectionId }, '', targetUrl);
+      }
+    }
+  };
+
+  useEffect(() => {
+    const onPopState = () => {
+      if (window.location.pathname.startsWith('/admin/')) {
+        setActiveSection(window.location.pathname.replace('/admin/', '').split('/')[0] || 'overview');
+      } else if (window.location.pathname === '/admin') {
+        setActiveSection('overview');
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const toggleSidebarCollapse = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try { localStorage.setItem('eb_admin_sidebar_collapsed', String(next)); } catch {}
+      return next;
+    });
+  };
+
+  const toggleGroup = (groupId: string) => {
+    setExpandedGroups((prev) => {
+      const next = { ...prev, [groupId]: prev[groupId] === false };
+      try { localStorage.setItem('eb_admin_sidebar_groups', JSON.stringify(next)); } catch {}
+      return next;
+    });
+  };
+
   const fetchAdminData = async () => {
-    if (!user || user.role !== 'ADMIN') return;
+    if (!user || !ADMIN_ROLE_ALLOWLIST.has(String(user.role || '').toUpperCase())) return;
     setLoading(true);
     try {
       const [metRes, merchRes, ordRes, ledRes, srvProvRes, srvBkgRes, pharmRes, ctMetRes, ctDelRes, dPriRes, commRes] = await Promise.all([
@@ -143,7 +210,7 @@ export const AdminDashboard: React.FC<{ openAuth: () => void }> = ({ openAuth })
     }
   };
 
-  if (!user || user.role !== 'ADMIN') {
+  if (!user || !ADMIN_ROLE_ALLOWLIST.has(String(user.role || '').toUpperCase())) {
     return (
       <div className="max-w-2xl mx-auto px-4 py-16 text-center space-y-4">
         <div className="w-16 h-16 rounded-3xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto border border-amber-200">
@@ -155,7 +222,7 @@ export const AdminDashboard: React.FC<{ openAuth: () => void }> = ({ openAuth })
         </p>
         <button
           onClick={openAuth}
-          className="px-6 py-3 bg-forest-900 hover:bg-forest-950 text-white rounded-2xl text-xs font-black shadow-md transition active:scale-95"
+          className="px-6 py-3 bg-forest-900 hover:bg-forest-950 text-white rounded-2xl text-xs font-black shadow-md transition active:scale-95 cursor-pointer"
         >
           Sign In as Admin
         </button>
@@ -164,278 +231,105 @@ export const AdminDashboard: React.FC<{ openAuth: () => void }> = ({ openAuth })
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-      {/* 1. Admin Header */}
-      <div className="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-6 shadow-card">
-        <div>
-          <div className="flex items-center gap-3">
-            <BrandLogo variant="symbol" size="large" className="shrink-0" />
-            <div>
+    <div className="min-h-[calc(100vh-68px)] bg-slate-100/70 flex">
+      {/* Fixed Vertical Left Sidebar */}
+      <AdminSidebar
+        activeSection={activeSection}
+        onSelectSection={navigateSection}
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={toggleSidebarCollapse}
+        expandedGroups={expandedGroups}
+        onToggleGroup={toggleGroup}
+        mobileOpen={mobileSidebarOpen}
+        onCloseMobile={() => setMobileSidebarOpen(false)}
+        user={user}
+        onLogout={logout}
+        badges={{
+          control_tower: liveTasks.length,
+          orders: orders.length,
+          merchant_approvals: merchants.filter((m) => !m.isVerified).length,
+          services: serviceProviders.length,
+          pharmacies: adminPharmacies.length,
+        }}
+      />
+
+      {/* Main Content Area (Right) */}
+      <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 space-y-6 overflow-x-hidden">
+        {/* Compact Admin Context Bar */}
+        <div className="bg-white rounded-2xl border border-slate-200/90 px-4 sm:px-6 py-3.5 flex items-center justify-between gap-4 shadow-2xs">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileSidebarOpen(true)}
+              aria-label="Open admin menu"
+              className="md:hidden w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-800 cursor-pointer shrink-0"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+            <BrandLogo variant="symbol" size="medium" className="hidden sm:block shrink-0" />
+            <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+                <h1 className="text-base sm:text-lg font-black text-slate-900 tracking-tight truncate">
                   EveryBazaar Platform Admin
                 </h1>
-                <span className="text-[10px] font-black uppercase tracking-wider bg-amber-400 text-slate-950 px-2.5 py-0.5 rounded-full">
+                <span className="text-[10px] font-black uppercase tracking-wider bg-amber-400 text-slate-950 px-2 py-0.5 rounded-full shrink-0">
                   Indore Hub
                 </span>
               </div>
-              <p className="text-xs text-slate-500 mt-0.5 font-medium">
-                Hyperlocal retail operations, merchant verification and immutable financial ledger.
+              <p className="text-[11px] text-slate-500 truncate">
+                Enterprise marketplace control panel • Section: <strong className="text-slate-800">{activeSection.replace(/_/g, ' ')}</strong>
               </p>
             </div>
           </div>
+
+          <button
+            type="button"
+            onClick={fetchAdminData}
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-forest-50 hover:bg-forest-100 text-forest-900 border border-forest-200 rounded-xl text-xs font-black transition cursor-pointer shrink-0"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <span className="hidden sm:inline">Refresh Analytics</span>
+          </button>
         </div>
 
-        <button
-          onClick={fetchAdminData}
-          className="flex items-center gap-1.5 px-4 py-2.5 bg-forest-50 hover:bg-forest-100 text-forest-900 border border-forest-200 rounded-2xl text-xs font-black shadow-2xs transition active:scale-95"
-        >
-          <RefreshCw className="w-3.5 h-3.5" />
-          <span>Refresh Analytics</span>
-        </button>
-      </div>
-
-      {/* 2. Platform KPI Metrics Cards */}
-      {metrics && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-subtle space-y-2">
-            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between">
-              <span>Gross Merchandise Value</span>
-              <TrendingUp className="w-4 h-4 text-forest-700" />
-            </span>
-            <h3 className="text-3xl font-black text-slate-900">{metrics.totalGmvFormatted}</h3>
-            <span className="text-xs text-slate-500 font-medium block">
-              {metrics.totalOrdersCount} total customer orders
-            </span>
-          </div>
-
-          <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-subtle space-y-2">
-            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between">
-              <span>Platform Take Rate (Net)</span>
-              <DollarSign className="w-4 h-4 text-amber-600" />
-            </span>
-            <h3 className="text-3xl font-black text-forest-900">
-              {metrics.platformNetRevenueFormatted}
-            </h3>
-            <span className="text-xs text-slate-500 font-medium block">
-              3.5% sustainable merchant support fee
-            </span>
-          </div>
-
-          <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-subtle space-y-2">
-            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between">
-              <span>Active Merchants</span>
-              <StoreIcon className="w-4 h-4 text-forest-700" />
-            </span>
-            <h3 className="text-3xl font-black text-slate-900">{metrics.activeStoresCount}</h3>
-            <span className="text-xs text-slate-500 font-medium block">
-              {metrics.totalStoresCount} registered in Indore pilot
-            </span>
-          </div>
-
-          <div className="bg-white p-6 rounded-3xl border border-slate-200/90 shadow-subtle space-y-2">
-            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between">
-              <span>Verified Consumers</span>
-              <Users className="w-4 h-4 text-forest-700" />
-            </span>
-            <h3 className="text-3xl font-black text-slate-900">{metrics.totalCustomersCount}</h3>
-            <span className="text-xs text-slate-500 font-medium block">Active within 3 km pilot zone</span>
-          </div>
-        </div>
+      {/* SECTION: OVERVIEW & ANALYTICS */}
+      {(activeSection === 'overview' || activeSection === 'analytics') && (
+        <AdminOverviewView
+          onNavigate={navigateSection}
+          onApproveMerchant={handleVerifyMerchant}
+        />
       )}
 
-      {/* 3. Navigation Tabs */}
-      <div className="flex border-b border-slate-200 space-x-6 text-sm font-bold overflow-x-auto pb-0.5">
-        <button
-          onClick={() => setActiveTab('control_tower')}
-          className={`pb-3 border-b-2 transition whitespace-nowrap ${
-            activeTab === 'control_tower'
-              ? 'border-forest-900 text-forest-900 font-black'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          Dispatch Control Tower ({liveTasks.length})
-        </button>
+      {/* SECTION: BRANDS, INVENTORY, COUPONS, CUSTOMERS, SYSTEM */}
+      {activeSection === 'brands' && <AdminBrandsView />}
+      {activeSection === 'inventory' && <AdminInventoryView />}
+      {(activeSection === 'coupons' || activeSection === 'pricing_promotions') && <AdminCouponsView />}
+      {(['customer_directory', 'customer_accounts', 'customer_support', 'reviews_ratings', 'complaints_disputes'].includes(activeSection)) && (
+        <AdminCustomersView title={activeSection.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())} />
+      )}
+      {(['admin_users', 'roles_permissions', 'system_settings', 'notifications_admin', 'audit_logs', 'activity_logs'].includes(activeSection)) && (
+        <AdminSystemControlsView section={activeSection} />
+      )}
 
-        <button
-          onClick={() => setActiveTab('delivery_operations')}
-          className={`pb-3 border-b-2 transition whitespace-nowrap flex items-center gap-1.5 ${
-            activeTab === 'delivery_operations'
-              ? 'border-blue-700 text-blue-800 font-black'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <MapPin className="w-4 h-4 text-blue-600" />
-          <span>Delivery Operations</span>
-        </button>
+      {/* SECTION: DELIVERY OPERATIONS CONTROL TOWER */}
+      {activeSection === 'delivery_operations' && <AdminDeliveryOperationsView />}
 
-        <button
-          onClick={() => setActiveTab('onboarding')}
-          className={`pb-3 border-b-2 transition whitespace-nowrap flex items-center gap-1.5 ${
-            activeTab === 'onboarding'
-              ? 'border-emerald-700 text-emerald-800 font-black'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <Building2 className="w-4 h-4 text-emerald-600" />
-          <span>Merchant Onboarding Desk</span>
-        </button>
+      {/* SECTION: MERCHANT ONBOARDING DESK */}
+      {activeSection === 'onboarding' && <AdminMerchantOnboardingView />}
 
-        <button
-          onClick={() => setActiveTab('catalogue_environments')}
-          className={`pb-3 border-b-2 transition whitespace-nowrap flex items-center gap-1.5 ${
-            activeTab === 'catalogue_environments'
-              ? 'border-forest-900 text-forest-900 font-black'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <Database className="w-4 h-4 text-amber-500" />
-          <span>Catalogue &amp; Environments (500)</span>
-        </button>
+      {/* SECTION: CATALOGUE & ENVIRONMENT MANAGEMENT */}
+      {(activeSection === 'catalogue_environments' || activeSection === 'demo_environment' || activeSection === 'vertical_retail' || activeSection === 'vertical_food' || activeSection === 'vertical_dairy' || activeSection === 'vertical_sweets') && (
+        <AdminCatalogueEnvironmentView />
+      )}
 
-        <button
-          onClick={() => setActiveTab('product_imagery')}
-          className={`pb-3 border-b-2 transition whitespace-nowrap flex items-center gap-1.5 ${
-            activeTab === 'product_imagery'
-              ? 'border-amber-600 text-amber-900 font-black'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <Sparkles className="w-4 h-4 text-amber-500" />
-          <span>Product Imagery Studio</span>
-        </button>
+      {/* SECTION: PRODUCT IMAGERY STUDIO */}
+      {activeSection === 'product_imagery' && <AdminProductImageryView />}
 
-        <button
-          onClick={() => setActiveTab('categories')}
-          className={`pb-3 border-b-2 transition whitespace-nowrap flex items-center gap-1.5 ${
-            activeTab === 'categories'
-              ? 'border-amber-600 text-amber-900 font-black'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <Layers className="w-4 h-4 text-amber-600" />
-          <span>Category & Aisles System</span>
-        </button>
+      {/* SECTION: CATEGORY & AISLES SYSTEM */}
+      {activeSection === 'categories' && <AdminCategoryManagementView />}
 
-        <button
-          onClick={() => setActiveTab('wholesale')}
-          className={`pb-3 border-b-2 transition whitespace-nowrap flex items-center gap-1.5 ${
-            activeTab === 'wholesale'
-              ? 'border-[#0B1F3B] text-[#0B1F3B] font-black'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <Building2 className="w-4 h-4 text-[#0B1F3B]" />
-          <span>Wholesale Marketplace</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('app_releases')}
-          className={`pb-3 border-b-2 transition whitespace-nowrap flex items-center gap-1.5 ${
-            activeTab === 'app_releases'
-              ? 'border-indigo-700 text-indigo-800 font-black'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <Smartphone className="w-4 h-4 text-indigo-600" />
-          <span>App Release Manager</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('delivery_pricing')}
-          className={`pb-3 border-b-2 transition whitespace-nowrap ${
-            activeTab === 'delivery_pricing'
-              ? 'border-forest-900 text-forest-900 font-black'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          Delivery Pricing Rules ({deliveryPricingRules.length})
-        </button>
-
-        <button
-          onClick={() => setActiveTab('settlements')}
-          className={`pb-3 border-b-2 transition whitespace-nowrap ${
-            activeTab === 'settlements'
-              ? 'border-forest-900 text-forest-900 font-black'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          Category Commissions & Settlements
-        </button>
-
-        <button
-          onClick={() => setActiveTab('overview')}
-          className={`pb-3 border-b-2 transition whitespace-nowrap ${
-            activeTab === 'overview'
-              ? 'border-forest-900 text-forest-900 font-black'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          Merchant Governance ({merchants.length})
-        </button>
-
-        <button
-          onClick={() => setActiveTab('orders')}
-          className={`pb-3 border-b-2 transition whitespace-nowrap ${
-            activeTab === 'orders'
-              ? 'border-forest-900 text-forest-900 font-black'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          Platform Orders ({orders.length})
-        </button>
-
-        <button
-          onClick={() => setActiveTab('ledger')}
-          className={`pb-3 border-b-2 transition whitespace-nowrap ${
-            activeTab === 'ledger'
-              ? 'border-forest-900 text-forest-900 font-black'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          Double-Entry Ledger ({ledger.length})
-        </button>
-
-        <button
-          onClick={() => setActiveTab('services')}
-          className={`pb-3 border-b-2 transition whitespace-nowrap ${
-            activeTab === 'services'
-              ? 'border-forest-900 text-forest-900 font-black'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          Services Marketplace ({serviceProviders.length})
-        </button>
-
-        <button
-          onClick={() => setActiveTab('pharmacies')}
-          className={`pb-3 border-b-2 transition whitespace-nowrap ${
-            activeTab === 'pharmacies'
-              ? 'border-forest-900 text-forest-900 font-black'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          Licensed Pharmacies ({adminPharmacies.length})
-        </button>
-      </div>
-
-      {/* TAB: DELIVERY OPERATIONS CONTROL TOWER */}
-      {activeTab === 'delivery_operations' && <AdminDeliveryOperationsView />}
-
-      {/* TAB: MERCHANT ONBOARDING DESK */}
-      {activeTab === 'onboarding' && <AdminMerchantOnboardingView />}
-
-      {/* TAB: CATALOGUE & ENVIRONMENT MANAGEMENT */}
-      {activeTab === 'catalogue_environments' && <AdminCatalogueEnvironmentView />}
-
-      {/* TAB: PRODUCT IMAGERY STUDIO */}
-      {activeTab === 'product_imagery' && <AdminProductImageryView />}
-
-      {/* TAB: CATEGORY & AISLES SYSTEM */}
-      {activeTab === 'categories' && <AdminCategoryManagementView />}
-
-      {/* TAB: DISPATCH CONTROL TOWER */}
-      {activeTab === 'control_tower' && (
+      {/* SECTION: DISPATCH CONTROL TOWER */}
+      {(['control_tower', 'delivery_partners', 'delivery_assignments'].includes(activeSection)) && (
         <div className="space-y-6">
           {/* Executive Metrics */}
           {controlMetrics && (
@@ -566,7 +460,7 @@ export const AdminDashboard: React.FC<{ openAuth: () => void }> = ({ openAuth })
       )}
 
       {/* TAB: DELIVERY PRICING RULES */}
-      {activeTab === 'delivery_pricing' && (
+      {(activeSection === 'delivery_pricing' || activeSection === 'delivery_sla') && (
         <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-card space-y-4 p-6">
           <div className="flex items-center justify-between">
             <div>
@@ -615,7 +509,7 @@ export const AdminDashboard: React.FC<{ openAuth: () => void }> = ({ openAuth })
       )}
 
       {/* TAB: CATEGORY COMMISSIONS & SETTLEMENTS */}
-      {activeTab === 'settlements' && (
+      {(['settlements', 'merchant_commissions', 'settlements_payouts', 'revenue_dashboard', 'financial_reports'].includes(activeSection)) && (
         <div className="space-y-6">
           <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-card p-6 space-y-4">
             <div>
@@ -643,7 +537,7 @@ export const AdminDashboard: React.FC<{ openAuth: () => void }> = ({ openAuth })
       )}
 
       {/* TAB 1: Merchant Governance */}
-      {activeTab === 'overview' && (
+      {(['merchant_directory', 'merchant_approvals', 'merchant_verification', 'merchant_performance'].includes(activeSection)) && (
         <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-card">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
@@ -715,7 +609,7 @@ export const AdminDashboard: React.FC<{ openAuth: () => void }> = ({ openAuth })
       )}
 
       {/* TAB 2: Orders */}
-      {activeTab === 'orders' && (
+      {(activeSection === 'orders' || activeSection === 'refund_management') && (
         <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-card">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
@@ -760,7 +654,7 @@ export const AdminDashboard: React.FC<{ openAuth: () => void }> = ({ openAuth })
       )}
 
       {/* TAB 3: Financial Double-Entry Ledger */}
-      {activeTab === 'ledger' && (
+      {activeSection === 'ledger' && (
         <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-card">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs font-mono">
@@ -800,7 +694,7 @@ export const AdminDashboard: React.FC<{ openAuth: () => void }> = ({ openAuth })
       )}
 
       {/* TAB 4: Services Marketplace Moderation */}
-      {activeTab === 'services' && (
+      {activeSection === 'services' && (
         <div className="space-y-6">
           <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-card">
             <div className="p-5 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
@@ -883,7 +777,7 @@ export const AdminDashboard: React.FC<{ openAuth: () => void }> = ({ openAuth })
       )}
 
       {/* TAB 5: Licensed Pharmacies Governance */}
-      {activeTab === 'pharmacies' && (
+      {activeSection === 'pharmacies' && (
         <div className="space-y-6">
           <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-card">
             <div className="p-5 border-b border-slate-100 flex items-center justify-between">
@@ -981,8 +875,9 @@ export const AdminDashboard: React.FC<{ openAuth: () => void }> = ({ openAuth })
         </div>
       )}
 
-      {activeTab === 'wholesale' && <AdminWholesaleView />}
-      {activeTab === 'app_releases' && <AdminAppReleaseManagerView />}
+      {activeSection === 'wholesale' && <AdminWholesaleView />}
+      {activeSection === 'app_releases' && <AdminAppReleaseManagerView />}
+      </div>
     </div>
   );
 };
