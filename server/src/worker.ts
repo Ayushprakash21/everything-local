@@ -1036,31 +1036,398 @@ app.post('/api/customer/delivery/quote', async (c) => {
     const maxDistKm = stores.length > 0
       ? Math.max(...stores.map((s: any) => GeospatialEngine.calculateDistanceKm({ latitude: s.latitude, longitude: s.longitude }, { latitude: custLat, longitude: custLng })))
       : 1.5;
+
+    // Multi-store stop surcharge: ₹15 per extra store stop
     const extraStops = Math.max(0, storeIds.length - 1);
     const extraPickupStopPaise = extraStops * 1500;
     const distFee = Math.round(Math.max(0, maxDistKm - 1.5) * 600);
+
+    // Canonical Delivery Priority Tiers with verified numeric pricing
     const tiers = [
-      { tier: 'EXPRESS_15_20', tierCode: 'EXPRESS_15_20', label: 'Express 15-20 Min', etaMinutes: '15-20 min', feasible: maxDistKm <= 4.0, baseFee: 3500 },
-      { tier: 'PRIORITY_30_40', tierCode: 'PRIORITY_30_40', label: '30-40 Min Priority', etaMinutes: '30-40 min', feasible: maxDistKm <= 7.0, baseFee: 2500 },
-      { tier: 'STANDARD_60', tierCode: 'STANDARD_60', label: 'Standard 60 Min', etaMinutes: '45-60 min', feasible: true, baseFee: 1500 },
-      { tier: 'STORE_PICKUP', tierCode: 'STORE_PICKUP', label: 'Self Store Pickup', etaMinutes: 'Ready in 15 min', feasible: true, baseFee: 0 }
+      {
+        tier: 'EXPRESS_20',
+        tierCode: 'EXPRESS_20',
+        tierName: 'Express 15-20 Min',
+        label: '15-20 Min Express',
+        displayName: '15-20 Min Express',
+        etaMinutes: '15-20 min',
+        promisedMinutes: 20,
+        feasible: maxDistKm <= 3.0 && storeIds.length <= 2,
+        unfeasibleReason: 'Max 2 stores / 3km radius',
+        baseFee: 4900, // ₹49.00
+        maxRadiusKm: 3.0
+      },
+      {
+        tier: 'PRIORITY_40',
+        tierCode: 'PRIORITY_40',
+        tierName: '30-40 Min Priority',
+        label: '30-40 Min Priority',
+        displayName: '30-40 Min Priority',
+        etaMinutes: '30-40 min',
+        promisedMinutes: 40,
+        feasible: maxDistKm <= 4.5,
+        unfeasibleReason: 'Exceeds 4.5km direct SLA',
+        baseFee: 3500, // ₹35.00
+        maxRadiusKm: 4.5
+      },
+      {
+        tier: 'STANDARD_60',
+        tierCode: 'STANDARD_60',
+        tierName: 'Standard 45-60 Min',
+        label: '45-60 Min Standard',
+        displayName: '45-60 Min Standard',
+        etaMinutes: '45-60 min',
+        promisedMinutes: 60,
+        feasible: maxDistKm <= 6.0,
+        unfeasibleReason: 'Exceeds 6.0km service radius',
+        baseFee: 2500, // ₹25.00 (Configured Standard Delivery Price)
+        maxRadiusKm: 6.0
+      },
+      {
+        tier: 'SCHEDULED_120',
+        tierCode: 'SCHEDULED_120',
+        tierName: '2 Hours Eco Slotted',
+        label: '2 Hours Eco Slotted',
+        displayName: '2 Hours Eco Slotted',
+        etaMinutes: '1-2 hours',
+        promisedMinutes: 120,
+        feasible: true,
+        unfeasibleReason: undefined,
+        baseFee: 1500, // ₹15.00 (Eco)
+        maxRadiusKm: 10.0
+      }
     ];
+
     const quotes = tiers.map((t) => {
-      const totalDeliveryPaise = t.tier === 'STORE_PICKUP' ? 0 : t.baseFee + distFee + extraPickupStopPaise;
+      const totalDeliveryPaise = t.baseFee + distFee + extraPickupStopPaise;
       return {
         ...t,
         isServiceable: t.feasible,
+        unserviceableReason: t.unfeasibleReason,
         pricing: {
+          basePaise: t.baseFee,
           baseFeePaise: t.baseFee,
-          distanceFeePaise: t.tier === 'STORE_PICKUP' ? 0 : distFee,
-          extraPickupStopPaise: t.tier === 'STORE_PICKUP' ? 0 : extraPickupStopPaise,
+          baseDeliveryPaise: t.baseFee,
+          distancePaise: distFee,
+          distanceFeePaise: distFee,
+          distanceChargePaise: distFee,
+          extraPickupStopPaise,
+          additionalPickupChargePaise: extraPickupStopPaise,
+          prioritySurchargePaise: 0,
+          weightSurchargePaise: 0,
+          peakMultiplier: 1.0,
+          maxRadiusKm: t.maxRadiusKm,
+          totalDeliveryFeePaise: totalDeliveryPaise,
           totalDeliveryPaise
         }
       };
     });
+
     return c.json({ quotes });
   } catch (err: any) {
     return c.json({ error: 'Failed to calculate delivery quote', message: err.message }, 500);
+  }
+});
+
+// CUSTOMER: Multi-Store Unified Checkout Session Initialization
+app.post('/api/customer/orders/multi-store', authMiddleware, async (c) => {
+  const prisma = c.get('prisma');
+  const user = c.get('user')!;
+
+  try {
+    const body = await c.req.json();
+    const {
+      deliveryPriorityTier = 'STANDARD_60',
+      customerLat,
+      customerLng,
+      deliveryAddress = 'Vijay Nagar, Indore',
+      paymentMethod = 'ONLINE',
+      idempotencyKey
+    } = body;
+
+    // 1. Check idempotency if key provided
+    if (idempotencyKey) {
+      const existing = await prisma.parentOrder.findUnique({
+        where: { orderNumber: idempotencyKey },
+        include: {
+          childOrders: {
+            include: { items: true, store: true }
+          }
+        }
+      }).catch(() => null);
+      if (existing) {
+        return c.json({
+          success: true,
+          message: 'Checkout session retrieved',
+          checkoutSessionId: existing.id,
+          order: existing,
+          parentOrder: existing,
+          childOrders: existing.childOrders
+        });
+      }
+    }
+
+    // 2. Fetch customer's active cart with products and stores
+    const cart = await prisma.cart.findFirst({
+      where: { userId: user.id },
+      include: {
+        items: {
+          include: {
+            product: { include: { store: true } }
+          }
+        }
+      }
+    });
+
+    if (!cart || !cart.items || cart.items.length === 0) {
+      return c.json({ error: 'Cannot checkout an empty cart. Please add items to your basket.' }, 400);
+    }
+
+    // 3. Fail-fast inventory stock validation
+    for (const item of cart.items) {
+      if (item.product.stock !== undefined && item.product.stock !== null && item.product.stock < item.quantity) {
+        return c.json({
+          error: `Insufficient stock for "${item.product.name}". Only ${item.product.stock} available (you requested ${item.quantity}).`
+        }, 400);
+      }
+    }
+
+    // 4. Calculate items subtotal and group by store
+    let itemsSubtotalPaise = 0;
+    const storeMap = new Map<string, typeof cart.items>();
+
+    for (const item of cart.items) {
+      const price = item.product.pricePaise;
+      itemsSubtotalPaise += price * item.quantity;
+      const sId = item.product.storeId || cart.storeId || 'default-store';
+      const list = storeMap.get(sId) || [];
+      list.push(item);
+      storeMap.set(sId, list);
+    }
+
+    // 5. Minimum Order Value check (₹299)
+    if (itemsSubtotalPaise < 29900) {
+      const shortfallRs = ((29900 - itemsSubtotalPaise) / 100).toFixed(2);
+      return c.json({
+        error: `Minimum order value for Indore delivery is ₹299.00. Please add ₹${shortfallRs} more to proceed.`
+      }, 400);
+    }
+
+    // 6. Delivery priority tier pricing
+    const tierPricingMap: Record<string, { baseFee: number; eta: number }> = {
+      EXPRESS_20: { baseFee: 4900, eta: 20 },
+      PRIORITY_40: { baseFee: 3500, eta: 40 },
+      STANDARD_60: { baseFee: 2500, eta: 60 },
+      SCHEDULED_120: { baseFee: 1500, eta: 120 }
+    };
+
+    const chosenTier = tierPricingMap[deliveryPriorityTier] || tierPricingMap.STANDARD_60;
+    const storeIds = Array.from(storeMap.keys());
+    const extraStops = Math.max(0, storeIds.length - 1);
+    const multiStoreSurchargePaise = extraStops * 1500;
+    const totalDeliveryFeePaise = chosenTier.baseFee + multiStoreSurchargePaise;
+    const totalPaidPaise = itemsSubtotalPaise + totalDeliveryFeePaise;
+
+    const parentOrderNumber = idempotencyKey || `EL-ORD-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
+
+    // 7. Sequential DB creation (D1 compatible - no interactive callback transactions)
+    const parentOrder = await prisma.parentOrder.create({
+      data: {
+        orderNumber: parentOrderNumber,
+        customerId: user.id,
+        status: 'PENDING_PAYMENT',
+        paymentStatus: 'PENDING',
+        paymentMethod,
+        deliveryTier: deliveryPriorityTier,
+        deliveryAddress: deliveryAddress || 'Vijay Nagar, Indore',
+        deliveryLatitude: customerLat ? Number(customerLat) : 22.7244,
+        deliveryLongitude: customerLng ? Number(customerLng) : 75.8839,
+        deliveryEtaMinutes: chosenTier.eta,
+        totalItemSubtotalPaise: itemsSubtotalPaise,
+        totalDeliveryFeePaise,
+        totalDiscountPaise: 0,
+        totalTaxPaise: 0,
+        totalPaidPaise,
+        refundedAmountPaise: 0
+      }
+    });
+
+    const childOrders = [];
+    let storeIndex = 1;
+
+    for (const [sId, items] of storeMap.entries()) {
+      const storeSubtotal = items.reduce((sum, i) => sum + i.product.pricePaise * i.quantity, 0);
+      const childOrderNumber = `${parentOrderNumber}-M${storeIndex++}`;
+
+      const childOrder = await prisma.merchantChildOrder.create({
+        data: {
+          parentOrderId: parentOrder.id,
+          storeId: sId,
+          childOrderNumber,
+          status: 'PENDING_ACCEPTANCE',
+          subtotalPaise: storeSubtotal,
+          commissionRatePct: 5.0,
+          commissionPaise: Math.round(storeSubtotal * 0.05),
+          merchantPayablePaise: Math.round(storeSubtotal * 0.95),
+          items: {
+            create: items.map((i) => ({
+              productId: i.productId,
+              productName: i.product.name,
+              quantity: i.quantity,
+              unitPricePaise: i.product.pricePaise,
+              totalPricePaise: i.product.pricePaise * i.quantity
+            }))
+          }
+        },
+        include: { items: true, store: true }
+      });
+
+      childOrders.push(childOrder);
+    }
+
+    return c.json({
+      success: true,
+      message: 'Checkout session successfully initialized',
+      checkoutSessionId: parentOrder.id,
+      order: parentOrder,
+      parentOrder,
+      childOrders,
+      merchantChildOrders: childOrders
+    }, 201);
+  } catch (err: any) {
+    return c.json({ error: 'Failed to initialize checkout session', message: err.message }, 500);
+  }
+});
+
+// CUSTOMER: Confirm Payment / Complete Order
+app.post('/api/customer/orders/:id/pay', authMiddleware, async (c) => {
+  const prisma = c.get('prisma');
+  const user = c.get('user')!;
+  const orderId = c.req.param('id');
+
+  try {
+    const body = await c.req.json().catch(() => ({}));
+    const { paymentMethod = 'ONLINE' } = body;
+
+    const parentOrder = await prisma.parentOrder.findFirst({
+      where: {
+        id: orderId,
+        customerId: user.id
+      },
+      include: {
+        childOrders: {
+          include: { items: true }
+        }
+      }
+    });
+
+    if (!parentOrder) {
+      return c.json({ error: 'Order not found or unauthorized' }, 404);
+    }
+
+    if (parentOrder.paymentStatus === 'PAID') {
+      return c.json({
+        success: true,
+        message: 'Order already paid',
+        order: parentOrder
+      });
+    }
+
+    const isCod = paymentMethod === 'COD';
+    const newPaymentStatus = isCod ? 'PENDING' : 'PAID';
+
+    // 1. Update Parent Order
+    const updatedOrder = await prisma.parentOrder.update({
+      where: { id: parentOrder.id },
+      data: {
+        status: 'CONFIRMED',
+        paymentStatus: newPaymentStatus,
+        paymentMethod
+      },
+      include: {
+        childOrders: {
+          include: { items: true, store: true }
+        }
+      }
+    });
+
+    // 2. Update Child Orders to ACCEPTED
+    await prisma.merchantChildOrder.updateMany({
+      where: { parentOrderId: parentOrder.id },
+      data: { status: 'ACCEPTED' }
+    });
+
+    // 3. Decrement Inventory stock sequentially
+    for (const child of parentOrder.childOrders) {
+      for (const item of child.items) {
+        await prisma.product.update({
+          where: { id: item.productId },
+          data: {
+            stock: { decrement: item.quantity }
+          }
+        }).catch(() => null);
+      }
+    }
+
+    // 4. Clear Customer's active cart upon confirmed payment
+    const cart = await prisma.cart.findFirst({ where: { userId: user.id } });
+    if (cart) {
+      await prisma.cartItem.deleteMany({ where: { cartId: cart.id } });
+      await prisma.cart.update({ where: { id: cart.id }, data: { storeId: null } });
+    }
+
+    return c.json({
+      success: true,
+      message: isCod ? 'Order confirmed with Cash on Delivery' : 'Payment successful and order confirmed',
+      order: updatedOrder
+    });
+  } catch (err: any) {
+    return c.json({ error: 'Failed to process payment', message: err.message }, 500);
+  }
+});
+
+// CUSTOMER: Get Single Order Details
+app.get('/api/customer/orders/:id', authMiddleware, async (c) => {
+  const prisma = c.get('prisma');
+  const user = c.get('user')!;
+  const orderId = c.req.param('id');
+
+  try {
+    const parentOrder = await prisma.parentOrder.findFirst({
+      where: {
+        id: orderId,
+        customerId: user.id
+      },
+      include: {
+        childOrders: {
+          include: { items: true, store: true }
+        }
+      }
+    });
+
+    if (parentOrder) {
+      return c.json({ order: parentOrder, parentOrder, childOrders: parentOrder.childOrders });
+    }
+
+    // Check single store legacy Order
+    const legacyOrder = await prisma.order.findFirst({
+      where: {
+        id: orderId,
+        customerId: user.id
+      },
+      include: {
+        items: true,
+        store: true
+      }
+    });
+
+    if (legacyOrder) {
+      return c.json({ order: legacyOrder });
+    }
+
+    return c.json({ error: 'Order not found' }, 404);
+  } catch (err: any) {
+    return c.json({ error: 'Failed to fetch order details', message: err.message }, 500);
   }
 });
 
@@ -1070,14 +1437,55 @@ app.get('/api/customer/orders', authMiddleware, async (c) => {
   const user = c.get('user')!;
 
   try {
-    const orders = await prisma.order.findMany({
-      where: { customerId: user.id },
-      include: {
-        store: { select: { name: true, category: true, addressLine: true } },
-        items: true
-      },
-      orderBy: { createdAt: 'desc' }
+    const [parentOrders, legacyOrders] = await Promise.all([
+      prisma.parentOrder.findMany({
+        where: { customerId: user.id },
+        include: {
+          childOrders: {
+            include: { items: true, store: true }
+          }
+        },
+        orderBy: { createdAt: 'desc' }
+      }),
+      prisma.order.findMany({
+        where: { customerId: user.id },
+        include: {
+          store: { select: { name: true, category: true, addressLine: true } },
+          items: true
+        },
+        orderBy: { createdAt: 'desc' }
+      })
+    ]);
+
+    // Format parent orders to match UI Order interface
+    const mappedParentOrders = parentOrders.map((p) => {
+      const allItems = p.childOrders.flatMap((c) => c.items);
+      const storeNames = p.childOrders.map((c) => c.store?.name || 'Local Store').join(', ');
+      return {
+        id: p.id,
+        orderNumber: p.orderNumber,
+        customerId: p.customerId,
+        storeId: p.childOrders[0]?.storeId || 'multi-store',
+        store: { name: storeNames, category: 'Multi-Store', addressLine: p.deliveryAddress },
+        status: p.status,
+        fulfillmentMode: 'PLATFORM_DELIVERY',
+        itemSubtotalPaise: p.totalItemSubtotalPaise,
+        deliveryFeePaise: p.totalDeliveryFeePaise,
+        totalAmountPaise: p.totalPaidPaise,
+        createdAt: p.createdAt,
+        items: allItems,
+        childOrders: p.childOrders,
+        deliveryTier: p.deliveryTier,
+        deliveryAddress: p.deliveryAddress,
+        deliveryEtaMinutes: p.deliveryEtaMinutes,
+        paymentStatus: p.paymentStatus,
+        paymentMethod: p.paymentMethod
+      };
     });
+
+    const orders = [...mappedParentOrders, ...legacyOrders].sort(
+      (a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
 
     return c.json({ orders });
   } catch (err: any) {

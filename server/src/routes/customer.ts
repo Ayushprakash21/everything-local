@@ -1127,7 +1127,13 @@ router.post('/delivery/quote', async (req: Request, res: Response): Promise<void
       unfeasibleReason: q.unserviceableReason,
       pricing: {
         ...q.pricing,
-        extraPickupStopPaise: q.pricing.additionalPickupChargePaise || 0
+        basePaise: q.pricing.baseDeliveryPaise,
+        baseFeePaise: q.pricing.baseDeliveryPaise,
+        distancePaise: q.pricing.distanceChargePaise,
+        distanceFeePaise: q.pricing.distanceChargePaise,
+        extraPickupStopPaise: q.pricing.additionalPickupChargePaise || 0,
+        totalDeliveryFeePaise: q.pricing.totalDeliveryFeePaise,
+        totalDeliveryPaise: q.pricing.totalDeliveryFeePaise
       }
     }));
 

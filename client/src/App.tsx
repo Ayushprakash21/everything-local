@@ -8,6 +8,7 @@ import { GpsConfirmationModal } from './components/GpsConfirmationModal';
 import { CustomerHome, SHOPPING_CATEGORIES } from './views/customer/CustomerHome';
 import { StorefrontView } from './views/customer/StorefrontView';
 import { CartCheckoutDrawer } from './views/customer/CartCheckoutDrawer';
+import { CustomerCheckoutView } from './views/customer/CustomerCheckoutView';
 import { CustomerOrdersView } from './views/customer/CustomerOrdersView';
 import { OrderTrackingView } from './views/customer/OrderTrackingView';
 import { AuthModal } from './views/auth/AuthModal';
@@ -79,9 +80,10 @@ function MainLayout() {
   const [isAIOpen, setIsAIOpen] = useState<boolean>(false);
 
   // Shop navigation
-  const [currentTab, setCurrentTab] = useState<'customer' | 'merchant' | 'admin' | 'orders'>('customer');
+  const [currentTab, setCurrentTab] = useState<'customer' | 'merchant' | 'admin' | 'orders' | 'checkout'>('customer');
   const [selectedStoreId, setSelectedStoreId] = useState<string | null>(null);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [pendingCheckoutOrder, setPendingCheckoutOrder] = useState<any | null>(null);
 
   // Services navigation
   const [servicesTab, setServicesTab] = useState<'explore' | 'bookings' | 'provider'>('explore');
@@ -164,6 +166,8 @@ function MainLayout() {
           setCurrentTab('admin');
         } else if (lowerHash.includes('orders')) {
           setCurrentTab('orders');
+        } else if (lowerHash.includes('checkout')) {
+          setCurrentTab('checkout');
         }
       } else {
         setDiscoveryMode('shop');
@@ -213,6 +217,8 @@ function MainLayout() {
           setCurrentTab('admin');
         } else if (hash.includes('orders')) {
           setCurrentTab('orders');
+        } else if (hash.includes('checkout') || pathname.includes('/checkout')) {
+          setCurrentTab('checkout');
         } else if (hash.includes('rider')) {
           setDiscoveryMode('rider');
           setCurrentTab('customer');
@@ -248,6 +254,21 @@ function MainLayout() {
     setSelectedOrder(order);
     setCurrentTab('orders');
     refreshCart();
+  };
+
+  const handleNavigateToCheckout = (order: any, childOrders: any[]) => {
+    setPendingCheckoutOrder({ ...order, childOrders });
+    setCurrentTab('checkout');
+    setIsCartOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handlePaymentSuccess = (confirmedOrder: any) => {
+    setPendingCheckoutOrder(null);
+    setSelectedOrder(confirmedOrder);
+    setCurrentTab('orders');
+    refreshCart();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleBookingSuccess = (booking: ServiceBooking) => {
@@ -403,6 +424,28 @@ function MainLayout() {
                   />
                 )}
               </>
+            )}
+
+            {currentTab === 'checkout' && (
+              pendingCheckoutOrder ? (
+                <CustomerCheckoutView
+                  order={pendingCheckoutOrder}
+                  onPaymentSuccess={handlePaymentSuccess}
+                  onModifyCart={() => {
+                    setCurrentTab('customer');
+                    setIsCartOpen(true);
+                  }}
+                  onBack={() => {
+                    setCurrentTab('customer');
+                  }}
+                />
+              ) : (
+                <CustomerOrdersView
+                  onSelectOrder={(order) => setSelectedOrder(order)}
+                  openAuth={() => setIsAuthOpen(true)}
+                  isLoggedIn={!!user}
+                />
+              )
             )}
 
             {currentTab === 'merchant' && (
@@ -567,6 +610,7 @@ function MainLayout() {
         isOpen={isCartOpen}
         onClose={() => setIsCartOpen(false)}
         onOrderSuccess={handleOrderSuccess}
+        onNavigateToCheckout={handleNavigateToCheckout}
         openAuth={() => setIsAuthOpen(true)}
         isLoggedIn={!!user}
       />

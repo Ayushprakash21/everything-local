@@ -5,6 +5,13 @@ import { ProductCard } from '../../components/ProductCard';
 import { ProductDetailModal } from '../../components/ProductDetailModal';
 import { getCategoryImageUrl } from '../../data/categoryImages';
 import {
+  FilterToolbar,
+  FilterDropdown,
+  FilterTogglePill,
+  FilterResetButton,
+  SortDropdown
+} from '../../components/common/FilterToolbar';
+import {
   ArrowLeft,
   SlidersHorizontal,
   ChevronRight,
@@ -266,87 +273,68 @@ export const CategoryListingView: React.FC<CategoryListingViewProps> = ({
       )}
 
       {/* 4. Filter & Sort Toolbar */}
-      <div className="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200/90 shadow-2xs mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs">
-          {/* In-Stock Filter Toggle */}
-          <button
-            onClick={() => setInStockOnly(!inStockOnly)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border font-bold transition-all cursor-pointer ${
-              inStockOnly
-                ? 'bg-emerald-50 text-emerald-800 border-emerald-300 ring-1 ring-emerald-300'
-                : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-            }`}
-          >
-            <CheckCircle2 className={`w-3.5 h-3.5 ${inStockOnly ? 'text-emerald-600' : 'text-slate-400'}`} />
-            <span>In-Stock Only</span>
-          </button>
+      <FilterToolbar
+        filters={
+          <>
+            {/* In-Stock Filter Toggle */}
+            <FilterTogglePill
+              label="In-Stock Only"
+              isActive={inStockOnly}
+              onToggle={() => setInStockOnly(!inStockOnly)}
+            />
 
-          {/* Brand Filter Dropdown */}
-          {data?.filters?.brands && data.filters.brands.length > 0 && (
-            <div className="flex items-center gap-1.5 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200">
-              <Tag className="w-3.5 h-3.5 text-slate-400" />
-              <span className="font-medium text-slate-500">Brand:</span>
-              <select
+            {/* Brand Filter Dropdown */}
+            {data?.filters?.brands && data.filters.brands.length > 0 && (
+              <FilterDropdown
+                icon={<Tag className="w-3.5 h-3.5" />}
+                label="Brand:"
                 value={selectedBrand}
-                onChange={(e) => setSelectedBrand(e.target.value)}
-                className="bg-transparent font-bold text-slate-800 focus:outline-none cursor-pointer"
-              >
-                <option value="all">All Brands</option>
-                {data.filters.brands.map((b) => (
-                  <option key={b} value={b}>
-                    {b}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
+                onChange={setSelectedBrand}
+                allOptionLabel="All Brands"
+                allOptionValue="all"
+                options={data.filters.brands}
+                maxSelectWidthClass="max-w-[120px] sm:max-w-[160px] md:max-w-[200px]"
+              />
+            )}
 
-          {/* Max Price Slider Quick Select */}
-          {data?.filters?.maxPricePaise && data.filters.maxPricePaise > 0 && (
-            <div className="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200">
-              <span className="text-slate-500 font-medium">Max:</span>
-              <select
-                value={priceRange !== null ? priceRange : 'all'}
-                onChange={(e) => setPriceRange(e.target.value === 'all' ? null : parseInt(e.target.value, 10))}
-                className="bg-transparent font-bold text-slate-800 focus:outline-none cursor-pointer"
-              >
-                <option value="all">Any Price</option>
-                <option value="50">Under ₹50</option>
-                <option value="100">Under ₹100</option>
-                <option value="250">Under ₹250</option>
-                <option value="500">Under ₹500</option>
-                <option value="1000">Under ₹1000</option>
-              </select>
-            </div>
-          )}
+            {/* Max Price Slider Quick Select */}
+            {data?.filters?.maxPricePaise && data.filters.maxPricePaise > 0 && (
+              <FilterDropdown
+                label="Max:"
+                value={priceRange !== null ? String(priceRange) : 'all'}
+                onChange={(val) => setPriceRange(val === 'all' ? null : parseInt(val, 10))}
+                allOptionLabel="Any Price"
+                allOptionValue="all"
+                options={[
+                  { value: '50', label: 'Under ₹50' },
+                  { value: '100', label: 'Under ₹100' },
+                  { value: '250', label: 'Under ₹250' },
+                  { value: '500', label: 'Under ₹500' },
+                  { value: '1000', label: 'Under ₹1000' }
+                ]}
+                maxSelectWidthClass="max-w-[90px] sm:max-w-[120px]"
+              />
+            )}
 
-          {hasActiveFilters && (
-            <button
-              onClick={clearAllFilters}
-              className="flex items-center gap-1 text-slate-500 hover:text-red-600 font-bold text-xs px-2 py-1 transition-colors cursor-pointer"
-              title="Reset all filters"
-            >
-              <RotateCcw className="w-3 h-3" />
-              <span>Reset</span>
-            </button>
-          )}
-        </div>
-
-        {/* Sort Options */}
-        <div className="flex items-center gap-2 text-xs ml-auto">
-          <span className="text-slate-500 font-medium">Sort by:</span>
-          <select
+            {/* Independent Reset Filter Action */}
+            {hasActiveFilters && (
+              <FilterResetButton onReset={clearAllFilters} />
+            )}
+          </>
+        }
+        sort={
+          <SortDropdown
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value)}
-            className="bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl font-bold text-slate-800 focus:outline-none cursor-pointer"
-          >
-            <option value="relevance">Relevance</option>
-            <option value="price_asc">Price: Low to High</option>
-            <option value="price_desc">Price: High to Low</option>
-            <option value="name_asc">Name: A to Z</option>
-          </select>
-        </div>
-      </div>
+            onChange={setSortBy}
+            options={[
+              { value: 'relevance', label: 'Relevance' },
+              { value: 'price_asc', label: 'Price: Low to High' },
+              { value: 'price_desc', label: 'Price: High to Low' },
+              { value: 'name_asc', label: 'Name: A to Z' }
+            ]}
+          />
+        }
+      />
 
       {/* 5. Product Grid */}
       {loading ? (

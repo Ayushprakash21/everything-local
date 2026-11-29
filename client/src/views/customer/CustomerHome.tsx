@@ -9,6 +9,11 @@ import { MainContentContainer } from '../../components/layout/MainContentContain
 import { HomepageCategoryGrid } from '../../components/category/HomepageCategoryGrid';
 import { CategoryListingView } from './CategoryListingView';
 import {
+  FilterDropdown,
+  FilterTogglePill,
+  SortDropdown
+} from '../../components/common/FilterToolbar';
+import {
   Search,
   MapPin,
   Star,
@@ -651,50 +656,38 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
 
             <div className="flex flex-wrap items-center gap-2 text-xs">
               {/* Sort by dropdown */}
-              <div className="flex items-center gap-1.5 bg-slate-50 px-2.5 py-1.5 rounded-xl border border-slate-200">
-                <span className="text-slate-500 font-bold">Sort:</span>
-                <select
-                  value={sortBy}
-                  onChange={(e: any) => setSortBy(e.target.value)}
-                  className="bg-transparent font-bold text-slate-800 focus:outline-none cursor-pointer"
-                >
-                  <option value="featured">Featured</option>
-                  <option value="price_asc">Price: Low to High</option>
-                  <option value="price_desc">Price: High to Low</option>
-                  <option value="discount">Highest Savings</option>
-                </select>
-              </div>
+              <SortDropdown
+                label="Sort:"
+                value={sortBy}
+                onChange={setSortBy}
+                options={[
+                  { value: 'featured', label: 'Featured' },
+                  { value: 'price_asc', label: 'Price: Low to High' },
+                  { value: 'price_desc', label: 'Price: High to Low' },
+                  { value: 'discount', label: 'Highest Savings' }
+                ]}
+              />
 
               {/* Brand filter */}
               {availableBrands.length > 2 && (
-                <div className="flex items-center gap-1.5 bg-slate-50 px-2.5 py-1.5 rounded-xl border border-slate-200">
-                  <span className="text-slate-500 font-bold">Brand:</span>
-                  <select
-                    value={selectedBrand}
-                    onChange={(e) => setSelectedBrand(e.target.value)}
-                    className="bg-transparent font-bold text-slate-800 focus:outline-none cursor-pointer capitalize"
-                  >
-                    {availableBrands.map((b) => (
-                      <option key={b} value={b}>
-                        {b === 'all' ? 'All Brands' : b}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <FilterDropdown
+                  label="Brand:"
+                  value={selectedBrand}
+                  onChange={setSelectedBrand}
+                  allOptionLabel="All Brands"
+                  allOptionValue="all"
+                  options={availableBrands.filter((b) => b !== 'all')}
+                  maxSelectWidthClass="max-w-[120px] sm:max-w-[160px]"
+                />
               )}
 
               {/* In-stock toggle */}
-              <button
-                onClick={() => setInStockOnly(!inStockOnly)}
-                className={`px-3 py-1.5 rounded-xl font-bold transition flex items-center gap-1 ${
-                  inStockOnly
-                    ? 'bg-emerald-600 text-white'
-                    : 'bg-slate-50 text-slate-600 border border-slate-200 hover:bg-slate-100'
-                }`}
-              >
-                {inStockOnly && <Check className="w-3.5 h-3.5" />}
-                <span>In Stock Only</span>
-              </button>
+              <FilterTogglePill
+                label="In Stock Only"
+                isActive={inStockOnly}
+                onToggle={() => setInStockOnly(!inStockOnly)}
+                activeColorClass="bg-emerald-600 text-white border-emerald-600"
+              />
             </div>
           </div>
 

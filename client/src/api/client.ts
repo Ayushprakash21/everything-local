@@ -56,7 +56,10 @@ export async function request<T>(endpoint: string, options: RequestInit = {}): P
   return data as T;
 }
 
-export function formatPaise(paise: number): string {
+export function formatPaise(paise: number | null | undefined): string {
+  if (typeof paise !== 'number' || !Number.isFinite(paise) || Number.isNaN(paise) || paise < 0) {
+    return '₹--';
+  }
   const rupees = paise / 100;
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',

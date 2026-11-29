@@ -1,6 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Cart, Order } from '../../types';
 import { request, formatPaise } from '../../api/client';
+import {
+  calculateCheckoutPricing,
+  getTierDisplayPricePaise,
+  DeliveryTierCode
+} from '../../utils/pricing';
 import { useLocation } from '../../context/LocationContext';
 import { useCart } from '../../context/CartContext';
 import { BrandLogo } from '../../components/BrandLogo';
@@ -30,6 +35,7 @@ interface CartCheckoutDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   onOrderSuccess: (order: Order | any) => void;
+  onNavigateToCheckout?: (order: any, childOrders: any[]) => void;
   openAuth: () => void;
   isLoggedIn: boolean;
 }
@@ -56,6 +62,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
   isOpen,
   onClose,
   onOrderSuccess,
+  onNavigateToCheckout,
   openAuth,
   isLoggedIn
 }) => {
@@ -137,9 +144,21 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
     }
   }, [isOpen, cart?.items?.length, coords.latitude, coords.longitude]);
 
-  const activeQuote = quotes.find((q) => q.tier === selectedTier);
-  const deliveryFeePaise = activeQuote ? activeQuote.pricing.totalDeliveryFeePaise : 3500;
-  const grandTotalPaise = subtotalPaise + deliveryFeePaise;
+  const activeQuote = quotes.find(
+    (q) => q.tier === selectedTier || (q as any).tierCode === selectedTier
+  );
+
+  const pricing = useMemo(() => {
+    return calculateCheckoutPricing({
+      itemsSubtotalPaise: subtotalPaise,
+      selectedTier,
+      activeQuote,
+      distinctStoreCount
+    });
+  }, [subtotalPaise, selectedTier, activeQuote, distinctStoreCount]);
+
+  const deliveryFeePaise = pricing.totalDeliveryChargePaise;
+  const grandTotalPaise = pricing.totalPayablePaise;
 
   const handleCheckout = async () => {
     if (!isLoggedIn) {
@@ -152,13 +171,17 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
       return;
     }
 
+    if (checkingOut) return;
+
     setCheckingOut(true);
     setError(null);
 
     try {
       const idempotencyKey = `IDEMP-PORD-${Date.now()}-${Math.random().toString().slice(-4)}`;
       const res = await request<{
-        parentOrder: any;
+        success: boolean;
+        order?: any;
+        parentOrder?: any;
         childOrders: any[];
         message: string;
       }>('/customer/orders/multi-store', {
@@ -172,11 +195,20 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
         })
       });
 
-      await refreshCart();
+      const orderData = res.parentOrder || res.order;
+      if (!orderData) {
+        throw new Error(res.message || 'Failed to initialize checkout session. Please try again.');
+      }
+
       onClose();
-      onOrderSuccess(res.parentOrder);
+      if (onNavigateToCheckout) {
+        onNavigateToCheckout(orderData, res.childOrders || []);
+      } else {
+        onOrderSuccess(orderData);
+      }
     } catch (err: any) {
-      setError(err.message || 'Multi-store checkout failed');
+      console.error('[CartCheckout] Checkout initialization error:', err);
+      setError(err.message || 'Multi-store checkout failed. Your basket has been preserved.');
     } finally {
       setCheckingOut(false);
     }
@@ -404,8 +436,9 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
               <div className="grid grid-cols-2 gap-2">
                 {/* Tier 1: Express 20 */}
                 {(() => {
-                  const q = quotes.find((x) => x.tier === 'EXPRESS_20');
+                  const q = quotes.find((x) => x.tier === 'EXPRESS_20' || (x as any).tierCode === 'EXPRESS_20');
                   const feasible = q ? q.feasible : distinctStoreCount <= 2;
+                  const tierPricePaise = getTierDisplayPricePaise('EXPRESS_20', quotes, distinctStoreCount);
                   return (
                     <button
                       type="button"
@@ -422,7 +455,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                       <div className="flex items-center justify-between">
                         <Zap className="w-4 h-4 text-amber-600" />
                         <span className="text-[10px] font-black bg-amber-200 text-amber-900 px-2 py-0.5 rounded-full">
-                          {q ? formatPaise(q.pricing.totalDeliveryFeePaise) : '₹49.00'}
+                          {formatPaise(tierPricePaise)}
                         </span>
                       </div>
                       <span className="font-black text-xs text-slate-900 mt-2">15-20 Min Express</span>
@@ -435,46 +468,58 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
 
                 {/* Tier 2: Priority 40 */}
                 {(() => {
-                  const q = quotes.find((x) => x.tier === 'PRIORITY_40');
+                  const q = quotes.find((x) => x.tier === 'PRIORITY_40' || (x as any).tierCode === 'PRIORITY_40');
+                  const feasible = q ? q.feasible : true;
+                  const tierPricePaise = getTierDisplayPricePaise('PRIORITY_40', quotes, distinctStoreCount);
                   return (
                     <button
                       type="button"
+                      disabled={!feasible}
                       onClick={() => setSelectedTier('PRIORITY_40')}
                       className={`p-3 rounded-2xl border text-left flex flex-col justify-between transition-all ${
                         selectedTier === 'PRIORITY_40'
                           ? 'border-forest-800 bg-forest-50/70 ring-2 ring-forest-800/20'
+                          : !feasible
+                          ? 'opacity-40 border-slate-200 bg-slate-50 cursor-not-allowed'
                           : 'border-slate-200 hover:bg-slate-50'
                       }`}
                     >
                       <div className="flex items-center justify-between">
                         <Clock className="w-4 h-4 text-forest-800" />
                         <span className="text-[10px] font-black bg-slate-200 text-slate-800 px-2 py-0.5 rounded-full">
-                          {q ? formatPaise(q.pricing.totalDeliveryFeePaise) : '₹35.00'}
+                          {formatPaise(tierPricePaise)}
                         </span>
                       </div>
                       <span className="font-black text-xs text-slate-900 mt-2">30-40 Min Priority</span>
-                      <span className="text-[10px] text-slate-500 font-medium">Direct Rider Dispatch</span>
+                      <span className="text-[10px] text-slate-500 font-medium">
+                        {feasible ? 'Direct Rider Dispatch' : (q?.unfeasibleReason || 'Outside direct SLA')}
+                      </span>
                     </button>
                   );
                 })()}
 
                 {/* Tier 3: Standard 60 */}
                 {(() => {
-                  const q = quotes.find((x) => x.tier === 'STANDARD_60');
+                  const q = quotes.find((x) => x.tier === 'STANDARD_60' || (x as any).tierCode === 'STANDARD_60');
+                  const feasible = q ? q.feasible : true;
+                  const tierPricePaise = getTierDisplayPricePaise('STANDARD_60', quotes, distinctStoreCount);
                   return (
                     <button
                       type="button"
+                      disabled={!feasible}
                       onClick={() => setSelectedTier('STANDARD_60')}
                       className={`p-3 rounded-2xl border text-left flex flex-col justify-between transition-all ${
                         selectedTier === 'STANDARD_60'
                           ? 'border-forest-800 bg-forest-50/70 ring-2 ring-forest-800/20'
+                          : !feasible
+                          ? 'opacity-40 border-slate-200 bg-slate-50 cursor-not-allowed'
                           : 'border-slate-200 hover:bg-slate-50'
                       }`}
                     >
                       <div className="flex items-center justify-between">
                         <Bike className="w-4 h-4 text-slate-600" />
                         <span className="text-[10px] font-black bg-slate-200 text-slate-800 px-2 py-0.5 rounded-full">
-                          {q ? formatPaise(q.pricing.totalDeliveryFeePaise) : '₹25.00'}
+                          {formatPaise(tierPricePaise)}
                         </span>
                       </div>
                       <span className="font-black text-xs text-slate-900 mt-2">45-60 Min Standard</span>
@@ -485,21 +530,26 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
 
                 {/* Tier 4: Scheduled 120 */}
                 {(() => {
-                  const q = quotes.find((x) => x.tier === 'SCHEDULED_120');
+                  const q = quotes.find((x) => x.tier === 'SCHEDULED_120' || (x as any).tierCode === 'SCHEDULED_120');
+                  const feasible = q ? q.feasible : true;
+                  const tierPricePaise = getTierDisplayPricePaise('SCHEDULED_120', quotes, distinctStoreCount);
                   return (
                     <button
                       type="button"
+                      disabled={!feasible}
                       onClick={() => setSelectedTier('SCHEDULED_120')}
                       className={`p-3 rounded-2xl border text-left flex flex-col justify-between transition-all ${
                         selectedTier === 'SCHEDULED_120'
                           ? 'border-forest-800 bg-forest-50/70 ring-2 ring-forest-800/20'
+                          : !feasible
+                          ? 'opacity-40 border-slate-200 bg-slate-50 cursor-not-allowed'
                           : 'border-slate-200 hover:bg-slate-50'
                       }`}
                     >
                       <div className="flex items-center justify-between">
                         <Store className="w-4 h-4 text-emerald-700" />
                         <span className="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">
-                          {q ? formatPaise(q.pricing.totalDeliveryFeePaise) : '₹15.00'}
+                          {formatPaise(tierPricePaise)}
                         </span>
                       </div>
                       <span className="font-black text-xs text-slate-900 mt-2">2 Hours Eco Slotted</span>
@@ -511,61 +561,66 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
             </div>
 
             {/* Transparent Delivery Fee Breakdown */}
-            {activeQuote && (
-              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/90 space-y-2 text-xs">
-                <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">
-                  Delivery Dynamic Pricing Breakdown
-                </span>
-                <div className="flex justify-between text-slate-600 font-medium">
-                  <span>Base Delivery Fee</span>
-                  <span className="font-bold text-slate-900">{formatPaise(activeQuote.pricing.basePaise)}</span>
-                </div>
-                {activeQuote.pricing.distancePaise > 0 && (
-                  <div className="flex justify-between text-slate-600 font-medium">
-                    <span>Distance Surcharge</span>
-                    <span className="font-bold text-slate-900">{formatPaise(activeQuote.pricing.distancePaise)}</span>
-                  </div>
-                )}
-                {activeQuote.pricing.extraPickupStopPaise > 0 && (
-                  <div className="flex justify-between text-slate-600 font-medium">
-                    <span>Multi-Store Stop Surcharge</span>
-                    <span className="font-bold text-slate-900">{formatPaise(activeQuote.pricing.extraPickupStopPaise)}</span>
-                  </div>
-                )}
-                {activeQuote.pricing.prioritySurchargePaise > 0 && (
-                  <div className="flex justify-between text-slate-600 font-medium">
-                    <span>Speed Priority Surcharge</span>
-                    <span className="font-bold text-slate-900">{formatPaise(activeQuote.pricing.prioritySurchargePaise)}</span>
-                  </div>
-                )}
-                {activeQuote.pricing.weightSurchargePaise > 0 && (
-                  <div className="flex justify-between text-slate-600 font-medium">
-                    <span>Basket Weight Surcharge</span>
-                    <span className="font-bold text-slate-900">{formatPaise(activeQuote.pricing.weightSurchargePaise)}</span>
-                  </div>
-                )}
-                <div className="pt-2 border-t border-slate-200 flex justify-between font-black text-slate-900">
-                  <span>Total Delivery Charge</span>
-                  <span className="text-forest-900">{formatPaise(deliveryFeePaise)}</span>
-                </div>
+            <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/90 space-y-2 text-xs">
+              <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">
+                Delivery Dynamic Pricing Breakdown
+              </span>
+              <div className="flex justify-between text-slate-600 font-medium">
+                <span>Base Delivery Fee</span>
+                <span className="font-bold text-slate-900">{formatPaise(pricing.baseDeliveryFeePaise)}</span>
               </div>
-            )}
+              {pricing.distanceSurchargePaise > 0 && (
+                <div className="flex justify-between text-slate-600 font-medium">
+                  <span>Distance Surcharge</span>
+                  <span className="font-bold text-slate-900">{formatPaise(pricing.distanceSurchargePaise)}</span>
+                </div>
+              )}
+              {pricing.multiStoreSurchargePaise > 0 && (
+                <div className="flex justify-between text-slate-600 font-medium">
+                  <span>Multi-Store Stop Surcharge</span>
+                  <span className="font-bold text-slate-900">{formatPaise(pricing.multiStoreSurchargePaise)}</span>
+                </div>
+              )}
+              {pricing.prioritySurchargePaise > 0 && (
+                <div className="flex justify-between text-slate-600 font-medium">
+                  <span>Speed Priority Surcharge</span>
+                  <span className="font-bold text-slate-900">{formatPaise(pricing.prioritySurchargePaise)}</span>
+                </div>
+              )}
+              {pricing.weightSurchargePaise > 0 && (
+                <div className="flex justify-between text-slate-600 font-medium">
+                  <span>Basket Weight Surcharge</span>
+                  <span className="font-bold text-slate-900">{formatPaise(pricing.weightSurchargePaise)}</span>
+                </div>
+              )}
+              <div className="pt-2 border-t border-slate-200 flex justify-between font-black text-slate-900">
+                <span>Total Delivery Charge</span>
+                <span className="text-forest-900">{formatPaise(pricing.totalDeliveryChargePaise)}</span>
+              </div>
+            </div>
 
             {/* Total Payable Summary */}
             <div className="p-4 bg-white rounded-2xl border-2 border-forest-900/10 space-y-2 text-xs">
               <div className="flex justify-between text-slate-600 font-medium">
                 <span>Items Subtotal</span>
-                <span className="font-bold text-slate-900">{formatPaise(subtotalPaise)}</span>
+                <span className="font-bold text-slate-900">{formatPaise(pricing.itemsSubtotalPaise)}</span>
               </div>
               <div className="flex justify-between text-slate-600 font-medium">
                 <span>Delivery &amp; Logistics</span>
-                <span className="font-bold text-slate-900">{formatPaise(deliveryFeePaise)}</span>
+                <span className="font-bold text-slate-900">{formatPaise(pricing.totalDeliveryChargePaise)}</span>
               </div>
               <div className="pt-2 border-t border-slate-200 flex justify-between font-black text-sm text-slate-900">
                 <span>Total Payable</span>
-                <span className="text-forest-900 text-base">{formatPaise(grandTotalPaise)}</span>
+                <span className="text-forest-900 text-base">{formatPaise(pricing.totalPayablePaise)}</span>
               </div>
             </div>
+
+            {pricing.pricingError && (
+              <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-2xl flex items-start gap-2 font-medium">
+                <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                <span>{pricing.pricingError}</span>
+              </div>
+            )}
 
             {error && (
               <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-2xl flex items-start gap-2 font-medium">
@@ -581,9 +636,9 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
           <div className="p-4 border-t border-slate-200 bg-white">
             <button
               onClick={handleCheckout}
-              disabled={!meetsMov || checkingOut}
+              disabled={!meetsMov || checkingOut || !pricing.isValid}
               className={`w-full py-3.5 px-4 rounded-2xl font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition shadow-md active:scale-95 ${
-                meetsMov && !checkingOut
+                meetsMov && !checkingOut && pricing.isValid
                   ? 'bg-forest-900 hover:bg-forest-950 text-white shadow-forest-900/25'
                   : 'bg-slate-200 text-slate-400 cursor-not-allowed shadow-none'
               }`}
@@ -591,8 +646,10 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
               <span>
                 {checkingOut
                   ? 'Dispatching Order...'
+                  : !pricing.isValid
+                  ? (pricing.pricingError || 'Pricing Unavailable')
                   : meetsMov
-                  ? `Place Order • ${formatPaise(grandTotalPaise)}`
+                  ? `Place Order • ${formatPaise(pricing.totalPayablePaise)}`
                   : `Add ${formatPaise(shortfallPaise)} for Min Order`}
               </span>
               <ArrowRight className="w-4 h-4" />
