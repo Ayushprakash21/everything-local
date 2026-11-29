@@ -17,7 +17,7 @@ import java.util.concurrent.TimeUnit
 open class BackendUnavailableException(
     val endpoint: String,
     cause: Throwable? = null,
-    message: String = "Unable to connect to Everything Local backend at $endpoint. Please verify that the server is online and reachable."
+    message: String = "Unable to connect to EveryBazaar backend at $endpoint. Please verify that the server is online and reachable."
 ) : IOException(message, cause)
 
 class NetworkClient(
@@ -27,8 +27,8 @@ class NetworkClient(
     private val isDebug: Boolean = false
 ) {
     companion object {
-        // Fallback emulator URL for local testing
-        const val DEFAULT_BASE_URL = "http://10.0.2.2:4000/api/"
+        // Default live production Cloudflare Worker API URL
+        const val DEFAULT_BASE_URL = "https://everything-local-api.everything-local.workers.dev/api/"
         const val PRODUCTION_BASE_URL = "https://everything-local-api.everything-local.workers.dev/api/"
         const val STAGING_BASE_URL = "https://everybazaar-api-dev.everything-local.workers.dev/api/"
     }
@@ -39,10 +39,11 @@ class NetworkClient(
         isLenient = true
     }
 
-    // Dynamic Base URL Interceptor: Allows overriding host/port/scheme at runtime without recreating client
+    // Dynamic Base URL Interceptor: Allows overriding host/port/scheme in debug only. In release builds, locked to verified production.
     private val dynamicUrlInterceptor = Interceptor { chain ->
         var request = chain.request()
-        val currentBaseUrl = baseUrlProvider()
+        val rawBaseUrl = if (isDebug) baseUrlProvider() else PRODUCTION_BASE_URL
+        val currentBaseUrl = if (rawBaseUrl.endsWith("/")) rawBaseUrl else "$rawBaseUrl/"
         val currentHttpUrl = currentBaseUrl.toHttpUrlOrNull()
         if (currentHttpUrl != null) {
             val updatedUrl = request.url.newBuilder()

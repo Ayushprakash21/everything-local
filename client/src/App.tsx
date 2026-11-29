@@ -4,6 +4,7 @@ import { LocationProvider, useLocation } from './context/LocationContext';
 import { CartProvider, useCart } from './context/CartContext';
 import { Navbar } from './components/Navbar';
 import { LocationModal } from './components/LocationModal';
+import { GpsConfirmationModal } from './components/GpsConfirmationModal';
 import { CustomerHome, SHOPPING_CATEGORIES } from './views/customer/CustomerHome';
 import { StorefrontView } from './views/customer/StorefrontView';
 import { CartCheckoutDrawer } from './views/customer/CartCheckoutDrawer';
@@ -154,6 +155,11 @@ function MainLayout() {
         } else if (lowerHash.includes('rider')) {
           setDiscoveryMode('rider');
           setCurrentTab('customer');
+        } else if (lowerHash.includes('wholesale')) {
+          setDiscoveryMode('wholesale');
+          if (lowerHash.includes('console')) setWholesaleViewMode('console');
+          else if (lowerHash.includes('onboarding')) setWholesaleViewMode('onboarding');
+          else setWholesaleViewMode('marketplace');
         } else if (lowerHash.includes('admin')) {
           setCurrentTab('admin');
         } else if (lowerHash.includes('orders')) {
@@ -195,6 +201,14 @@ function MainLayout() {
         if (hash.includes('merchant')) {
           setCurrentTab('merchant');
           setDiscoveryMode('shop');
+        } else if (hash.includes('rider')) {
+          setDiscoveryMode('rider');
+          setCurrentTab('customer');
+        } else if (hash.includes('wholesale')) {
+          setDiscoveryMode('wholesale');
+          if (hash.includes('console')) setWholesaleViewMode('console');
+          else if (hash.includes('onboarding')) setWholesaleViewMode('onboarding');
+          else setWholesaleViewMode('marketplace');
         } else if (hash.includes('admin')) {
           setCurrentTab('admin');
         } else if (hash.includes('orders')) {
@@ -560,8 +574,9 @@ function MainLayout() {
       {/* Auth Modal */}
       <AuthModal isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} />
 
-      {/* Indore Location Modal */}
+      {/* Dynamic Location Modals */}
       <LocationModal />
+      <GpsConfirmationModal />
 
       {/* AI Assistant Modal */}
       <AIAssistantModal

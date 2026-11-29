@@ -32,19 +32,15 @@ export const Footer: React.FC<FooterProps> = ({
               className="group flex flex-col items-start text-left focus:outline-none cursor-pointer"
               title="EveryBazaar — Home"
             >
-              {/* EveryBazaar Brand Logo Symbol */}
+              {/* EveryBazaar Official Primary Brand Logo */}
               <div className="flex items-center gap-2 mb-1.5 group-hover:scale-105 transition-transform">
                 <img
-                  src="/brand/everybazaar-symbol.svg"
-                  alt="EveryBazaar Symbol"
-                  className="w-10 h-10 object-contain drop-shadow-2xs shrink-0"
+                  src="/brand/EveryBazaar-Primary-Logo.png"
+                  onError={(e) => { (e.currentTarget as HTMLImageElement).src = '/brand/everybazaar-symbol.svg'; }}
+                  alt="EveryBazaar — Shop more. Save more. Live better."
+                  className="h-8 sm:h-9 w-auto object-contain drop-shadow-2xs shrink-0"
                 />
               </div>
-
-              {/* Brand Name */}
-              <span className="text-slate-900 font-extrabold text-lg tracking-tight group-hover:text-amber-500 transition-colors">
-                Every<span className="text-[#F5B82E]">Bazaar</span>
-              </span>
             </button>
 
             {/* Brand Tagline */}
@@ -76,10 +72,18 @@ export const Footer: React.FC<FooterProps> = ({
               </li>
               <li>
                 <button
+                  onClick={(e) => handleLinkClick(e, '/about-us#founder')}
+                  className="hover:text-amber-600 transition-colors text-left cursor-pointer font-semibold text-slate-800"
+                >
+                  Founder Profile
+                </button>
+              </li>
+              <li>
+                <button
                   onClick={(e) => handleLinkClick(e, '/about-us#mission-vision')}
                   className="hover:text-amber-600 transition-colors text-left cursor-pointer"
                 >
-                  Mission & Vision
+                  Vision & Mission
                 </button>
               </li>
               <li>

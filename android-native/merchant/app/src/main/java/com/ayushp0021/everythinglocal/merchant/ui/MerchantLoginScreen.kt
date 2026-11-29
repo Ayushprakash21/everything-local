@@ -44,7 +44,7 @@ fun MerchantLoginScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Everything Local Partner Portal", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+                title = { Text("EveryBazaar Seller Console", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
                 actions = {
                     IconButton(onClick = { showServerConfig = true }) {
                         Icon(Icons.Default.Dns, contentDescription = "Server Settings")
@@ -146,10 +146,10 @@ fun MerchantLoginScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = ForestGreen),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7C3AED)),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text(if (isLoading) "Authenticating..." else "Sign In to Store Dashboard ➔", fontWeight = FontWeight.Bold)
+                        Text(if (isLoading) "Authenticating..." else "Sign In to Store Dashboard ➔", fontWeight = FontWeight.Bold, color = Color.White)
                     }
                 }
             }
@@ -166,7 +166,7 @@ fun MerchantLoginScreen(
                     Text("Grow Your Retail Business in Indore", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        "Join 500+ verified Indore retailers on Everything Local. Quick self-service onboarding, statutory compliance check, and daily T+1 payouts.",
+                        "Join 500+ verified retailers on EveryBazaar. Quick self-service onboarding, statutory compliance check, and daily T+1 payouts.",
                         fontSize = 12.sp,
                         color = TextMuted,
                         lineHeight = 18.sp
@@ -176,7 +176,7 @@ fun MerchantLoginScreen(
                     Button(
                         onClick = onNavigateToOnboarding,
                         modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = AmberPrimary),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0B1F3B)),
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Text("Register Your Business (8-Step Wizard)", color = Color.White, fontWeight = FontWeight.Bold)
@@ -189,7 +189,7 @@ fun MerchantLoginScreen(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("Track Application Status (EL-MAPP-XXXX)", color = ForestGreen, fontWeight = FontWeight.SemiBold)
+                        Text("Track Application Status (EB-MAPP-XXXX)", color = Color(0xFF7C3AED), fontWeight = FontWeight.SemiBold)
                     }
                 }
             }

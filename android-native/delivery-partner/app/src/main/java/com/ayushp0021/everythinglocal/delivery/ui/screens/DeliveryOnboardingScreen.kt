@@ -70,7 +70,7 @@ fun DeliveryOnboardingScreen(
                         fontSize = 14.sp
                     )
                     Text(
-                        text = "Everything Local operates strictly with verified drivers. Please provide your legal licence and vehicle registration. (Aadhaar is legally excluded for privacy).",
+                        text = "EveryBazaar operates strictly with verified drivers. Please provide your legal licence and vehicle registration. (Aadhaar is legally excluded for privacy).",
                         color = Color(0xFF92400E),
                         fontSize = 12.sp,
                         modifier = Modifier.padding(top = 4.dp)

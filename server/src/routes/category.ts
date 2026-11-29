@@ -163,10 +163,13 @@ router.get('/:slug/products', async (req: Request, res: Response): Promise<void>
       minPrice,
       maxPrice,
       inStock,
-      sortBy = 'relevance',
+      sortBy: rawSortBy,
+      sort,
       page = '1',
       limit = '40'
     } = req.query;
+
+    const sortBy = (rawSortBy || sort || 'relevance') as string;
 
     const category = await prisma.productCategory.findUnique({
       where: { slug },

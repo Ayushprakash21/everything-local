@@ -325,16 +325,20 @@ export const MerchantPortalView: React.FC<MerchantPortalViewProps> = ({
       {/* Top Brand Banner */}
       <div className="text-center mb-8 space-y-3">
         <div className="flex justify-center mb-2">
-          <div className="p-3 bg-white rounded-3xl shadow-sm border border-slate-200">
-            <BrandLogo variant="merchant" size="medium" />
+          <div className="w-20 h-20 rounded-2xl bg-[#0B1F3B] p-1.5 flex items-center justify-center shadow-md border border-purple-300 overflow-hidden mx-auto">
+            <img
+              src="/brand/apps/EveryBazaar-Seller-App.png"
+              alt="EveryBazaar Seller App Icon"
+              className="w-full h-full object-contain"
+            />
           </div>
         </div>
-        <div className="inline-flex items-center gap-2 bg-amber-50 text-amber-900 border border-amber-200 px-3 py-1 rounded-full text-xs font-bold">
-          <Sparkles className="w-3.5 h-3.5 text-amber-600" />
-          <span>Indore Hyperlocal Merchant Network</span>
+        <div className="inline-flex items-center gap-2 bg-purple-50 text-purple-900 border border-purple-200 px-3 py-1 rounded-full text-xs font-bold">
+          <Sparkles className="w-3.5 h-3.5 text-purple-600" />
+          <span>EveryBazaar Seller & Merchant Network</span>
         </div>
         <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-          EveryBazaar Merchant Partner Console
+          EveryBazaar Seller Partner Console
         </h1>
         <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
           Manage your neighbourhood store orders, live inventory, instant payouts and deliveries across Indore.

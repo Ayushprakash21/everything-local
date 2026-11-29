@@ -141,6 +141,13 @@ fun ProfileScreen(
                         subtitle = "Indore Support Desk • FAQ & Chat",
                         onClick = { activeDialog = "HELP" }
                     )
+                    HorizontalDivider(color = DividerColor)
+                    AccountOptionRow(
+                        icon = Icons.Default.Info,
+                        title = "About EveryBazaar & Founder",
+                        subtitle = "Ayush Prakash, Founder • Vision & Mission",
+                        onClick = { activeDialog = "ABOUT_US" }
+                    )
                 }
             }
 
@@ -171,7 +178,7 @@ fun ProfileScreen(
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Become a Merchant Partner", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = TextDark)
-                        Text("Register your Indore retail shop for 3 km neighbourhood delivery", fontSize = 11.sp, color = TextMuted)
+                        Text("Register your retail store or brand for hyperlocal & pan-India delivery", fontSize = 11.sp, color = TextMuted)
                     }
                     Icon(Icons.Default.ArrowForward, contentDescription = null, tint = TextDark, modifier = Modifier.size(18.dp))
                 }
@@ -201,7 +208,7 @@ fun ProfileScreen(
                     CustomerBrandLogo(variant = LogoVariant.LIGHT)
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        "Made for India. Rooted in Local.",
+                        "Your Neighbourhood. Your Marketplace. • Made for India. Rooted in Local.",
                         fontWeight = FontWeight.Black,
                         fontSize = 13.sp,
                         color = ForestGreen
@@ -213,7 +220,7 @@ fun ProfileScreen(
                         color = TextMuted
                     )
                     Spacer(modifier = Modifier.height(6.dp))
-                    Text("Everything Local Native Android v2.0 • Indore Pilot", fontSize = 11.sp, color = TextMuted)
+                    Text("EveryBazaar Customer App v2.0.0 • Your Neighbourhood. Your Marketplace.", fontSize = 11.sp, color = TextMuted)
                 }
             }
         }
@@ -222,6 +229,11 @@ fun ProfileScreen(
     // ==========================================
     // INTERACTIVE MODALS & SETTINGS PANELS
     // ==========================================
+
+    // 5. About EveryBazaar & Founder Modal
+    if (activeDialog == "ABOUT_US") {
+        AboutEveryBazaarDialog(onDismiss = { activeDialog = null })
+    }
 
     // 1. Saved Addresses Modal
     if (activeDialog == "ADDRESSES") {
@@ -338,7 +350,7 @@ fun ProfileScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Local Store Offers", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                            Text("Discount alerts from nearby Indore shops", fontSize = 11.sp, color = TextMuted)
+                            Text("Discount alerts & exclusive offers from nearby stores", fontSize = 11.sp, color = TextMuted)
                         }
                         Switch(
                             checked = promoNotificationsEnabled,
@@ -358,17 +370,17 @@ fun ProfileScreen(
     if (activeDialog == "HELP") {
         AlertDialog(
             onDismissRequest = { activeDialog = null },
-            title = { Text("Everything Local Helpdesk", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+            title = { Text("EveryBazaar Customer Care", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
             text = {
                 Column {
-                    Text("Indore Hyperlocal Customer Assistance:", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text("Hyperlocal & Pan-India Customer Assistance:", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                     Spacer(modifier = Modifier.height(6.dp))
                     Text("• Customer Helpline: +91 731 498 2100", fontSize = 12.sp)
                     Text("• WhatsApp Support: +91 98765 43210", fontSize = 12.sp)
-                    Text("• Email: support@everythinglocal.in", fontSize = 12.sp)
+                    Text("• Email: support@everybazaar.in", fontSize = 12.sp)
                     Text("• Operational Hours: 07:00 AM – 11:00 PM IST", fontSize = 12.sp)
                     Spacer(modifier = Modifier.height(10.dp))
-                    Text("Indore Central Hub: Palasia Square, Indore, MP - 452001", fontSize = 11.sp, color = TextMuted)
+                    Text("Central Support Hub: Palasia Square, Indore, MP - 452001", fontSize = 11.sp, color = TextMuted)
                 }
             },
             confirmButton = {
@@ -386,17 +398,17 @@ fun ProfileScreen(
     if (activeDialog == "MERCHANT_INFO") {
         AlertDialog(
             onDismissRequest = { activeDialog = null },
-            title = { Text("Partner With Everything Local", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+            title = { Text("Sell on EveryBazaar", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
             text = {
                 Column {
                     Text("Expand your retail business across your 3 km neighbourhood in Indore:", fontSize = 12.sp)
                     Spacer(modifier = Modifier.height(8.dp))
                     Text("✓ Zero onboarding or registration fee", fontSize = 12.sp, color = ForestGreen, fontWeight = FontWeight.SemiBold)
                     Text("✓ Daily T+1 automated morning bank payouts", fontSize = 12.sp, color = ForestGreen, fontWeight = FontWeight.SemiBold)
-                    Text("✓ Everything Local dedicated delivery rider fleet", fontSize = 12.sp, color = ForestGreen, fontWeight = FontWeight.SemiBold)
+                    Text("✓ EveryBazaar dedicated delivery rider fleet", fontSize = 12.sp, color = ForestGreen, fontWeight = FontWeight.SemiBold)
                     Text("✓ Barcode scanner & instant catalogue addition", fontSize = 12.sp, color = ForestGreen, fontWeight = FontWeight.SemiBold)
                     Spacer(modifier = Modifier.height(10.dp))
-                    Text("Open the Everything Local Merchant App on your Android device to register your store in 8 simple steps.", fontSize = 11.sp, color = TextMuted)
+                    Text("Open the EveryBazaar Seller App on your Android device to register your store in 8 simple steps.", fontSize = 11.sp, color = TextMuted)
                 }
             },
             confirmButton = {
@@ -423,7 +435,7 @@ fun ProfileScreen(
             title = { Text("Customer Account Login", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
             text = {
                 Column {
-                    Text("Sign in with your Everything Local credentials:", fontSize = 12.sp, color = TextMuted)
+                    Text("Sign in with your EveryBazaar account credentials:", fontSize = 12.sp, color = TextMuted)
                     Spacer(modifier = Modifier.height(10.dp))
                     OutlinedTextField(
                         value = emailInput,

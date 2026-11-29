@@ -251,12 +251,14 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
     }
   ];
 
-  // Dynamic store fetch using detected GPS / selected Indore locality coordinates & marketplace scope
+  // Dynamic store fetch using detected GPS / selected locality coordinates & city
   const fetchStores = async () => {
     setLoading(true);
     try {
+      const city = selectedLocation?.city || '';
+      const pin = selectedLocation?.pincode || '';
       const res = await request<{ stores: Store[] }>(
-        `/customer/stores?lat=${coords.latitude}&lng=${coords.longitude}&scope=${marketplaceScope}&pincode=${encodeURIComponent(nationwideDestination?.pincode || '')}`
+        `/customer/stores?lat=${coords.latitude}&lng=${coords.longitude}&city=${encodeURIComponent(city)}&pincode=${encodeURIComponent(pin)}`
       );
       setStores(res.stores || []);
     } catch (err) {
@@ -268,7 +270,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
 
   useEffect(() => {
     fetchStores();
-  }, [coords.latitude, coords.longitude, marketplaceScope, nationwideDestination?.pincode]);
+  }, [coords.latitude, coords.longitude, selectedLocation?.city, selectedLocation?.pincode]);
 
   // Rotate banner every 6s
   useEffect(() => {

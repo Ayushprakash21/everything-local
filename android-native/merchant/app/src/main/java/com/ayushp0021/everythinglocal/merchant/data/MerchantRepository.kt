@@ -33,15 +33,41 @@ class MerchantRepository(
     private val api: EverythingLocalApi = networkClient.api
 
     suspend fun getStore(): Store = withContext(Dispatchers.IO) {
-        api.getMerchantStore()
+        val token = sessionManager.getToken()
+        if (token.isNullOrBlank()) {
+            throw IllegalStateException("Partner authentication required. Please sign in to access your store console.")
+        }
+        try {
+            val store = api.getMerchantStore()
+            sessionManager.setStoreId(store.id)
+            store
+        } catch (e: Exception) {
+            val savedStoreId = sessionManager.getStoreId()
+            if (!savedStoreId.isNullOrBlank()) {
+                try {
+                    return@withContext api.getStoreDetail(storeId = savedStoreId, lat = 22.7244, lng = 75.8839)
+                } catch (_: Exception) { }
+            }
+            throw e
+        }
     }
 
     suspend fun getProducts(): List<Product> = withContext(Dispatchers.IO) {
+        val token = sessionManager.getToken()
+        if (token.isNullOrBlank()) return@withContext emptyList()
         try {
-            api.getMerchantProducts()
-        } catch (e: Exception) {
-            emptyList()
+            val list = api.getMerchantProducts()
+            if (list.isNotEmpty()) return@withContext list
+        } catch (_: Exception) { }
+
+        val storeId = sessionManager.getStoreId()
+        if (!storeId.isNullOrBlank()) {
+            try {
+                val store = api.getStoreDetail(storeId = storeId, lat = 22.7244, lng = 75.8839)
+                if (store.sampleProducts.isNotEmpty()) return@withContext store.sampleProducts
+            } catch (_: Exception) { }
         }
+        emptyList()
     }
 
     suspend fun lookupBarcode(barcode: String): CatalogueLookupResponse = withContext(Dispatchers.IO) {
@@ -102,13 +128,14 @@ class MerchantRepository(
 
     suspend fun login(emailOrPhone: String, pass: String): User = withContext(Dispatchers.IO) {
         val res = api.login(LoginRequest(emailOrPhone = emailOrPhone, password = pass))
+        val resolvedStoreId = res.user.storeId ?: res.user.stores.firstOrNull()?.id
         sessionManager.saveSession(
             token = res.token,
             userId = res.user.id,
             email = res.user.email,
             name = res.user.name,
             role = res.user.role,
-            storeId = res.user.storeId
+            storeId = resolvedStoreId
         )
         res.user
     }

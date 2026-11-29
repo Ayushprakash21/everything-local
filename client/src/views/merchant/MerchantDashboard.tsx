@@ -288,14 +288,20 @@ export const MerchantDashboard: React.FC<{ openAuth: () => void; onReturnToShop?
       {/* 1. Merchant Header & Operating Controls */}
       <div className="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6 shadow-card">
         <div className="flex items-center gap-4">
-          <BrandLogo variant="symbol" size="large" className="shrink-0" />
+          <div className="w-14 h-14 rounded-2xl bg-[#0B1F3B] p-1 flex items-center justify-center border border-purple-300 shadow-2xs overflow-hidden shrink-0">
+            <img
+              src="/brand/apps/EveryBazaar-Seller-App.png"
+              alt="EveryBazaar Seller"
+              className="w-full h-full object-contain"
+            />
+          </div>
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
                 {store?.name || 'My Local Store'}
               </h1>
-              <span className="text-[10px] font-black uppercase tracking-wider bg-forest-50 text-forest-800 px-2.5 py-0.5 rounded-full border border-forest-200">
-                {store?.isVerified ? 'Verified Partner' : 'Pending Verification'}
+              <span className="text-[10px] font-black uppercase tracking-wider bg-purple-50 text-purple-800 px-2.5 py-0.5 rounded-full border border-purple-200">
+                {store?.isVerified ? 'Verified Seller' : 'Pending Verification'}
               </span>
             </div>
             <p className="text-xs text-slate-500 mt-1 flex items-center gap-1 font-medium">

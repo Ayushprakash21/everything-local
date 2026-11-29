@@ -238,13 +238,22 @@ export const WholesalerConsoleView: React.FC<WholesalerConsoleViewProps> = ({
 
   if (!user) {
     return (
-      <div className="max-w-md mx-auto px-4 py-20 text-center space-y-4">
-        <Building2 className="w-12 h-12 text-[#0B1F3B] mx-auto" />
+      <div className="max-w-md mx-auto px-4 py-16 text-center space-y-4">
+        <div className="w-20 h-20 rounded-2xl bg-[#0B1F3B] p-1.5 flex items-center justify-center shadow-md border border-amber-300 overflow-hidden mx-auto">
+          <img
+            src="/brand/apps/EveryBazaar-Wholesaler-App.png"
+            alt="EveryBazaar Wholesaler App Icon"
+            className="w-full h-full object-contain"
+          />
+        </div>
+        <span className="inline-block px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-[10px] font-black uppercase tracking-wider text-amber-900">
+          WHOLESALER APP & CONSOLE
+        </span>
         <h2 className="text-xl font-black text-slate-900">EveryBazaar Wholesaler Console</h2>
         <p className="text-xs text-slate-600">Sign in with your Wholesaler account or try the verified Indore Wholesale Mandi demo account.</p>
         <div className="space-y-2.5">
-          <button onClick={openAuth} className="w-full py-3 rounded-xl bg-[#0B1F3B] text-white text-xs font-black">
-            Sign In / Register
+          <button onClick={openAuth} className="w-full py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black shadow-md shadow-amber-100 transition">
+            Wholesaler Sign In / Register
           </button>
           <button
             onClick={handleDemoWholesalerLogin}
@@ -432,22 +441,31 @@ export const WholesalerConsoleView: React.FC<WholesalerConsoleViewProps> = ({
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4 bg-white rounded-3xl border border-slate-200 p-5">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl font-black text-slate-900">{profile?.businessName}</h1>
-            <span
-              className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase ${
-                profile?.verificationStatus === 'APPROVED'
-                  ? 'bg-emerald-100 text-emerald-800'
-                  : 'bg-amber-100 text-amber-900'
-              }`}
-            >
-              {profile?.verificationStatus}
-            </span>
+        <div className="flex items-center gap-3.5">
+          <div className="w-12 h-12 bg-[#0B1F3B] p-1 rounded-2xl flex items-center justify-center border border-amber-300 shadow-2xs overflow-hidden shrink-0">
+            <img
+              src="/brand/apps/EveryBazaar-Wholesaler-App.png"
+              alt="EveryBazaar Wholesaler"
+              className="w-full h-full object-contain"
+            />
           </div>
-          <p className="text-xs text-slate-500 mt-0.5">
-            {profile?.businessType} • {profile?.city}, {profile?.state} {profile?.gstin ? `• GSTIN: ${profile.gstin}` : ''}
-          </p>
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="text-xl font-black text-slate-900">{profile?.businessName}</h1>
+              <span
+                className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                  profile?.verificationStatus === 'APPROVED'
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : 'bg-amber-100 text-amber-900'
+                }`}
+              >
+                {profile?.verificationStatus}
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 mt-0.5">
+              {profile?.businessType} • {profile?.city}, {profile?.state} {profile?.gstin ? `• GSTIN: ${profile.gstin}` : ''}
+            </p>
+          </div>
         </div>
         <button onClick={onBackToMarketplace} className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold hover:bg-slate-50">
           View Marketplace

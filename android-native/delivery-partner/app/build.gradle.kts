@@ -19,11 +19,11 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.ayushp0021.everythinglocal.delivery"
+        applicationId = "com.everybazaar.delivery"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 200
+        versionName = "2.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -44,21 +44,21 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = ""
-            buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:4000/api/\"")
+            buildConfigField("String", "API_BASE_URL", "\"https://everything-local-api.everything-local.workers.dev/api/\"")
             buildConfigField("String", "ENVIRONMENT", "\"DEBUG\"")
             buildConfigField("Boolean", "IS_DEBUG_NETWORK", "true")
         }
         create("staging") {
             initWith(getByName("debug"))
             matchingFallbacks += listOf("debug")
-            buildConfigField("String", "API_BASE_URL", "\"https://staging-api.everythinglocal.in/api/\"")
+            buildConfigField("String", "API_BASE_URL", "\"https://everybazaar-api-dev.everything-local.workers.dev/api/\"")
             buildConfigField("String", "ENVIRONMENT", "\"STAGING\"")
             buildConfigField("Boolean", "IS_DEBUG_NETWORK", "false")
             signingConfig = signingConfigs.getByName("release")
         }
         release {
             isMinifyEnabled = false
-            buildConfigField("String", "API_BASE_URL", "\"https://api.everythinglocal.in/api/\"")
+            buildConfigField("String", "API_BASE_URL", "\"https://everything-local-api.everything-local.workers.dev/api/\"")
             buildConfigField("String", "ENVIRONMENT", "\"RELEASE\"")
             buildConfigField("Boolean", "IS_DEBUG_NETWORK", "false")
             signingConfig = signingConfigs.getByName("release")
@@ -114,5 +114,6 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.5")
 
     implementation("io.coil-kt:coil-compose:2.6.0")
+    implementation("com.squareup.retrofit2:retrofit:2.11.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 }

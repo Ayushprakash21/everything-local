@@ -34,7 +34,7 @@ fun CustomerBrandLogo(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Geometric EL Monogram Icon Badge
+        // Geometric EB Monogram Icon Badge
         Surface(
             color = Color(0xFF0B1F3B),
             shape = RoundedCornerShape(10.dp),
@@ -49,8 +49,8 @@ fun CustomerBrandLogo(
                         fontSize = 17.sp
                     )
                     Text(
-                        "L",
-                        color = AmberPrimary,
+                        "B",
+                        color = Color(0xFFF59E0B),
                         fontWeight = FontWeight.Black,
                         fontSize = 17.sp
                     )
@@ -63,26 +63,162 @@ fun CustomerBrandLogo(
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "Everything ",
+                    "Every",
                     fontWeight = FontWeight.Black,
                     fontSize = 18.sp,
                     color = titleColor,
                     letterSpacing = (-0.5).sp
                 )
                 Text(
-                    "Local",
+                    "Bazaar",
                     fontWeight = FontWeight.Black,
                     fontSize = 18.sp,
-                    color = AmberPrimary,
+                    color = Color(0xFFF59E0B),
                     letterSpacing = (-0.5).sp
                 )
             }
             if (variant != LogoVariant.COMPACT) {
                 Text(
-                    "Made for India. Rooted in Local.",
+                    "Your Neighbourhood. Your Marketplace. • Made for India. Rooted in Local.",
                     fontSize = 10.sp,
                     color = subtitleColor,
                     fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun DeliveryPartnerBrandLogo(
+    modifier: Modifier = Modifier,
+    showTagline: Boolean = true
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Surface(
+            color = Color(0xFF10B981),
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.size(38.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    Icons.Default.LocationOn,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.width(10.dp))
+
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Every",
+                    fontWeight = FontWeight.Black,
+                    fontSize = 17.sp,
+                    color = Color(0xFF0B1F3B),
+                    letterSpacing = (-0.5).sp
+                )
+                Text(
+                    "Bazaar",
+                    fontWeight = FontWeight.Black,
+                    fontSize = 17.sp,
+                    color = Color(0xFF10B981),
+                    letterSpacing = (-0.5).sp
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Surface(
+                    color = Color(0xFFD1FAE5),
+                    shape = RoundedCornerShape(6.dp)
+                ) {
+                    Text(
+                        "DELIVERY",
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color(0xFF065F46),
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+            }
+            if (showTagline) {
+                Text(
+                    "Official Fleet & Rider Console",
+                    fontSize = 10.sp,
+                    color = Color(0xFF64748B),
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun WholesalerBrandLogo(
+    modifier: Modifier = Modifier,
+    showTagline: Boolean = true
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Surface(
+            color = Color(0xFF0B1F3B),
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.size(38.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    Icons.Default.ShoppingBag,
+                    contentDescription = null,
+                    tint = Color(0xFFF5B82E),
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.width(10.dp))
+
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Every",
+                    fontWeight = FontWeight.Black,
+                    fontSize = 17.sp,
+                    color = Color(0xFF0B1F3B),
+                    letterSpacing = (-0.5).sp
+                )
+                Text(
+                    "Bazaar",
+                    fontWeight = FontWeight.Black,
+                    fontSize = 17.sp,
+                    color = Color(0xFFF5B82E),
+                    letterSpacing = (-0.5).sp
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Surface(
+                    color = Color(0xFFFEF3C7),
+                    shape = RoundedCornerShape(6.dp)
+                ) {
+                    Text(
+                        "WHOLESALE",
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color(0xFFB45309),
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+            }
+            if (showTagline) {
+                Text(
+                    "B2B Bulk Trade & Distribution",
+                    fontSize = 10.sp,
+                    color = Color(0xFF64748B),
+                    fontWeight = FontWeight.Medium
                 )
             }
         }
@@ -98,9 +234,9 @@ fun MerchantBrandLogo(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Distinct Warm Orange Awning / Merchant Partner Badge
+        // Distinct Seller Purple Awning / Merchant Partner Badge
         Surface(
-            color = Color(0xFFEA580C),
+            color = Color(0xFF7C3AED),
             shape = RoundedCornerShape(10.dp),
             modifier = Modifier.size(38.dp)
         ) {
@@ -119,36 +255,36 @@ fun MerchantBrandLogo(
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "Everything ",
+                    "Every",
                     fontWeight = FontWeight.Black,
                     fontSize = 17.sp,
                     color = Color(0xFF0B1F3B),
                     letterSpacing = (-0.5).sp
                 )
                 Text(
-                    "Local",
+                    "Bazaar",
                     fontWeight = FontWeight.Black,
                     fontSize = 17.sp,
-                    color = AmberPrimary,
+                    color = Color(0xFFF59E0B),
                     letterSpacing = (-0.5).sp
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Surface(
-                    color = Color(0xFFFFF7ED),
+                    color = Color(0xFFF3E8FF),
                     shape = RoundedCornerShape(6.dp)
                 ) {
                     Text(
-                        "MERCHANT",
+                        "SELLER",
                         fontSize = 9.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = Color(0xFF9A3412),
-                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                        color = Color(0xFF7C3AED),
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                     )
                 }
             }
             if (showTagline) {
                 Text(
-                    "Made for India. Rooted in Local. • Partner Console",
+                    "Official Hyperlocal Seller Console",
                     fontSize = 10.sp,
                     color = Color(0xFF64748B),
                     fontWeight = FontWeight.Medium

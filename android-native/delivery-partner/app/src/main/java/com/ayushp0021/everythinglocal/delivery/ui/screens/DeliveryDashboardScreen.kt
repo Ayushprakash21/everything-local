@@ -35,7 +35,7 @@ fun DeliveryDashboardScreen(
                 title = {
                     Column {
                         Text(
-                            text = "Everything Local Courier",
+                            text = "EveryBazaar Delivery Partner",
                             fontWeight = FontWeight.Bold,
                             fontSize = 17.sp,
                             color = Color.White

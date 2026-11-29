@@ -8,6 +8,9 @@ val AmberPrimary = Color(0xFFF59E0B)
 val AmberDark = Color(0xFFD97706)
 val AmberLight = Color(0xFFFEF3C7)
 
+val NavyDark = Color(0xFF0B1F3B)
+val SellerPurple = Color(0xFF7C3AED)
+
 val ForestGreen = Color(0xFF064E3B)
 val ForestGreenMedium = Color(0xFF047857)
 val ForestGreenLight = Color(0xFFECFDF5)
@@ -40,7 +43,7 @@ private val LightColorScheme = lightColorScheme(
 )
 
 @Composable
-fun EverythingLocalTheme(
+fun EveryBazaarTheme(
     content: @Composable () -> Unit
 ) {
     MaterialTheme(
@@ -48,3 +51,8 @@ fun EverythingLocalTheme(
         content = content
     )
 }
+
+@Composable
+fun EverythingLocalTheme(
+    content: @Composable () -> Unit
+) = EveryBazaarTheme(content)

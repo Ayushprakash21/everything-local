@@ -198,73 +198,23 @@ export const Navbar: React.FC<NavbarProps> = ({
               </div>
             </div>
 
-            {/* Clickable Marketplace Scope Dropdown (INDORE / WHOLE INDIA) */}
-            <div className="relative shrink-0" ref={scopeMenuRef}>
-              <button
-                type="button"
-                onClick={() => setShowScopeMenu(!showScopeMenu)}
-                aria-expanded={showScopeMenu}
-                aria-haspopup="listbox"
-                aria-label="Select Marketplace Location Scope"
-                className="flex items-center gap-1 text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 shadow-2xs transition cursor-pointer whitespace-nowrap"
-              >
-                <span>{marketplaceScope === 'INDIA' ? 'WHOLE INDIA' : 'INDORE'}</span>
-                <ChevronDown className="w-3 h-3 text-amber-700 shrink-0" />
-              </button>
-
-              {showScopeMenu && (
-                <div
-                  role="listbox"
-                  aria-label="Marketplace Scope Options"
-                  className="absolute left-0 mt-2 w-72 max-w-[calc(100vw-1.5rem)] bg-white rounded-2xl shadow-xl border border-slate-200 p-1.5 z-50 space-y-1"
-                >
-                  <button
-                    type="button"
-                    role="option"
-                    aria-selected={marketplaceScope === 'INDORE'}
-                    onClick={() => {
-                      setMarketplaceScope('INDORE');
-                      setShowScopeMenu(false);
-                    }}
-                    className={`w-full text-left px-3 py-2.5 rounded-xl flex items-start gap-2.5 transition ${
-                      marketplaceScope === 'INDORE'
-                        ? 'bg-emerald-50 border border-emerald-200 text-slate-900'
-                        : 'hover:bg-slate-50 text-slate-700'
-                    }`}
-                  >
-                    <MapPin className={`w-4 h-4 mt-0.5 shrink-0 ${marketplaceScope === 'INDORE' ? 'text-emerald-600' : 'text-slate-400'}`} />
-                    <div className="min-w-0">
-                      <div className="text-xs font-black text-slate-900">Indore — Local Marketplace</div>
-                      <div className="text-[11px] text-slate-500">15-20 min hyperlocal stores &amp; services</div>
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    role="option"
-                    aria-selected={marketplaceScope === 'INDIA'}
-                    onClick={() => {
-                      setMarketplaceScope('INDIA');
-                      setShowScopeMenu(false);
-                      if (!nationwideDestination?.pincode) {
-                        setIsLocationModalOpen(true);
-                      }
-                    }}
-                    className={`w-full text-left px-3 py-2.5 rounded-xl flex items-start gap-2.5 transition ${
-                      marketplaceScope === 'INDIA'
-                        ? 'bg-emerald-50 border border-emerald-200 text-slate-900'
-                        : 'hover:bg-slate-50 text-slate-700'
-                    }`}
-                  >
-                    <MapPin className={`w-4 h-4 mt-0.5 shrink-0 ${marketplaceScope === 'INDIA' ? 'text-emerald-600' : 'text-slate-400'}`} />
-                    <div className="min-w-0">
-                      <div className="text-xs font-black text-slate-900">Whole India — Nationwide Marketplace</div>
-                      <div className="text-[11px] text-slate-500">Pan-India shipping • Verified PIN delivery</div>
-                    </div>
-                  </button>
-                </div>
-              )}
-            </div>
+            {/* Dynamic GPS-Based Location Selector (Replaces static INDORE / WHOLE INDIA) */}
+            <button
+              type="button"
+              onClick={() => setIsLocationModalOpen(true)}
+              aria-label="Select Delivery City and Locality"
+              className="flex items-center gap-1 text-[10px] sm:text-xs font-black px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 shadow-2xs transition cursor-pointer whitespace-nowrap max-w-[120px] sm:max-w-[170px] truncate group"
+            >
+              <MapPin className="w-3 h-3 text-emerald-600 shrink-0" />
+              <span className="truncate">
+                {selectedLocation
+                  ? (selectedLocation.locality && selectedLocation.locality !== selectedLocation.city
+                      ? `${selectedLocation.locality}, ${selectedLocation.city}`
+                      : selectedLocation.city)
+                  : 'Select Location'}
+              </span>
+              <ChevronDown className="w-3 h-3 text-emerald-700 shrink-0 group-hover:translate-y-0.5 transition-transform" />
+            </button>
           </div>
 
           {/* --- GROUP B: PRIMARY NAVIGATION (>= 1024px) --- */}

@@ -71,7 +71,7 @@ fun MerchantOnboardingScreen(
 
     // Step 4: Delivery Configuration
     var deliveryRadiusKm by remember { mutableFloatStateOf(3.0f) }
-    var deliveryMode by remember { mutableStateOf("Everything Local Fleet") }
+    var deliveryMode by remember { mutableStateOf("EveryBazaar Fleet") }
     var openingTime by remember { mutableStateOf("08:00 AM") }
     var closingTime by remember { mutableStateOf("10:00 PM") }
 
@@ -667,11 +667,11 @@ fun MerchantOnboardingScreen(
                         Text("Fulfillment Logistics Mode:", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(
-                                selected = deliveryMode == "Everything Local Fleet",
-                                onClick = { deliveryMode = "Everything Local Fleet" },
+                                selected = deliveryMode == "EveryBazaar Fleet",
+                                onClick = { deliveryMode = "EveryBazaar Fleet" },
                                 colors = RadioButtonDefaults.colors(selectedColor = ForestGreen)
                             )
-                            Text("Everything Local Rider Network", fontSize = 12.sp)
+                            Text("EveryBazaar Rider Network", fontSize = 12.sp)
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(
@@ -1018,7 +1018,7 @@ fun MerchantOnboardingScreen(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                "I accept the Everything Local Merchant Partner Agreement, code of conduct, and statutory warranties.",
+                                "I accept the EveryBazaar Merchant Partner Agreement, code of conduct, and statutory warranties.",
                                 fontSize = 11.sp,
                                 lineHeight = 16.sp
                             )

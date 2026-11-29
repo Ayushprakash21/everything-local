@@ -148,17 +148,19 @@ export const AboutUsView: React.FC<AboutUsViewProps> = ({
           </button>
 
           <div className="hidden sm:flex items-center gap-4 text-xs font-medium text-slate-500">
-            <a href="#story" className="hover:text-red-600 transition-colors">Our Story</a>
+            <a href="#story" className="hover:text-amber-600 transition-colors">Our Story</a>
             <span>•</span>
-            <a href="#mission-vision" className="hover:text-red-600 transition-colors">Mission & Vision</a>
+            <a href="#founder" className="hover:text-amber-600 transition-colors">Founder & Creator</a>
             <span>•</span>
-            <a href="#how-it-works" className="hover:text-red-600 transition-colors">How It Works</a>
+            <a href="#mission-vision" className="hover:text-amber-600 transition-colors">Vision & Mission</a>
             <span>•</span>
-            <a href="#commitment" className="hover:text-red-600 transition-colors">Commitment</a>
+            <a href="#how-it-works" className="hover:text-amber-600 transition-colors">How It Works</a>
             <span>•</span>
-            <a href="#faqs" className="hover:text-red-600 transition-colors">FAQs</a>
+            <a href="#commitment" className="hover:text-amber-600 transition-colors">Commitment</a>
             <span>•</span>
-            <a href="#contact" className="hover:text-red-600 transition-colors">Contact</a>
+            <a href="#faqs" className="hover:text-amber-600 transition-colors">FAQs</a>
+            <span>•</span>
+            <a href="#contact" className="hover:text-amber-600 transition-colors">Contact</a>
           </div>
         </div>
       </div>
@@ -257,41 +259,143 @@ export const AboutUsView: React.FC<AboutUsViewProps> = ({
         </div>
       </section>
 
-      {/* SECTION C & D: OUR MISSION & VISION */}
-      <section id="mission-vision" className="py-16 md:py-20 bg-slate-50/60 border-b border-slate-100 scroll-mt-24">
+      {/* SECTION B.2: FOUNDER & CREATOR PROFILE */}
+      <section id="founder" className="py-16 md:py-24 border-b border-slate-100 bg-gradient-to-b from-white via-slate-50/50 to-white scroll-mt-24">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-2xl mx-auto mb-12">
+            <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-600 mb-2">
+              <Sparkles className="w-4 h-4 text-amber-500" />
+              <span>Leadership & Vision</span>
+            </div>
+            <h2 className="text-2xl sm:text-3xl md:text-4xl font-black text-slate-900 tracking-tight">
+              Founder & Creator
+            </h2>
+            <p className="text-sm sm:text-base text-slate-600 mt-2 font-medium">
+              The driving force, purpose, and story behind EveryBazaar.
+            </p>
+          </div>
+
+          <div className="bg-gradient-to-br from-[#0B1F3B] via-[#0F294D] to-[#0B1F3B] rounded-3xl text-white shadow-xl overflow-hidden border border-slate-800 relative">
+            {/* Background subtle ambient glows */}
+            <div className="absolute -right-20 -top-20 w-80 h-80 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
+            <div className="absolute -left-20 -bottom-20 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-12 p-8 sm:p-12 relative z-10 items-center">
+              {/* Founder Avatar / Monogram Column */}
+              <div className="lg:col-span-4 flex flex-col items-center text-center">
+                <div className="relative mb-5 group">
+                  {/* Executive Monogram Avatar */}
+                  <div className="w-32 h-32 sm:w-40 sm:h-40 rounded-3xl bg-gradient-to-tr from-[#142C4E] to-[#1E3E6B] border-2 border-amber-400/50 shadow-2xl flex items-center justify-center relative overflow-hidden group-hover:border-amber-400 transition-colors">
+                    <span className="text-4xl sm:text-5xl font-black text-white tracking-wider font-serif">
+                      AP
+                    </span>
+                    <div className="absolute bottom-0 inset-x-0 h-1.5 bg-gradient-to-r from-amber-400 via-emerald-400 to-amber-400" />
+                  </div>
+                  {/* Verified Creator Badge */}
+                  <div className="absolute -bottom-2 -right-2 bg-emerald-500 text-white rounded-full p-2 shadow-lg border-2 border-[#0B1F3B] flex items-center justify-center" title="Verified Creator">
+                    <ShieldCheck className="w-5 h-5 text-white" />
+                  </div>
+                </div>
+
+                <h3 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
+                  Ayush Prakash
+                </h3>
+                <p className="text-amber-400 font-bold text-sm tracking-wide mt-1">
+                  Founder & Creator of EveryBazaar
+                </p>
+
+                <div className="mt-4 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs text-slate-200">
+                  <MapPin className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Indore, Madhya Pradesh</span>
+                </div>
+              </div>
+
+              {/* Founder Story & Message Column */}
+              <div className="lg:col-span-8 space-y-6">
+                <div className="space-y-4 text-slate-200 text-base leading-relaxed">
+                  <p className="text-lg font-semibold text-white/95 leading-snug">
+                    "EveryBazaar was founded and created by Ayush Prakash with a vision to make local commerce more accessible, connected and convenient."
+                  </p>
+                  <p className="text-slate-300">
+                    The idea is simple: bring neighbourhood businesses, independent sellers, wholesalers and customers together through one technology-driven marketplace.
+                  </p>
+                  <p className="text-slate-300">
+                    Built with a focus on empowering local businesses, simplifying shopping and creating better opportunities for neighbourhood commerce, EveryBazaar aims to connect India's local markets with the digital world.
+                  </p>
+                </div>
+
+                {/* 3 Core Highlights */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 border-t border-white/10">
+                  <div className="bg-white/5 border border-white/10 rounded-xl p-3.5">
+                    <div className="text-amber-400 text-xs font-bold uppercase tracking-wider mb-1 flex items-center gap-1.5">
+                      <Store className="w-3.5 h-3.5" />
+                      Empowering Stores
+                    </div>
+                    <p className="text-xs text-slate-300 leading-snug">
+                      Preserving independent retailer dignity and local commerce heritage.
+                    </p>
+                  </div>
+                  <div className="bg-white/5 border border-white/10 rounded-xl p-3.5">
+                    <div className="text-emerald-400 text-xs font-bold uppercase tracking-wider mb-1 flex items-center gap-1.5">
+                      <ShoppingBag className="w-3.5 h-3.5" />
+                      Accessible Shopping
+                    </div>
+                    <p className="text-xs text-slate-300 leading-snug">
+                      Seamless local discovery with honest pricing and swift fulfilment.
+                    </p>
+                  </div>
+                  <div className="bg-white/5 border border-white/10 rounded-xl p-3.5">
+                    <div className="text-amber-400 text-xs font-bold uppercase tracking-wider mb-1 flex items-center gap-1.5">
+                      <HeartHandshake className="w-3.5 h-3.5" />
+                      Community Trust
+                    </div>
+                    <p className="text-xs text-slate-300 leading-snug">
+                      Connecting customers, merchants, wholesalers, and delivery partners.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Founder Sign-off quote */}
+                <div className="pt-2 flex items-center justify-between text-xs text-slate-400">
+                  <span className="italic">
+                    "Your Neighbourhood. Your Marketplace."
+                  </span>
+                  <span className="font-semibold text-slate-300">
+                    — Ayush Prakash
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION C & D: OUR VISION, MISSION & PHILOSOPHY */}
+      <section id="mission-vision" className="py-16 md:py-20 bg-slate-50/60 border-b border-slate-100 scroll-mt-24">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center max-w-2xl mx-auto mb-10">
             <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-              Mission & Vision
+              Vision, Mission & Philosophy
             </h2>
             <p className="text-sm text-slate-600 mt-2 font-medium">
               The foundational guiding principles powering EveryBazaar every single day.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            {/* Our Mission Card */}
-            <div className="bg-white p-8 rounded-2xl border border-slate-200/80 shadow-2xs hover:shadow-md transition-shadow relative overflow-hidden group">
-              <div className="w-2 h-full bg-red-600 absolute left-0 top-0"></div>
-              <div className="flex items-center gap-3 mb-4">
-                <div className="w-10 h-10 rounded-lg bg-red-50 text-red-600 flex items-center justify-center font-bold">
-                  <Compass className="w-5 h-5" />
-                </div>
-                <h3 className="text-lg font-extrabold text-slate-900 uppercase tracking-wider text-xs">
-                  Our Mission
-                </h3>
-              </div>
-              <blockquote className="text-base sm:text-lg font-bold text-slate-900 leading-snug my-4 border-l-2 border-red-500 pl-4 italic">
-                “To strengthen local commerce by helping independent businesses participate in the digital economy and connect with more customers.”
-              </blockquote>
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed pt-2">
-                We measure our success by the resilience and revenue growth of local merchants in every neighbourhood we serve.
-              </p>
-            </div>
+          {/* Philosophy Banner */}
+          <div className="mb-10 bg-gradient-to-r from-amber-500/10 via-amber-500/20 to-amber-500/10 border border-amber-300/60 rounded-2xl p-6 text-center shadow-2xs">
+            <span className="text-xs font-extrabold uppercase tracking-widest text-amber-700 block mb-1">
+              Our Philosophy
+            </span>
+            <p className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+              “Your Neighbourhood. Your Marketplace.”
+            </p>
+          </div>
 
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             {/* Our Vision Card */}
             <div className="bg-white p-8 rounded-2xl border border-slate-200/80 shadow-2xs hover:shadow-md transition-shadow relative overflow-hidden group">
-              <div className="w-2 h-full bg-slate-900 absolute left-0 top-0"></div>
+              <div className="w-2 h-full bg-[#0B1F3B] absolute left-0 top-0"></div>
               <div className="flex items-center gap-3 mb-4">
                 <div className="w-10 h-10 rounded-lg bg-slate-100 text-slate-900 flex items-center justify-center font-bold">
                   <Eye className="w-5 h-5" />
@@ -300,12 +404,47 @@ export const AboutUsView: React.FC<AboutUsViewProps> = ({
                   Our Vision
                 </h3>
               </div>
-              <blockquote className="text-base sm:text-lg font-bold text-slate-900 leading-snug my-4 border-l-2 border-slate-900 pl-4 italic">
-                “To build a connected local commerce ecosystem where neighbourhood businesses can grow digitally and customers can conveniently discover what their communities offer.”
+              <blockquote className="text-base sm:text-lg font-bold text-slate-900 leading-snug my-4 border-l-2 border-[#0B1F3B] pl-4 italic">
+                “To build a connected marketplace where every neighbourhood business has the opportunity to reach more customers.”
               </blockquote>
               <p className="text-xs sm:text-sm text-slate-600 leading-relaxed pt-2">
                 A sustainable, community-first commercial future where technology enriches physical neighbourhoods rather than hollowing them out.
               </p>
+            </div>
+
+            {/* Our Mission Card */}
+            <div className="bg-white p-8 rounded-2xl border border-slate-200/80 shadow-2xs hover:shadow-md transition-shadow relative overflow-hidden group">
+              <div className="w-2 h-full bg-amber-500 absolute left-0 top-0"></div>
+              <div className="flex items-center gap-3 mb-4">
+                <div className="w-10 h-10 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center font-bold">
+                  <Compass className="w-5 h-5" />
+                </div>
+                <h3 className="text-lg font-extrabold text-slate-900 uppercase tracking-wider text-xs">
+                  Our Mission
+                </h3>
+              </div>
+              <ul className="space-y-3 pt-2 text-xs sm:text-sm text-slate-700">
+                <li className="flex items-start gap-2.5">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <span><strong>Empower local merchants</strong> and independent businesses.</span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <span><strong>Make everyday shopping easier</strong> and more accessible.</span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <span><strong>Connect customers</strong> with nearby stores and service providers.</span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <span><strong>Create opportunities</strong> for wholesalers and bulk buyers.</span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <span><strong>Build a reliable</strong> local commerce ecosystem.</span>
+                </li>
+              </ul>
             </div>
           </div>
         </div>

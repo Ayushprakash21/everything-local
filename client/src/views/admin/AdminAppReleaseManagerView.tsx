@@ -14,11 +14,11 @@ import {
 
 type AppType = 'CUSTOMER' | 'SELLER' | 'DELIVERY_PARTNER' | 'WHOLESALER';
 
-const APP_TABS: Array<{ id: AppType; label: string }> = [
-  { id: 'CUSTOMER', label: 'Customer' },
-  { id: 'SELLER', label: 'Seller' },
-  { id: 'DELIVERY_PARTNER', label: 'Delivery Partner' },
-  { id: 'WHOLESALER', label: 'Wholesaler' }
+const APP_TABS: Array<{ id: AppType; label: string; icon: string; accentColor: string }> = [
+  { id: 'CUSTOMER', label: 'Customer', icon: '/brand/apps/EveryBazaar-Customer-App-Icon.png', accentColor: 'text-blue-600' },
+  { id: 'SELLER', label: 'Seller', icon: '/brand/apps/EveryBazaar-Seller-App.png', accentColor: 'text-purple-600' },
+  { id: 'DELIVERY_PARTNER', label: 'Delivery Partner', icon: '/brand/apps/EveryBazaar-Delivery-Partner-App.png', accentColor: 'text-emerald-600' },
+  { id: 'WHOLESALER', label: 'Wholesaler', icon: '/brand/apps/EveryBazaar-Wholesaler-App.png', accentColor: 'text-amber-600' }
 ];
 
 function formatBytes(bytes: number): string {
@@ -234,13 +234,18 @@ export const AdminAppReleaseManagerView: React.FC = () => {
                 setUploadError(null);
                 setUploadSuccess(null);
               }}
-              className={`px-4 py-2 rounded-xl text-xs font-black transition ${
+              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-black transition ${
                 activeApp === tab.id
                   ? 'bg-[#0B1F3B] text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              {tab.label}
+              <img
+                src={tab.icon}
+                alt={tab.label}
+                className="w-4 h-4 rounded-md object-contain shrink-0"
+              />
+              <span>{tab.label}</span>
             </button>
           ))}
         </div>
@@ -268,8 +273,12 @@ export const AdminAppReleaseManagerView: React.FC = () => {
         {/* Upload New APK Form */}
         <form onSubmit={handleUploadApk} className="lg:col-span-5 bg-white rounded-3xl border border-slate-200 p-6 space-y-4 h-fit">
           <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
-            <Upload className="w-4 h-4 text-[#0B1F3B]" />
-            <span>Upload New APK ({activeApp})</span>
+            <img
+              src={APP_TABS.find(t => t.id === activeApp)?.icon}
+              alt={activeApp}
+              className="w-5 h-5 rounded-md object-contain shrink-0"
+            />
+            <span>Upload New APK ({APP_TABS.find(t => t.id === activeApp)?.label || activeApp})</span>
           </h3>
           <p className="text-[11px] text-slate-500">
             Uploads are saved as <strong>DRAFT</strong> in R2 and require explicit Publish confirmation.

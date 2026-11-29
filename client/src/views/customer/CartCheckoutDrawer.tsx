@@ -59,7 +59,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
   openAuth,
   isLoggedIn
 }) => {
-  const { coords, selectedLocation, setIsLocationModalOpen } = useLocation();
+  const { coords, selectedLocation, setIsLocationModalOpen, unserviceableCartNotice } = useLocation();
   const {
     cart,
     subtotalPaise,
@@ -198,9 +198,9 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                   : 'Your Hyperlocal Cart'}
               </h3>
               <p className="text-[11px] font-semibold text-slate-500">
-                {localStorage.getItem('everything_local_marketplace_scope') === 'INDIA'
-                  ? 'Pan-India Shipping • Cart items preserved across location changes'
-                  : 'Consolidated Checkout • Indore'}
+                {selectedLocation
+                  ? `Delivering to ${selectedLocation.locality || selectedLocation.city} • Cart preserved`
+                  : 'Hyperlocal Marketplace • Cart preserved across location changes'}
               </p>
             </div>
           </div>
@@ -211,6 +211,17 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
             <X className="w-4 h-4" />
           </button>
         </div>
+
+        {/* Location Change Notice (Cart Safety) */}
+        {unserviceableCartNotice && (
+          <div className="mx-4 sm:mx-6 mt-3 p-3 bg-amber-50 border border-amber-200 rounded-2xl flex items-start gap-2.5 text-amber-900 text-xs">
+            <AlertCircle className="w-4 h-4 text-amber-600 mt-0.5 shrink-0" />
+            <div>
+              <p className="font-bold">Location Delivery Notice</p>
+              <p className="text-[11px] text-amber-800 mt-0.5 leading-relaxed">{unserviceableCartNotice}</p>
+            </div>
+          </div>
+        )}
 
         {/* Not Logged In */}
         {!isLoggedIn ? (

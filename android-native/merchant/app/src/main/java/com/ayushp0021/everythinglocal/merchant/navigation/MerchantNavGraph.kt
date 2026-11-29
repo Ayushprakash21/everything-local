@@ -20,7 +20,7 @@ fun MerchantApp(viewModel: MerchantViewModel) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
 
-    val showBottomBar = currentRoute in listOf("dashboard", "inventory", "add_product")
+    val showBottomBar = currentRoute in listOf("dashboard", "orders", "inventory", "analytics", "settings")
 
     Scaffold(
         bottomBar = {
@@ -28,10 +28,27 @@ fun MerchantApp(viewModel: MerchantViewModel) {
                 NavigationBar(containerColor = Color.White, tonalElevation = 8.dp) {
                     NavigationBarItem(
                         icon = { Icon(Icons.Default.Dashboard, contentDescription = "Dashboard") },
-                        label = { Text("Dashboard") },
+                        label = { Text("Overview") },
                         selected = currentRoute == "dashboard",
                         onClick = {
                             navController.navigate("dashboard") {
+                                popUpTo("dashboard") { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = ForestGreen,
+                            selectedTextColor = ForestGreen,
+                            indicatorColor = ForestGreenLight
+                        )
+                    )
+                    NavigationBarItem(
+                        icon = { Icon(Icons.Default.ReceiptLong, contentDescription = "Orders") },
+                        label = { Text("Orders") },
+                        selected = currentRoute == "orders",
+                        onClick = {
+                            navController.navigate("orders") {
                                 popUpTo("dashboard") { saveState = true }
                                 launchSingleTop = true
                                 restoreState = true
@@ -61,12 +78,31 @@ fun MerchantApp(viewModel: MerchantViewModel) {
                         )
                     )
                     NavigationBarItem(
-                        icon = { Icon(Icons.Default.AddBox, contentDescription = "Add Product") },
-                        label = { Text("Add Product") },
-                        selected = currentRoute == "add_product",
+                        icon = { Icon(Icons.Default.BarChart, contentDescription = "Analytics") },
+                        label = { Text("Analytics") },
+                        selected = currentRoute == "analytics",
                         onClick = {
-                            navController.navigate("add_product") {
+                            navController.navigate("analytics") {
+                                popUpTo("dashboard") { saveState = true }
                                 launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = ForestGreen,
+                            selectedTextColor = ForestGreen,
+                            indicatorColor = ForestGreenLight
+                        )
+                    )
+                    NavigationBarItem(
+                        icon = { Icon(Icons.Default.Settings, contentDescription = "Settings") },
+                        label = { Text("Settings") },
+                        selected = currentRoute == "settings",
+                        onClick = {
+                            navController.navigate("settings") {
+                                popUpTo("dashboard") { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
                             }
                         },
                         colors = NavigationBarItemDefaults.colors(
@@ -89,15 +125,40 @@ fun MerchantApp(viewModel: MerchantViewModel) {
                     viewModel = viewModel,
                     onNavigateToAddProduct = { navController.navigate("add_product") },
                     onNavigateToInventory = { navController.navigate("inventory") },
+                    onNavigateToOrders = { navController.navigate("orders") },
+                    onNavigateToSettings = { navController.navigate("settings") },
+                    onNavigateToAnalytics = { navController.navigate("analytics") },
                     onNavigateToLogin = { navController.navigate("login") },
                     onNavigateToOnboarding = { navController.navigate("onboarding") },
                     onNavigateToTracking = { navController.navigate("tracking") }
+                )
+            }
+            composable("orders") {
+                OrdersManagementScreen(
+                    viewModel = viewModel
                 )
             }
             composable("inventory") {
                 MerchantCatalogueScreen(
                     viewModel = viewModel,
                     onNavigateToAddProduct = { navController.navigate("add_product") }
+                )
+            }
+            composable("analytics") {
+                SalesAnalyticsScreen(
+                    viewModel = viewModel,
+                    onBack = { navController.popBackStack() }
+                )
+            }
+            composable("settings") {
+                StoreSettingsScreen(
+                    viewModel = viewModel,
+                    onNavigateToLogin = {
+                        navController.navigate("login") {
+                            popUpTo("dashboard") { inclusive = true }
+                        }
+                    },
+                    onBack = { navController.popBackStack() }
                 )
             }
             composable("add_product") {

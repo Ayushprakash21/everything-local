@@ -9,8 +9,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import com.ayushp0021.everythinglocal.delivery.theme.CourierAmberAccent
-import com.ayushp0021.everythinglocal.delivery.theme.CourierBluePrimary
+import com.ayushp0021.everythinglocal.delivery.theme.DeliveryGreenDark
+import com.ayushp0021.everythinglocal.delivery.theme.DeliveryGreenLight
+import com.ayushp0021.everythinglocal.delivery.theme.DeliveryNavyPrimary
 import com.ayushp0021.everythinglocal.delivery.ui.screens.*
 import com.ayushp0021.everythinglocal.delivery.viewmodel.DeliveryViewModel
 
@@ -40,21 +41,33 @@ fun DeliveryApp(viewModel: DeliveryViewModel) {
                         onClick = { currentScreen = DeliveryScreen.DASHBOARD },
                         icon = { Icon(Icons.Default.ElectricBike, contentDescription = "Duty") },
                         label = { Text("Duty", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
-                        colors = NavigationBarItemDefaults.colors(selectedIconColor = CourierBluePrimary, indicatorColor = CourierAmberAccent.copy(alpha = 0.2f))
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = DeliveryGreenDark,
+                            selectedTextColor = DeliveryGreenDark,
+                            indicatorColor = DeliveryGreenLight
+                        )
                     )
                     NavigationBarItem(
                         selected = currentScreen == DeliveryScreen.EARNINGS,
                         onClick = { currentScreen = DeliveryScreen.EARNINGS },
                         icon = { Icon(Icons.Default.AccountBalanceWallet, contentDescription = "Earnings") },
                         label = { Text("Earnings", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
-                        colors = NavigationBarItemDefaults.colors(selectedIconColor = CourierBluePrimary, indicatorColor = CourierAmberAccent.copy(alpha = 0.2f))
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = DeliveryGreenDark,
+                            selectedTextColor = DeliveryGreenDark,
+                            indicatorColor = DeliveryGreenLight
+                        )
                     )
                     NavigationBarItem(
                         selected = currentScreen == DeliveryScreen.PROFILE,
                         onClick = { currentScreen = DeliveryScreen.PROFILE },
                         icon = { Icon(Icons.Default.Person, contentDescription = "Profile") },
                         label = { Text("Profile", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
-                        colors = NavigationBarItemDefaults.colors(selectedIconColor = CourierBluePrimary, indicatorColor = CourierAmberAccent.copy(alpha = 0.2f))
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = DeliveryGreenDark,
+                            selectedTextColor = DeliveryGreenDark,
+                            indicatorColor = DeliveryGreenLight
+                        )
                     )
                 }
             }

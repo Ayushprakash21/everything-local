@@ -20,22 +20,20 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
   alt = 'EveryBazaar — Shop more. Save more. Live better.'
 }) => {
   // Determine asset source based on variant
-  let src = '/brand/everybazaar-logo-horizontal.svg';
+  let src = '/brand/EveryBazaar-Primary-Logo.png';
 
-  if (variant === 'badge') {
-    src = '/brand/everybazaar-badge.webp';
-  } else if (variant === 'symbol') {
-    src = '/brand/everybazaar-official-logo.webp';
+  if (variant === 'badge' || variant === 'symbol') {
+    src = '/brand/EveryBazaar-Favicon.png';
   } else if (variant === 'compact') {
-    src = '/brand/everybazaar-logo-compact.svg';
+    src = '/brand/EveryBazaar-Primary-Logo.png';
   } else if (variant === 'dark') {
-    src = '/brand/everybazaar-logo-dark.svg';
+    src = '/brand/EveryBazaar-Primary-Logo.png';
   } else if (variant === 'light' || variant === 'horizontal') {
-    src = showTagline ? '/brand/everybazaar-logo-horizontal.svg' : '/brand/everybazaar-logo-compact.svg';
+    src = '/brand/EveryBazaar-Primary-Logo.png';
   } else if (variant === 'monochrome') {
-    src = '/brand/everybazaar-logo-compact.svg';
+    src = '/brand/EveryBazaar-Primary-Logo.png';
   } else if (variant === 'merchant') {
-    src = '/brand/everybazaar-logo-horizontal.svg';
+    src = '/brand/apps/EveryBazaar-Seller-App.png';
   }
 
   // Dimension mapping

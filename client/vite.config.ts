@@ -14,6 +14,15 @@ export default defineConfig({
       }
     }
   },
+  preview: {
+    port: 4173,
+    proxy: {
+      '/api': {
+        target: 'https://everything-local-api.everything-local.workers.dev',
+        changeOrigin: true
+      }
+    }
+  },
   build: {
     outDir: '../dist/client',
     emptyOutDir: true

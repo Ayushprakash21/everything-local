@@ -132,7 +132,7 @@ interface EverythingLocalApi {
 
     // --- Delivery Partner Endpoints ---
     @POST("delivery-partner/auth/send-otp")
-    suspend fun sendDeliveryOtp(@Body req: Map<String, String>): Map<String, String>
+    suspend fun sendDeliveryOtp(@Body req: Map<String, String>): DeliverySendOtpResponse
 
     @POST("delivery-partner/auth/verify-otp")
     suspend fun verifyDeliveryOtp(@Body req: Map<String, String>): DeliveryAuthResponse
@@ -215,6 +215,12 @@ interface EverythingLocalApi {
 
     @POST("wholesale/console/products")
     suspend fun createWholesaleProduct(@Body body: WholesaleProductCreateRequest): WholesaleActionResponse
+
+    @PATCH("wholesale/console/products/{id}/inventory")
+    suspend fun updateWholesaleInventory(
+        @Path("id") productId: String,
+        @Body body: Map<String, Int>
+    ): WholesaleActionResponse
 
     @PATCH("wholesale/console/orders/{id}/status")
     suspend fun updateWholesaleOrderStatus(

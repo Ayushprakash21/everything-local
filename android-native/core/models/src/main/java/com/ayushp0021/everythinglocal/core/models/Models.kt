@@ -10,7 +10,8 @@ data class User(
     val name: String,
     val role: String, // CUSTOMER, MERCHANT, ADMIN
     val storeId: String? = null,
-    val store: Store? = null
+    val store: Store? = null,
+    val stores: List<Store> = emptyList()
 )
 
 @Serializable
@@ -294,6 +295,15 @@ data class DeliveryTaskOfferDto(
 )
 
 @Serializable
+data class DeliverySendOtpResponse(
+    val success: Boolean = true,
+    val message: String = "",
+    val phone: String? = null,
+    val devOtp: String? = null,
+    val error: String? = null
+)
+
+@Serializable
 data class DeliveryAuthResponse(
     val success: Boolean,
     val token: String,
@@ -498,6 +508,24 @@ data class WholesaleConsoleMetricsDto(
 )
 
 @Serializable
+data class WholesaleBuyerSummaryDto(
+    val id: String = "",
+    val name: String = "",
+    val email: String? = null,
+    val phone: String? = null
+)
+
+@Serializable
+data class WholesaleShipmentSummaryDto(
+    val id: String = "",
+    val carrierName: String? = null,
+    val trackingNumber: String? = null,
+    val lrNumber: String? = null,
+    val vehicleDetails: String? = null,
+    val status: String = "DISPATCHED"
+)
+
+@Serializable
 data class WholesaleOrderItemDto(
     val id: String = "",
     val productId: String,
@@ -522,6 +550,8 @@ data class WholesaleOrderDto(
     val totalPaise: Int = 0,
     val invoiceNumber: String? = null,
     val wholesaler: WholesalerSummaryDto? = null,
+    val buyer: WholesaleBuyerSummaryDto? = null,
+    val shipments: List<WholesaleShipmentSummaryDto> = emptyList(),
     val items: List<WholesaleOrderItemDto> = emptyList(),
     val createdAt: String = ""
 )
@@ -555,6 +585,7 @@ data class WholesaleRfqDto(
     val requirements: String? = null,
     val product: WholesaleProductDto? = null,
     val wholesaler: WholesalerSummaryDto? = null,
+    val buyer: WholesaleBuyerSummaryDto? = null,
     val quotations: List<WholesaleQuotationDto> = emptyList()
 )
 

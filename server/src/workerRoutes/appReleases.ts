@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { authMiddleware, Bindings, Variables } from '../worker';
+import type { Bindings, Variables } from '../worker';
 
 export const publicAppsRouter = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 export const adminAppReleasesRouter = new Hono<{ Bindings: Bindings; Variables: Variables }>();
@@ -21,67 +21,61 @@ export const APP_CATALOGUE_META: Record<
 > = {
   CUSTOMER: {
     appType: 'CUSTOMER',
-    appName: 'EveryBazaar Customer',
-    packageId: 'com.ayushp0021.everythinglocal.customer',
-    description: 'Discover local stores, shop products, order essentials and explore services.',
+    appName: 'EveryBazaar Customer App',
+    packageId: 'com.everybazaar.customer',
+    description: 'Shop products, discover local stores, track orders, and manage shopping.',
     features: [
-      'Discover local stores',
       'Shop products',
+      'Discover local stores',
       'Track orders',
-      'Book services',
-      'Wholesale shopping',
-      'Manage profile'
+      'Manage shopping'
     ],
     ctaLabel: 'Download Customer App',
-    iconPath: '/brand/everybazaar-official-logo.png'
+    iconPath: '/brand/apps/EveryBazaar-Customer-App-Icon.png'
   },
   SELLER: {
     appType: 'SELLER',
-    appName: 'EveryBazaar Seller',
-    packageId: 'com.ayushp0021.everythinglocal.merchant',
-    description: 'Manage your store, products, inventory, orders and business performance.',
+    appName: 'EveryBazaar Seller App',
+    packageId: 'com.everybazaar.seller',
+    description: 'Manage store, upload products, manage inventory, process orders, and track sales.',
     features: [
-      'Manage products',
-      'Update inventory',
-      'Receive orders',
-      'Manage customers',
-      'Track revenue',
-      'Business analytics'
+      'Manage store',
+      'Upload products',
+      'Manage inventory',
+      'Process orders',
+      'Track sales'
     ],
     ctaLabel: 'Download Seller App',
-    iconPath: '/brand/app-icon-merchant.svg'
+    iconPath: '/brand/apps/EveryBazaar-Seller-App.png'
   },
   DELIVERY_PARTNER: {
     appType: 'DELIVERY_PARTNER',
-    appName: 'EveryBazaar Delivery Partner',
-    packageId: 'com.ayushp0021.everythinglocal.delivery',
-    description: 'Manage deliveries, accept assignments and track your earnings.',
+    appName: 'EveryBazaar Delivery Partner App',
+    packageId: 'com.everybazaar.delivery',
+    description: 'Accept delivery assignments, manage pickups and deliveries, track earnings, and view delivery history.',
     features: [
-      'Delivery assignments',
-      'Pickup and delivery workflow',
-      'Navigation',
-      'Delivery history',
-      'Earnings',
-      'Profile'
+      'Accept delivery assignments',
+      'Manage pickups and deliveries',
+      'Track earnings',
+      'View delivery history'
     ],
     ctaLabel: 'Download Delivery App',
-    iconPath: '/brand/app-icon-delivery.svg'
+    iconPath: '/brand/apps/EveryBazaar-Delivery-Partner-App.png'
   },
   WHOLESALER: {
     appType: 'WHOLESALER',
-    appName: 'EveryBazaar Wholesale',
-    packageId: 'com.ayushp0021.everythinglocal.wholesaler',
-    description: 'Manage bulk products, MOQ, pricing, wholesale orders and quotations.',
+    appName: 'EveryBazaar Wholesaler App',
+    packageId: 'com.everybazaar.wholesale',
+    description: 'Manage wholesale products, set MOQ, configure bulk pricing, manage bulk orders, and track wholesale revenue.',
     features: [
-      'Manage wholesale listings',
+      'Manage wholesale products',
       'Set MOQ',
-      'Configure tier pricing',
-      'Manage bulk inventory',
-      'Receive RFQs',
-      'Manage wholesale orders'
+      'Configure bulk pricing',
+      'Manage bulk orders',
+      'Track wholesale revenue'
     ],
     ctaLabel: 'Download Wholesaler App',
-    iconPath: '/brand/app-icon-shop.svg'
+    iconPath: '/brand/apps/EveryBazaar-Wholesaler-App.png'
   }
 };
 
@@ -159,7 +153,14 @@ publicAppsRouter.get('/', async (c) => {
 
     return c.json({ apps });
   } catch (err: any) {
-    return c.json({ error: 'Failed to load EveryBazaar apps', message: err.message }, 500);
+    console.error('Error fetching dynamic app releases:', err);
+    // Never fail with 500 on public app listing; serve complete static catalogue with null releases
+    const fallbackApps = VALID_APP_TYPES.map((type) => ({
+      ...APP_CATALOGUE_META[type],
+      platform: 'Android',
+      latestRelease: null
+    }));
+    return c.json({ apps: fallbackApps, warning: 'Database temporarily unavailable, serving static catalogue' });
   }
 });
 
@@ -312,7 +313,10 @@ async function requireAdmin(c: any, next: any) {
   await next();
 }
 
-adminAppReleasesRouter.use('*', authMiddleware, requireAdmin);
+adminAppReleasesRouter.use('*', async (c, next) => {
+  const { authMiddleware } = await import('../worker');
+  return authMiddleware(c, next);
+}, requireAdmin);
 
 // GET /api/admin/app-releases
 adminAppReleasesRouter.get('/', async (c) => {

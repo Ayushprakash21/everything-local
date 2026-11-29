@@ -28,3 +28,4 @@ server/secure_storage/*
 .chrome_merchant_tmp/
 .chrome_pending_tmp/
 .chrome_*
+.wrangler/

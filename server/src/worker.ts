@@ -6,7 +6,9 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { wholesaleRouter } from './workerRoutes/wholesale';
 import { publicAppsRouter, adminAppReleasesRouter } from './workerRoutes/appReleases';
-import { IndoreLocationEngine } from './core/locationEngine';
+import { deliveryPartnerRouter } from './workerRoutes/deliveryPartner';
+import { merchantRouter } from './workerRoutes/merchant';
+import { DynamicLocationEngine, IndoreLocationEngine } from './core/locationEngine';
 import { GeospatialEngine } from './core/geospatial';
 
 declare type D1Database = any;
@@ -407,8 +409,14 @@ app.get('/api/customer/stores', async (c) => {
   const prisma = c.get('prisma');
   const category = c.req.query('category');
   const search = c.req.query('search');
-  const scope = (c.req.query('scope') || 'INDORE').toUpperCase();
-  const pincode = c.req.query('pincode') || '';
+  const latStr = c.req.query('lat');
+  const lngStr = c.req.query('lng');
+  const city = (c.req.query('city') || '').trim();
+  const pincode = (c.req.query('pincode') || '').trim();
+
+  const lat = parseFloat(latStr || '');
+  const lng = parseFloat(lngStr || '');
+  const hasCoords = !isNaN(lat) && !isNaN(lng);
 
   try {
     const where: any = { isOpen: true };
@@ -430,18 +438,55 @@ app.get('/api/customer/stores', async (c) => {
           where: { isAvailable: true }
         }
       },
-      take: 30
+      take: 50
     });
 
-    const isNationwide = scope === 'INDIA';
-    const enrichedStores = stores.map((s: any) => ({
-      ...s,
-      shippingScope: 'NATIONWIDE',
-      deliveryEta: isNationwide ? (pincode ? '3-5 business days' : '4-6 business days') : '15-20 min',
-      isNationwideEligible: true
-    }));
+    const evaluatedStores = stores.map((s: any) => {
+      let distanceKm: number | undefined;
+      let isServiceable = true;
+      let deliveryEta = '15-20 min';
 
-    return c.json({ stores: enrichedStores, scope });
+      if (hasCoords) {
+        distanceKm = GeospatialEngine.calculateDistanceKm(
+          { latitude: s.latitude, longitude: s.longitude },
+          { latitude: lat, longitude: lng }
+        );
+        isServiceable = distanceKm <= (s.serviceRadiusKm || 3.0);
+        if (isServiceable) {
+          deliveryEta = distanceKm <= 1.2 ? '15-20 min' : distanceKm <= 2.5 ? '20-30 min' : '25-35 min';
+        } else {
+          deliveryEta = `${distanceKm.toFixed(1)} km away (Out of delivery zone)`;
+        }
+      } else if (city && s.city && s.city.toLowerCase() !== city.toLowerCase()) {
+        isServiceable = false;
+        deliveryEta = `Store in ${s.city}`;
+      }
+
+      return {
+        ...s,
+        distanceKm,
+        isServiceable,
+        deliveryEta,
+        isNationwideEligible: true
+      };
+    });
+
+    // Sort by serviceability first, then by closest distance
+    evaluatedStores.sort((a: any, b: any) => {
+      if (a.isServiceable && !b.isServiceable) return -1;
+      if (!a.isServiceable && b.isServiceable) return 1;
+      if (a.distanceKm !== undefined && b.distanceKm !== undefined) {
+        return a.distanceKm - b.distanceKm;
+      }
+      return 0;
+    });
+
+    return c.json({
+      stores: evaluatedStores,
+      serviceableCount: evaluatedStores.filter((s: any) => s.isServiceable).length,
+      totalCount: evaluatedStores.length,
+      customerCoords: hasCoords ? { latitude: lat, longitude: lng } : null
+    });
   } catch (err: any) {
     return c.json({ error: 'Failed to fetch stores', message: err.message }, 500);
   }
@@ -685,18 +730,33 @@ app.delete('/api/customer/cart', authMiddleware, async (c) => {
   }
 });
 
-// LOCATION: Popular Indore Localities
+// LOCATION: Popular Localities Across Indian Hubs
 app.get('/api/location/localities', (c) => {
-  const localities = IndoreLocationEngine.getPopularLocalities();
+  const localities = DynamicLocationEngine.getCuratedPopularLocalities();
   return c.json({ localities });
 });
 
-// LOCATION: Verify Indian PIN Code & Nationwide Shipping Serviceability
-app.get('/api/location/pincode/:pin', (c) => {
+// LOCATION: Verify Indian PIN Code & Local Serviceability
+app.get('/api/location/pincode/:pin', async (c) => {
+  const prisma = c.get('prisma');
   const pin = (c.req.param('pin') || '').trim();
   if (!/^[1-9][0-9]{5}$/.test(pin)) {
     return c.json({ error: 'Please enter a valid 6-digit Indian PIN code' }, 400);
   }
+
+  // Check if any registered store in EveryBazaar is in this PIN code
+  let localStoreCount = 0;
+  let isLocalServiceable = false;
+  try {
+    const matchingStores = await prisma.store.findMany({
+      where: { pincode: pin, isOpen: true, isVerified: true }
+    });
+    localStoreCount = matchingStores.length;
+    isLocalServiceable = localStoreCount > 0;
+  } catch (err) {
+    console.warn('Could not query stores for pincode:', err);
+  }
+
   const zoneMap: Record<string, { state: string; hub: string; eta: string; serviceable: boolean }> = {
     '1': { state: 'Delhi / NCR / Punjab / Haryana', hub: 'Delhi NCR Hub', eta: '3-4 business days', serviceable: true },
     '2': { state: 'Uttar Pradesh / Uttarakhand', hub: 'Lucknow / Noida Hub', eta: '3-4 business days', serviceable: true },
@@ -708,32 +768,74 @@ app.get('/api/location/pincode/:pin', (c) => {
     '8': { state: 'Bihar / Jharkhand', hub: 'Patna / Ranchi Hub', eta: '4-5 business days', serviceable: true },
     '9': { state: 'Army Postal Service (APO/FPO)', hub: 'Special Logistics', eta: 'Not serviceable for retail courier', serviceable: false }
   };
-  const info = zoneMap[pin[0]];
+  const info = zoneMap[pin[0]] || { state: 'India', hub: 'Regional Hub', eta: '3-5 business days', serviceable: true };
+
   return c.json({
     pincode: pin,
-    isServiceable: info.serviceable,
+    isServiceable: isLocalServiceable || info.serviceable,
+    isLocalHyperlocal: isLocalServiceable,
+    localStoreCount,
     state: info.state,
     hub: info.hub,
-    estimatedDeliveryText: info.eta,
+    estimatedDeliveryText: isLocalServiceable ? '15-20 min' : info.eta,
     isIndoreLocal: pin.startsWith('452')
   });
 });
 
-// LOCATION: Search Localities / Roads / PINs
+// LOCATION: Search Localities / Roads / Cities / PINs Across India
 app.get('/api/location/search', async (c) => {
   const q = (c.req.query('q') || '').trim();
-  const results = await IndoreLocationEngine.searchAddresses(q);
+  const results = await DynamicLocationEngine.searchAddresses(q);
   return c.json({ results });
 });
 
-// LOCATION: Reverse Geocode GPS Coordinates
+// LOCATION: Reverse Geocode GPS Coordinates (All-India Dynamic Resolution)
 app.get('/api/location/reverse', async (c) => {
+  const prisma = c.get('prisma');
   const lat = parseFloat(c.req.query('lat') || '');
   const lng = parseFloat(c.req.query('lng') || '');
   if (isNaN(lat) || isNaN(lng)) {
     return c.json({ error: 'Valid latitude and longitude required' }, 400);
   }
-  const address = await IndoreLocationEngine.reverseGeocode({ latitude: lat, longitude: lng });
+
+  const address = await DynamicLocationEngine.reverseGeocode({ latitude: lat, longitude: lng });
+
+  // Evaluate real merchant coverage for this reverse-geocoded location
+  let isServiceable = false;
+  let serviceableStoreCount = 0;
+  let nearestStoreDistanceKm = 0;
+  let deliveryEta = 'Expanding to this area soon';
+
+  if (address.isInsideIndia) {
+    try {
+      const stores = await prisma.store.findMany({ where: { isOpen: true, isVerified: true } });
+      const distances = stores.map((s: any) => ({
+        store: s,
+        distanceKm: GeospatialEngine.calculateDistanceKm(
+          { latitude: s.latitude, longitude: s.longitude },
+          { latitude: lat, longitude: lng }
+        )
+      }));
+      const serviceable = distances.filter((d: any) => d.distanceKm <= (d.store.serviceRadiusKm || 3.0));
+      serviceableStoreCount = serviceable.length;
+      isServiceable = serviceableStoreCount > 0;
+      if (distances.length > 0) {
+        nearestStoreDistanceKm = Math.min(...distances.map((d: any) => d.distanceKm));
+      }
+      if (isServiceable) {
+        const nearest = Math.min(...serviceable.map((d: any) => d.distanceKm));
+        deliveryEta = nearest <= 1.2 ? '15-20 min' : nearest <= 2.5 ? '20-30 min' : '25-35 min';
+      }
+    } catch (dbErr) {
+      console.warn('Could not query stores for reverse geocode serviceability:', dbErr);
+    }
+  }
+
+  address.isServiceable = isServiceable;
+  address.serviceableStoreCount = serviceableStoreCount;
+  address.nearestStoreDistanceKm = nearestStoreDistanceKm;
+  address.deliveryEta = deliveryEta;
+
   return c.json({ address });
 });
 
@@ -771,7 +873,7 @@ app.get('/api/location/serviceability', async (c) => {
     });
     const serviceableStores = evaluatedStores.filter((s: any) => s.isDeliveryServiceable);
     const minDistance = evaluatedStores.length > 0 ? Math.min(...evaluatedStores.map((s: any) => s.distanceKm)) : 0;
-    let overallEta = 'Store Pickup Only';
+    let overallEta = 'Expanding to this area soon';
     if (serviceableStores.length > 0) {
       const nearest = Math.min(...serviceableStores.map((s: any) => s.distanceKm));
       overallEta = nearest <= 1.2 ? '15-20 min' : nearest <= 2.5 ? '20-30 min' : '25-35 min';
@@ -787,6 +889,73 @@ app.get('/api/location/serviceability', async (c) => {
     });
   } catch (err: any) {
     return c.json({ error: 'Failed to evaluate serviceability', message: err.message }, 500);
+  }
+});
+
+// LOCATION: Revalidate Cart Items When Location Changes (Cart Safety)
+app.post('/api/location/validate-cart', async (c) => {
+  const prisma = c.get('prisma');
+  try {
+    const body = await c.req.json().catch(() => ({}));
+    const { items = [], lat, lng, city = '' } = body;
+
+    const latNum = parseFloat(lat);
+    const lngNum = parseFloat(lng);
+    const hasCoords = !isNaN(latNum) && !isNaN(lngNum);
+
+    const storeIds: string[] = Array.from(new Set(items.map((it: any) => String(it.storeId || '')).filter(Boolean)));
+    const stores = await prisma.store.findMany({
+      where: { id: { in: storeIds } }
+    });
+    const storeMap = new Map(stores.map((s: any) => [s.id, s]));
+
+    const unserviceableItems: Array<{ productId: string; storeId: string; storeName: string; reason: string }> = [];
+
+    for (const item of items) {
+      const store: any = storeMap.get(item.storeId);
+      if (!store) {
+        unserviceableItems.push({
+          productId: item.productId,
+          storeId: item.storeId,
+          storeName: 'Unknown Store',
+          reason: 'Store is no longer active'
+        });
+        continue;
+      }
+
+      if (hasCoords) {
+        const distKm = GeospatialEngine.calculateDistanceKm(
+          { latitude: store.latitude, longitude: store.longitude },
+          { latitude: latNum, longitude: lngNum }
+        );
+        if (distKm > (store.serviceRadiusKm || 3.0)) {
+          unserviceableItems.push({
+            productId: item.productId,
+            storeId: store.id,
+            storeName: store.name,
+            reason: `Store ${store.name} is ${distKm.toFixed(1)} km away (exceeds delivery radius of ${store.serviceRadiusKm || 3} km)`
+          });
+        }
+      } else if (city && store.city && store.city.toLowerCase() !== city.toLowerCase()) {
+        unserviceableItems.push({
+          productId: item.productId,
+          storeId: store.id,
+          storeName: store.name,
+          reason: `Store ${store.name} only delivers locally in ${store.city}`
+        });
+      }
+    }
+
+    return c.json({
+      isAllServiceable: unserviceableItems.length === 0,
+      unserviceableCount: unserviceableItems.length,
+      unserviceableItems,
+      message: unserviceableItems.length > 0
+        ? `${unserviceableItems.length} item(s) cannot be delivered to your selected location, but remain saved in your cart.`
+        : 'All cart items are deliverable to this location.'
+    });
+  } catch (err: any) {
+    return c.json({ error: 'Failed to validate cart location', message: err.message }, 500);
   }
 });
 
@@ -2131,9 +2300,52 @@ app.get('/media/prescriptions/*', authMiddleware, async (c) => {
   return new Response(object.body, { headers });
 });
 
-// Mount Wholesale Marketplace & App Download Centre Routers
+// Mount Wholesale Marketplace & App Download Centre & Delivery Partner Routers
 app.route('/api/wholesale', wholesaleRouter);
 app.route('/api/apps', publicAppsRouter);
 app.route('/api/admin/app-releases', adminAppReleasesRouter);
+app.route('/api/delivery-partner', deliveryPartnerRouter);
+app.route('/api/merchant', merchantRouter);
+
+// Upload alias for Android multipart image upload
+app.post('/api/upload/image', authMiddleware, async (c) => {
+  try {
+    const body = await c.req.parseBody();
+    const file: any = body['image'] || body['file'];
+
+    if (!file || typeof file === 'string') {
+      return c.json({ success: false, error: 'Valid image file is required' }, 400);
+    }
+
+    const buffer = await file.arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+
+    if (bytes.length > 10 * 1024 * 1024) {
+      return c.json({ success: false, error: 'File size exceeds 10MB limit' }, 400);
+    }
+
+    const user = c.get('user')!;
+    const ext = file.name ? file.name.split('.').pop() || 'jpg' : 'jpg';
+    const key = `products/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+
+    if (c.env.MEDIA_BUCKET) {
+      await c.env.MEDIA_BUCKET.put(key, bytes, {
+        httpMetadata: { contentType: file.type || 'image/jpeg' },
+        customMetadata: { ownerId: user.id }
+      });
+    }
+
+    const url = `/media/${key}`;
+    return c.json({
+      success: true,
+      url,
+      filename: file.name || key,
+      size: bytes.length,
+      provider: 'r2'
+    });
+  } catch (err: any) {
+    return c.json({ success: false, error: 'Upload failed', message: err.message }, 500);
+  }
+});
 
 export default app;

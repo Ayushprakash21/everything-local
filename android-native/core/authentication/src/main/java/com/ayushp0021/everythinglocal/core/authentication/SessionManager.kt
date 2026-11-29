@@ -25,6 +25,8 @@ class SessionManager(private val context: Context) {
     }
 
     val tokenFlow: Flow<String?> = context.dataStore.data.map { prefs -> prefs[KEY_TOKEN] }
+    val userIdFlow: Flow<String?> = context.dataStore.data.map { prefs -> prefs[KEY_USER_ID] }
+    val userEmailFlow: Flow<String?> = context.dataStore.data.map { prefs -> prefs[KEY_USER_EMAIL] }
     val userRoleFlow: Flow<String?> = context.dataStore.data.map { prefs -> prefs[KEY_USER_ROLE] }
     val storeIdFlow: Flow<String?> = context.dataStore.data.map { prefs -> prefs[KEY_STORE_ID] }
     val userNameFlow: Flow<String?> = context.dataStore.data.map { prefs -> prefs[KEY_USER_NAME] }
@@ -56,8 +58,24 @@ class SessionManager(private val context: Context) {
         return context.dataStore.data.map { it[KEY_TOKEN] }.firstOrNull()
     }
 
+    suspend fun getUserId(): String? {
+        return context.dataStore.data.map { it[KEY_USER_ID] }.firstOrNull()
+    }
+
+    suspend fun getUserEmail(): String? {
+        return context.dataStore.data.map { it[KEY_USER_EMAIL] }.firstOrNull()
+    }
+
+    suspend fun getUserName(): String? {
+        return context.dataStore.data.map { it[KEY_USER_NAME] }.firstOrNull()
+    }
+
     suspend fun getStoreId(): String? {
         return context.dataStore.data.map { it[KEY_STORE_ID] }.firstOrNull()
+    }
+
+    suspend fun setStoreId(storeId: String) {
+        context.dataStore.edit { it[KEY_STORE_ID] = storeId }
     }
 
     suspend fun getUserRole(): String? {

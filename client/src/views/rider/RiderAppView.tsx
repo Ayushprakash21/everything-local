@@ -281,22 +281,17 @@ export const RiderAppView: React.FC<{ openAuth: () => void }> = ({ openAuth }) =
     return (
       <div className="max-w-lg mx-auto px-4 py-12 sm:py-16">
         <div className="bg-white rounded-3xl border border-slate-200/90 p-8 sm:p-10 shadow-card text-center space-y-5">
-          {/* Official EveryBazaar Brand Lockup */}
+          {/* Official EveryBazaar Delivery Partner Brand Lockup */}
           <div className="flex flex-col items-center justify-center gap-3">
-            <div className="flex items-center justify-center gap-3">
-              <BrandLogo variant="symbol" size={52} className="rounded-2xl shadow-xs shrink-0" />
-              <div className="text-left">
-                <div className="text-2xl font-black tracking-tight leading-none">
-                  <span className="text-[#0B1F3B]">Every</span>
-                  <span className="text-[#F5B82E]">Bazaar</span>
-                </div>
-                <p className="text-[11px] font-bold text-slate-500 mt-1">
-                  Shop more. Save more. Live better.
-                </p>
-              </div>
+            <div className="w-20 h-20 rounded-2xl bg-[#0B1F3B] p-1.5 flex items-center justify-center shadow-md border border-emerald-300 overflow-hidden">
+              <img
+                src="/brand/apps/EveryBazaar-Delivery-Partner-App.png"
+                alt="EveryBazaar Delivery Partner App Icon"
+                className="w-full h-full object-contain"
+              />
             </div>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-[10px] font-black uppercase tracking-wider text-amber-900">
-              <Bike className="w-3.5 h-3.5 text-amber-600" />
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-black uppercase tracking-wider text-emerald-900">
+              <Bike className="w-3.5 h-3.5 text-emerald-600" />
               <span>Delivery Partner Portal</span>
             </span>
           </div>
@@ -312,7 +307,7 @@ export const RiderAppView: React.FC<{ openAuth: () => void }> = ({ openAuth }) =
 
           <button
             onClick={openAuth}
-            className="w-full sm:w-auto px-8 py-3.5 bg-[#0B1F3A] hover:bg-[#071324] text-white rounded-2xl text-xs font-black shadow-md transition active:scale-95"
+            className="w-full sm:w-auto px-8 py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl text-xs font-black shadow-md shadow-emerald-200 transition active:scale-95"
           >
             Partner Sign In
           </button>
@@ -437,8 +432,12 @@ export const RiderAppView: React.FC<{ openAuth: () => void }> = ({ openAuth }) =
       {/* Rider Header Bar */}
       <div className="bg-white rounded-3xl border border-slate-200/90 p-5 shadow-card flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
-          <div className="w-12 h-12 bg-amber-500/10 text-amber-600 rounded-2xl flex items-center justify-center font-black">
-            <Bike className="w-6 h-6" />
+          <div className="w-12 h-12 bg-[#0B1F3B] p-1 rounded-2xl flex items-center justify-center border border-emerald-300 shadow-2xs overflow-hidden shrink-0">
+            <img
+              src="/brand/apps/EveryBazaar-Delivery-Partner-App.png"
+              alt="EveryBazaar Delivery Partner"
+              className="w-full h-full object-contain"
+            />
           </div>
           <div>
             <div className="flex items-center gap-2">

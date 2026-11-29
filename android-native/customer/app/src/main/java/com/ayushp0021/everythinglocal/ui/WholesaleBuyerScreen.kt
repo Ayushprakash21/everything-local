@@ -29,9 +29,11 @@ fun WholesaleBuyerScreen(
     var rfqs by remember { mutableStateOf<List<WholesaleRfqDto>>(emptyList()) }
     var selectedTab by remember { mutableIntStateOf(0) }
     var statusMsg by remember { mutableStateOf<String?>(null) }
+    var isLoading by remember { mutableStateOf(true) }
 
     fun refresh() {
         scope.launch {
+            isLoading = true
             try {
                 products = api.getWholesaleProducts().products
                 cart = runCatching { api.getWholesaleCart() }.getOrDefault(WholesaleCartResponse())
@@ -39,6 +41,8 @@ fun WholesaleBuyerScreen(
                 rfqs = runCatching { api.getWholesaleBuyerRfqs().rfqs }.getOrDefault(emptyList())
             } catch (e: Exception) {
                 statusMsg = e.message
+            } finally {
+                isLoading = false
             }
         }
     }
@@ -65,96 +69,110 @@ fun WholesaleBuyerScreen(
         }
 
         Spacer(Modifier.height(10.dp))
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            when (selectedTab) {
-                0 -> {
-                    items(products) { p ->
-                        Card(modifier = Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(14.dp)) {
-                                Text(p.title, fontWeight = FontWeight.Bold)
-                                Text("Supplier: ${p.wholesaler?.businessName ?: "Verified"} • MOQ: ${p.moq} ${p.unitOfMeasurement}")
-                                Text("Starting ${Formatters.formatPaise(p.basePricePaise)} / ${p.unitOfMeasurement}")
-                                Spacer(Modifier.height(6.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Button(onClick = {
-                                        scope.launch {
-                                            runCatching { api.addToWholesaleCart(WholesaleCartAddRequest(p.id, p.moq)) }
-                                                .onSuccess { statusMsg = "Added ${p.moq} ${p.unitOfMeasurement} to Wholesale Cart"; refresh() }
-                                                .onFailure { statusMsg = it.message }
-                                        }
-                                    }) { Text("Add MOQ (${p.moq})") }
-                                    OutlinedButton(onClick = {
-                                        scope.launch {
-                                            runCatching {
-                                                api.submitWholesaleRfq(
-                                                    WholesaleRfqCreateRequest(
-                                                        productId = p.id,
-                                                        requestedQty = p.moq * 2,
-                                                        deliveryCity = "Indore",
-                                                        deliveryPincode = "452001",
-                                                        deliveryAddress = "Indore Business Hub"
+        if (isLoading) {
+            Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+            }
+        } else if (selectedTab == 0 && products.isEmpty()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                    Text("No wholesale products currently listed.", style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.height(8.dp))
+                    Button(onClick = { refresh() }) { Text("Retry") }
+                }
+            }
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                when (selectedTab) {
+                    0 -> {
+                        items(products) { p ->
+                            Card(modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(14.dp)) {
+                                    Text(p.title, fontWeight = FontWeight.Bold)
+                                    Text("Supplier: ${p.wholesaler?.businessName ?: "Verified"} • MOQ: ${p.moq} ${p.unitOfMeasurement}")
+                                    Text("Starting ${Formatters.formatPaise(p.basePricePaise)} / ${p.unitOfMeasurement}")
+                                    Spacer(Modifier.height(6.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(onClick = {
+                                            scope.launch {
+                                                runCatching { api.addToWholesaleCart(WholesaleCartAddRequest(p.id, p.moq)) }
+                                                    .onSuccess { statusMsg = "Added ${p.moq} ${p.unitOfMeasurement} to Wholesale Cart"; refresh() }
+                                                    .onFailure { statusMsg = it.message }
+                                            }
+                                        }) { Text("Add MOQ (${p.moq})") }
+                                        OutlinedButton(onClick = {
+                                            scope.launch {
+                                                runCatching {
+                                                    api.submitWholesaleRfq(
+                                                        WholesaleRfqCreateRequest(
+                                                            productId = p.id,
+                                                            requestedQty = p.moq * 2,
+                                                            deliveryCity = "Indore",
+                                                            deliveryPincode = "452001",
+                                                            deliveryAddress = "Indore Business Hub"
+                                                        )
                                                     )
-                                                )
-                                            }.onSuccess { statusMsg = "RFQ submitted"; refresh() }
-                                                .onFailure { statusMsg = it.message }
-                                        }
-                                    }) { Text("Request Quote") }
+                                                }.onSuccess { statusMsg = "RFQ submitted"; refresh() }
+                                                    .onFailure { statusMsg = it.message }
+                                            }
+                                        }) { Text("Request Quote") }
+                                    }
                                 }
                             }
                         }
                     }
-                }
-                1 -> {
-                    items(cart.items) { ci ->
-                        Card(modifier = Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(14.dp)) {
-                                Text(ci.product.title, fontWeight = FontWeight.Bold)
-                                Text("Qty: ${ci.quantity} • Total: ${Formatters.formatPaise(ci.lineTotalPaise)}")
+                    1 -> {
+                        items(cart.items) { ci ->
+                            Card(modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(14.dp)) {
+                                    Text(ci.product.title, fontWeight = FontWeight.Bold)
+                                    Text("Qty: ${ci.quantity} • Total: ${Formatters.formatPaise(ci.lineTotalPaise)}")
+                                }
                             }
                         }
-                    }
-                    if (cart.items.isNotEmpty()) {
-                        item {
-                            Button(
-                                onClick = {
-                                    scope.launch {
-                                        runCatching {
-                                            api.checkoutWholesale(
-                                                WholesaleCheckoutRequest(
-                                                    shippingAddress = WholesaleShippingAddressDto(
-                                                        addressLine = "Shop 12, Indore",
-                                                        city = "Indore",
-                                                        pincode = "452001"
+                        if (cart.items.isNotEmpty()) {
+                            item {
+                                Button(
+                                    onClick = {
+                                        scope.launch {
+                                            runCatching {
+                                                api.checkoutWholesale(
+                                                    WholesaleCheckoutRequest(
+                                                        shippingAddress = WholesaleShippingAddressDto(
+                                                            addressLine = "Shop 12, Indore",
+                                                            city = "Indore",
+                                                            pincode = "452001"
+                                                        )
                                                     )
                                                 )
-                                            )
-                                        }.onSuccess { statusMsg = "Wholesale order placed!"; selectedTab = 2; refresh() }
-                                            .onFailure { statusMsg = it.message }
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text("Place Wholesale Order (${Formatters.formatPaise(cart.summary.totalPaise)})")
+                                            }.onSuccess { statusMsg = "Wholesale order placed!"; selectedTab = 2; refresh() }
+                                                .onFailure { statusMsg = it.message }
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("Place Wholesale Order (${Formatters.formatPaise(cart.summary.totalPaise)})")
+                                }
                             }
                         }
                     }
-                }
-                2 -> {
-                    items(orders) { o ->
-                        Card(modifier = Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(14.dp)) {
-                                Text("${o.orderNumber} • ${o.status}", fontWeight = FontWeight.Bold)
-                                Text("Total: ${Formatters.formatPaise(o.totalPaise)} • ${o.fulfillmentMethod}")
+                    2 -> {
+                        items(orders) { o ->
+                            Card(modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(14.dp)) {
+                                    Text("${o.orderNumber} • ${o.status}", fontWeight = FontWeight.Bold)
+                                    Text("Total: ${Formatters.formatPaise(o.totalPaise)} • ${o.fulfillmentMethod}")
+                                }
                             }
                         }
                     }
-                }
-                3 -> {
-                    items(rfqs) { r ->
-                        Card(modifier = Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(14.dp)) {
-                                Text("${r.rfqNumber} • ${r.status}", fontWeight = FontWeight.Bold)
-                                Text("${r.product?.title ?: ""} • Qty: ${r.requestedQty}")
+                    3 -> {
+                        items(rfqs) { r ->
+                            Card(modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(14.dp)) {
+                                    Text("${r.rfqNumber} • ${r.status}", fontWeight = FontWeight.Bold)
+                                    Text("${r.product?.title ?: ""} • Qty: ${r.requestedQty}")
+                                }
                             }
                         }
                     }

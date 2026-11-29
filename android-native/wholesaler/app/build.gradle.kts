@@ -19,11 +19,11 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.ayushp0021.everythinglocal.wholesaler"
+        applicationId = "com.everybazaar.wholesale"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 200
+        versionName = "2.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -47,6 +47,14 @@ android {
             buildConfigField("String", "API_BASE_URL", "\"https://everything-local-api.everything-local.workers.dev/api/\"")
             buildConfigField("String", "ENVIRONMENT", "\"DEBUG\"")
             buildConfigField("Boolean", "IS_DEBUG_NETWORK", "true")
+        }
+        create("staging") {
+            initWith(getByName("debug"))
+            matchingFallbacks += listOf("debug")
+            buildConfigField("String", "API_BASE_URL", "\"https://everybazaar-api-dev.everything-local.workers.dev/api/\"")
+            buildConfigField("String", "ENVIRONMENT", "\"STAGING\"")
+            buildConfigField("Boolean", "IS_DEBUG_NETWORK", "false")
+            signingConfig = signingConfigs.getByName("release")
         }
         release {
             isMinifyEnabled = false

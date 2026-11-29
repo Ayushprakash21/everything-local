@@ -223,7 +223,7 @@ fun HomeScreen(
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                "Made for India. Rooted in Local.",
+                                "Your Neighbourhood. Your Marketplace. • Made for India. Rooted in Local.",
                                 fontWeight = FontWeight.Black,
                                 fontSize = 13.sp,
                                 color = TextDark

@@ -4,8 +4,14 @@ import workerApp from '../server/src/worker';
 const mockEnv = {
   DB: {
     prepare: () => ({
-      bind: () => ({ all: async () => ({ results: [] }), first: async () => null, run: async () => ({ success: true }) }),
+      bind: () => ({
+        all: async () => ({ results: [] }),
+        raw: async () => [],
+        first: async () => null,
+        run: async () => ({ success: true })
+      }),
       all: async () => ({ results: [] }),
+      raw: async () => [],
       first: async () => null,
       run: async () => ({ success: true })
     })

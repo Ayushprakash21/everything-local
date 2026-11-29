@@ -162,12 +162,21 @@ export interface GeocodedLocation {
   subLocality?: string;
   road?: string;
   city: string;
+  district?: string;
   state: string;
+  stateCode?: string;
+  country?: string;
+  countryCode?: string;
   pincode: string;
   latitude: number;
   longitude: number;
   formattedAddress: string;
   isServiceable?: boolean;
+  serviceableStoreCount?: number;
+  nearestStoreDistanceKm?: number;
+  deliveryEta?: string;
+  isInsideIndia?: boolean;
+  provider?: string;
 }
 
 export interface ServiceabilityInfo {

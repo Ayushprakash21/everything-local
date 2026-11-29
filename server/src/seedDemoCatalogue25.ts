@@ -683,15 +683,18 @@ function generateSqlFile() {
     if (items.length === 0) {
       const spec = OTHER_CATEGORIES_SPEC.find((s) => s.slug === parent.slug);
       if (spec) {
-        items = spec.items.map(([name, brand, pack, priceRs, mrpRs], i) => ({
-          name,
-          brand,
-          pack,
-          priceRs,
-          mrpRs,
-          img: i % 5 === 4 && spec.altImg ? spec.altImg : spec.img,
-          desc: `${name} (${pack}) by ${brand} — authentic everyday retail essential from verified Indore stores.`
-        }));
+        items = spec.items.map(([name, brand, pack, priceRs, mrpRs]) => {
+          const prodSlug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+          return {
+            name,
+            brand,
+            pack,
+            priceRs,
+            mrpRs,
+            img: `/products/${parent.slug}/${prodSlug}.webp`,
+            desc: `${name} (${pack}) by ${brand} — authentic everyday retail essential from verified Indore stores.`
+          };
+        });
       }
     }
 

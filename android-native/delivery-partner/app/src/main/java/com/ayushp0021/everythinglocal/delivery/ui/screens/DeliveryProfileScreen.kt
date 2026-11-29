@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ayushp0021.everythinglocal.core.designsystem.AboutEveryBazaarDialog
 import com.ayushp0021.everythinglocal.delivery.theme.CourierAmberAccent
 import com.ayushp0021.everythinglocal.delivery.theme.CourierBlueDark
 import com.ayushp0021.everythinglocal.delivery.theme.CourierBluePrimary
@@ -29,6 +30,11 @@ fun DeliveryProfileScreen(
     val state by viewModel.uiState.collectAsState()
     val profile = state.profile
     val scrollState = rememberScrollState()
+    var showAboutDialog by remember { mutableStateOf(false) }
+
+    if (showAboutDialog) {
+        AboutEveryBazaarDialog(onDismiss = { showAboutDialog = false })
+    }
 
     Scaffold(
         topBar = {
@@ -119,6 +125,20 @@ fun DeliveryProfileScreen(
                         Text("1800-LOCAL-HELP", fontWeight = FontWeight.Bold, color = CourierBluePrimary, fontSize = 13.sp)
                     }
                 }
+            }
+
+            // About EveryBazaar & Founder
+            Button(
+                onClick = { showAboutDialog = true },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = CourierBlueDark)
+            ) {
+                Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(18.dp), tint = Color.White)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("About EveryBazaar & Founder", fontWeight = FontWeight.Bold, color = Color.White)
             }
 
             // Logout Action

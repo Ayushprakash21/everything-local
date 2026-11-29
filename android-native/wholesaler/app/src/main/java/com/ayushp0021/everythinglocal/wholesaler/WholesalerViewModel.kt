@@ -19,6 +19,7 @@ data class WholesalerUiState(
     val statusMessage: String? = null,
     val user: User? = null,
     val profile: WholesalerProfileDto? = null,
+    val selectedWarehouse: WholesaleWarehouseDto? = null,
     val needsOnboarding: Boolean = false,
     val metrics: WholesaleConsoleMetricsDto = WholesaleConsoleMetricsDto(),
     val categories: List<WholesaleCategoryDto> = emptyList(),
@@ -81,17 +82,26 @@ class WholesalerViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
+    fun selectWarehouse(warehouse: WholesaleWarehouseDto) {
+        _uiState.value = _uiState.value.copy(selectedWarehouse = warehouse)
+    }
+
     fun loadConsole() {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
             try {
                 val cats = api.getWholesaleCategories().categories
                 val overview = api.getWholesalerConsoleOverview()
+                val currentWarehouse = _uiState.value.selectedWarehouse
+                    ?: overview.profile.warehouses.firstOrNull { it.isDefault }
+                    ?: overview.profile.warehouses.firstOrNull()
+
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
                     needsOnboarding = false,
                     categories = cats,
                     profile = overview.profile,
+                    selectedWarehouse = currentWarehouse,
                     metrics = overview.metrics,
                     products = overview.products,
                     orders = overview.orders,
@@ -146,12 +156,14 @@ class WholesalerViewModel(application: Application) : AndroidViewModel(applicati
     fun createProduct(
         categoryId: String,
         title: String,
+        brand: String,
         sku: String,
         unit: String,
         moq: Int,
-        pricePaise: Int,
-        stock: Int,
-        description: String
+        basePricePaise: Int,
+        initialStock: Int,
+        description: String,
+        tiers: List<WholesalePriceTierDto>
     ) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
@@ -160,18 +172,35 @@ class WholesalerViewModel(application: Application) : AndroidViewModel(applicati
                     WholesaleProductCreateRequest(
                         categoryId = categoryId,
                         title = title,
+                        brand = brand.ifBlank { null },
                         description = description,
                         sku = sku,
                         unitOfMeasurement = unit,
                         moq = moq,
-                        basePricePaise = pricePaise,
-                        initialStock = stock
+                        basePricePaise = basePricePaise,
+                        initialStock = initialStock,
+                        priceTiers = tiers
                     )
                 )
-                _uiState.value = _uiState.value.copy(statusMessage = "Product submitted for approval")
+                _uiState.value = _uiState.value.copy(statusMessage = "Product created successfully")
                 loadConsole()
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(isLoading = false, error = e.message)
+            }
+        }
+    }
+
+    fun updateInventory(productId: String, availableQty: Int, lowStockThreshold: Int) {
+        viewModelScope.launch {
+            try {
+                api.updateWholesaleInventory(
+                    productId,
+                    mapOf("availableQty" to availableQty, "lowStockThreshold" to lowStockThreshold)
+                )
+                _uiState.value = _uiState.value.copy(statusMessage = "Inventory updated")
+                loadConsole()
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(error = e.message)
             }
         }
     }
@@ -180,6 +209,7 @@ class WholesalerViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             try {
                 api.updateWholesaleOrderStatus(orderId, mapOf("status" to status))
+                _uiState.value = _uiState.value.copy(statusMessage = "Order status updated to $status")
                 loadConsole()
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(error = e.message)
@@ -187,17 +217,69 @@ class WholesalerViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
-    fun submitQuote(rfqId: String, unitPricePaise: Int, qty: Int) {
+    fun dispatchOrder(orderId: String, carrierName: String, lrNumber: String, vehicleDetails: String) {
+        viewModelScope.launch {
+            try {
+                api.updateWholesaleOrderStatus(
+                    orderId,
+                    mapOf(
+                        "status" to "DISPATCHED",
+                        "carrierName" to carrierName,
+                        "lrNumber" to lrNumber,
+                        "trackingNumber" to lrNumber,
+                        "vehicleDetails" to vehicleDetails
+                    )
+                )
+                _uiState.value = _uiState.value.copy(statusMessage = "Consignment dispatched via $carrierName")
+                loadConsole()
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(error = e.message)
+            }
+        }
+    }
+
+    fun submitQuote(
+        rfqId: String,
+        unitPricePaise: Int,
+        qty: Int,
+        deliveryChargePaise: Int,
+        validDays: Int,
+        terms: String
+    ) {
         viewModelScope.launch {
             try {
                 api.submitWholesalerQuote(
                     rfqId,
                     WholesaleQuoteCreateRequest(
                         quotedUnitPricePaise = unitPricePaise,
-                        quotedQty = qty
+                        quotedQty = qty,
+                        deliveryChargePaise = deliveryChargePaise,
+                        validDays = validDays,
+                        termsAndConditions = terms
                     )
                 )
-                _uiState.value = _uiState.value.copy(statusMessage = "Quotation sent to buyer")
+                _uiState.value = _uiState.value.copy(statusMessage = "Formal quotation dispatched to buyer")
+                loadConsole()
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(error = e.message)
+            }
+        }
+    }
+
+    fun addWarehouse(name: String, address: String, city: String, pincode: String, phone: String) {
+        viewModelScope.launch {
+            try {
+                api.createWholesaleWarehouse(
+                    mapOf(
+                        "name" to name,
+                        "addressLine" to address,
+                        "city" to city,
+                        "state" to "Madhya Pradesh",
+                        "pincode" to pincode,
+                        "contactPhone" to phone
+                    )
+                )
+                _uiState.value = _uiState.value.copy(statusMessage = "Warehouse godown created")
                 loadConsole()
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(error = e.message)
