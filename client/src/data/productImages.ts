@@ -377,6 +377,9 @@ export const PRODUCT_IMAGE_LOOKUP: Record<string, string> = {
 };
 
 export function resolveProductImage(name?: string, currentUrl?: string | null, _category?: string): string {
+  if (currentUrl && (currentUrl.startsWith("https://") || currentUrl.startsWith("/media/public/"))) {
+    return currentUrl;
+  }
   if (!name) return currentUrl || "";
   const key = name.toLowerCase().trim();
   if (PRODUCT_IMAGE_LOOKUP[key]) {

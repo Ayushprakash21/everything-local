@@ -1,0 +1,25 @@
+{
+  "totalImported": 1000,
+  "rejectedOrDuplicateCount": 39,
+  "uniqueSha256Count": 1000,
+  "brokenCount": 0,
+  "totalStorageBytes": 56580002,
+  "totalStorageMB": 53.96,
+  "categoryTotals": {
+    "groceries-daily-essentials": 150,
+    "fashion-men": 65,
+    "fashion-women": 100,
+    "fashion-kids-baby": 55,
+    "home-decor-living": 100,
+    "electronics-gadgets": 85,
+    "electricals-hardware": 55,
+    "pooja-samagri-spiritual": 55,
+    "local-dairy": 45,
+    "sweet-shops-mithai": 65,
+    "food-delivery-restaurants": 90,
+    "bakery-desserts": 35,
+    "beauty-personal-care": 35,
+    "pet-supplies": 25,
+    "pharmacy": 40
+  }
+}

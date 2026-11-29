@@ -15,7 +15,10 @@ import {
   Layers,
   ShoppingBag,
   Store as StoreIcon,
-  Check
+  Check,
+  Upload,
+  Trash2,
+  ShieldAlert
 } from 'lucide-react';
 
 interface ImageryProduct {
@@ -42,6 +45,11 @@ interface ImageryMetrics {
   aiStudioCount: number;
   merchantUploadedCount: number;
   missingCount: number;
+  totalAssets?: number;
+  uniqueAssets?: number;
+  duplicateCount?: number;
+  totalStorageBytes?: number;
+  categoryBreakdown?: { categoryName: string; count: number; sizeBytes: number }[];
 }
 
 const PRESET_OPTIONS = [
@@ -94,17 +102,66 @@ export const AdminProductImageryView: React.FC = () => {
   const [customUrl, setCustomUrl] = useState('');
   const [previewProduct, setPreviewProduct] = useState<ImageryProduct | null>(null);
   const [saving, setSaving] = useState(false);
+  const [auditResult, setAuditResult] = useState<any>(null);
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [uploadPreviewUrl, setUploadPreviewUrl] = useState<string | null>(null);
+  const [uploadCategory, setUploadCategory] = useState('groceries-daily-essentials');
+  const [uploadProductName, setUploadProductName] = useState('');
+  const [uploading, setUploading] = useState(false);
 
   const fetchImageryData = async () => {
     setLoading(true);
     try {
-      const res = await request<{ metrics: ImageryMetrics; products: ImageryProduct[] }>('/admin/imagery/products');
+      const [res, audit] = await Promise.all([
+        request<{ metrics: ImageryMetrics; products: ImageryProduct[] }>('/admin/imagery/products?limit=250'),
+        request<any>('/admin/imagery/audit').catch(() => null),
+      ]);
       setMetrics(res.metrics);
       setProducts(res.products);
+      if (audit) setAuditResult(audit);
     } catch (err: any) {
       console.error('Failed to load imagery status:', err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleUploadNewImage = async () => {
+    if (!uploadFile) return;
+    setUploading(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', uploadFile);
+      fd.append('categorySlug', uploadCategory);
+      fd.append('categoryName', uploadCategory);
+      fd.append('productName', uploadProductName || uploadFile.name);
+      const token = localStorage.getItem('eb_token');
+      const apiBase = (import.meta as any).env?.VITE_API_BASE_URL || 'https://everything-local-api.everything-local.workers.dev';
+      const resp = await fetch(`${apiBase}/api/admin/imagery/upload`, {
+        method: 'POST',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: fd,
+      });
+      if (!resp.ok) throw new Error('Upload failed');
+      setUploadFile(null);
+      setUploadPreviewUrl(null);
+      setUploadProductName('');
+      await fetchImageryData();
+    } catch (err: any) {
+      alert(err.message || 'Upload failed');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleDeleteUnused = async () => {
+    if (!confirm('Delete all unused demo image assets from R2 & D1?')) return;
+    try {
+      const res = await request<{ deletedCount: number }>('/admin/imagery/unused', { method: 'DELETE' });
+      alert(`Deleted ${res.deletedCount} unused demo assets.`);
+      await fetchImageryData();
+    } catch (err: any) {
+      alert(err.message || 'Failed to delete unused assets');
     }
   };
 
@@ -165,14 +222,23 @@ export const AdminProductImageryView: React.FC = () => {
               Production quality control, realistic photography coverage, and image provenance management across EveryBazaar.
             </p>
           </div>
-          <button
-            onClick={fetchImageryData}
-            disabled={loading}
-            className="flex items-center gap-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-all self-start md:self-auto"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            Refresh Audit
-          </button>
+          <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+            <button
+              onClick={handleDeleteUnused}
+              className="flex items-center gap-1.5 px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs rounded-xl transition-all cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              Delete Unused
+            </button>
+            <button
+              onClick={fetchImageryData}
+              disabled={loading}
+              className="flex items-center gap-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-all cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+              Refresh Audit
+            </button>
+          </div>
         </div>
 
         {/* Metric Cards Grid */}
@@ -214,10 +280,101 @@ export const AdminProductImageryView: React.FC = () => {
             <div className="p-4 rounded-xl bg-amber-50 border border-amber-100 col-span-2 md:col-span-1">
               <div className="text-xs font-semibold text-amber-800 uppercase tracking-wider">Visual Coverage</div>
               <div className="text-2xl font-black text-amber-950 mt-1">{metrics.coveragePct}%</div>
-              <div className="text-[11px] text-amber-700 mt-0.5">High-fidelity photo readiness</div>
+              <div className="text-[11px] text-amber-700 mt-0.5">
+                {metrics.totalStorageBytes ? `${(metrics.totalStorageBytes / (1024 * 1024)).toFixed(1)} MB in R2` : 'High-fidelity photo readiness'}
+              </div>
             </div>
           </div>
         )}
+
+        {/* R2 Upload + Audit Summary */}
+        <div className="mt-5 pt-5 border-t border-slate-100 grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
+            <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
+              <Upload className="w-4 h-4 text-amber-600" /> Upload New Image to R2 Storage (with Preview)
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="text"
+                placeholder="Product / Asset Name"
+                value={uploadProductName}
+                onChange={(e) => setUploadProductName(e.target.value)}
+                className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs flex-1 min-w-[140px]"
+              />
+              <select
+                value={uploadCategory}
+                onChange={(e) => setUploadCategory(e.target.value)}
+                className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold"
+              >
+                <option value="groceries-daily-essentials">Groceries</option>
+                <option value="fashion-men">Men&apos;s Fashion</option>
+                <option value="fashion-women">Women&apos;s Fashion</option>
+                <option value="home-decor-living">Home Decor</option>
+                <option value="electronics-gadgets">Electronics</option>
+                <option value="sweet-shops-mithai">Sweets &amp; Mithai</option>
+                <option value="food-delivery-restaurants">Restaurants</option>
+              </select>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(e) => {
+                  const f = e.target.files?.[0] || null;
+                  setUploadFile(f);
+                  setUploadPreviewUrl(f ? URL.createObjectURL(f) : null);
+                }}
+                className="text-xs"
+              />
+            </div>
+            {uploadPreviewUrl && (
+              <div className="flex items-center gap-3 bg-white p-2.5 rounded-xl border border-slate-200">
+                <img src={uploadPreviewUrl} alt="Upload preview" className="w-14 h-14 object-contain rounded-lg bg-slate-50" />
+                <div className="flex-1 text-xs">
+                  <p className="font-bold text-slate-800">{uploadFile?.name}</p>
+                  <p className="text-slate-400">{uploadFile ? `${Math.round(uploadFile.size / 1024)} KB` : ''}</p>
+                </div>
+                <button
+                  type="button"
+                  disabled={uploading}
+                  onClick={handleUploadNewImage}
+                  className="px-3 py-1.5 rounded-xl bg-forest-900 text-white text-xs font-black cursor-pointer"
+                >
+                  {uploading ? 'Uploading...' : 'Publish to R2'}
+                </button>
+              </div>
+            )}
+          </div>
+
+          {auditResult && (
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+              <div className="text-xs font-black text-slate-900 flex items-center gap-1.5">
+                <ShieldAlert className="w-4 h-4 text-emerald-600" /> R2 Asset Audit &amp; Category Totals
+              </div>
+              <div className="flex flex-wrap gap-2 text-[11px] font-bold">
+                <span className="px-2.5 py-1 rounded-lg bg-white border border-slate-200">
+                  Assets: {auditResult.totalAssets} ({auditResult.uniqueAssets} unique)
+                </span>
+                <span className="px-2.5 py-1 rounded-lg bg-white border border-slate-200">
+                  Duplicates: {auditResult.duplicateGroups?.length || 0}
+                </span>
+                <span className="px-2.5 py-1 rounded-lg bg-white border border-slate-200">
+                  Broken URLs: {auditResult.brokenAssets?.length || 0}
+                </span>
+                <span className="px-2.5 py-1 rounded-lg bg-white border border-slate-200">
+                  Missing Images: {auditResult.missingProducts?.length || 0}
+                </span>
+              </div>
+              {auditResult.categoryTotals && auditResult.categoryTotals.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 max-h-20 overflow-y-auto pt-1">
+                  {auditResult.categoryTotals.map((ct: any) => (
+                    <span key={ct.categoryName} className="text-[10px] font-semibold bg-amber-50 text-amber-900 border border-amber-200 px-2 py-0.5 rounded-md">
+                      {ct.categoryName}: {ct.count}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Filters and Controls */}
