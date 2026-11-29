@@ -5,6 +5,15 @@ export default {
     "./client/src/**/*.{js,ts,jsx,tsx}",
   ],
   theme: {
+    // screens must be at theme level (not inside extend) to replace defaults
+    screens: {
+      'sm': '640px',
+      'md': '768px',
+      'lg': '1024px',
+      'desktop': '1200px',
+      'xl': '1280px',
+      '2xl': '1536px',
+    },
     extend: {
       colors: {
         // EveryBazaar Approved Brand Design System Tokens

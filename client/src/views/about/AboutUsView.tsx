@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import {
   Store,
   Compass,
@@ -58,7 +58,7 @@ export const AboutUsView: React.FC<AboutUsViewProps> = ({
   // Synchronize document title and meta description
   useEffect(() => {
     const originalTitle = document.title;
-    document.title = 'About Us — EveryBazaar | Shop more. Save more. Live better.';
+    document.title = 'About Us â€” EveryBazaar | Shop more. Save more. Live better.';
 
     let metaDesc = document.querySelector('meta[name="description"]');
     const originalMeta = metaDesc ? metaDesc.getAttribute('content') : '';
@@ -118,7 +118,7 @@ export const AboutUsView: React.FC<AboutUsViewProps> = ({
     },
     {
       q: 'How does EveryBazaar support independent neighbourhood shops?',
-      a: 'Unlike centralized dark-store aggregators that compete with local retail, EveryBazaar provides neighbourhood retailers with free digital cataloging, real-time inventory management, unified cart checkout, and digital visibility to reach residents within their natural 3–5 km service radius.'
+      a: 'Unlike centralized dark-store aggregators that compete with local retail, EveryBazaar provides neighbourhood retailers with free digital cataloging, real-time inventory management, unified cart checkout, and digital visibility to reach residents within their natural 3â€“5 km service radius.'
     },
     {
       q: 'What delivery options are available for my orders?',
@@ -136,8 +136,8 @@ export const AboutUsView: React.FC<AboutUsViewProps> = ({
 
   return (
     <div className="bg-white min-h-screen text-slate-900">
-      {/* Top Breadcrumb & Quick Return Bar */}
-      <div className="border-b border-slate-100 bg-slate-50/70 sticky top-16 z-20 backdrop-blur-md">
+      {/* Top Breadcrumb & Quick Return Bar â€” top offset accounts for full header height (~120px) */}
+      <div className="border-b border-slate-100 bg-slate-50/70 sticky top-[120px] z-20 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between">
           <button
             onClick={onNavigateHome}
@@ -149,24 +149,24 @@ export const AboutUsView: React.FC<AboutUsViewProps> = ({
 
           <div className="hidden sm:flex items-center gap-4 text-xs font-medium text-slate-500">
             <a href="#story" className="hover:text-amber-600 transition-colors">Our Story</a>
-            <span>•</span>
+            <span>â€¢</span>
             <a href="#founder" className="hover:text-amber-600 transition-colors">Founder & Creator</a>
-            <span>•</span>
+            <span>â€¢</span>
             <a href="#mission-vision" className="hover:text-amber-600 transition-colors">Vision & Mission</a>
-            <span>•</span>
+            <span>â€¢</span>
             <a href="#how-it-works" className="hover:text-amber-600 transition-colors">How It Works</a>
-            <span>•</span>
+            <span>â€¢</span>
             <a href="#commitment" className="hover:text-amber-600 transition-colors">Commitment</a>
-            <span>•</span>
+            <span>â€¢</span>
             <a href="#faqs" className="hover:text-amber-600 transition-colors">FAQs</a>
-            <span>•</span>
+            <span>â€¢</span>
             <a href="#contact" className="hover:text-amber-600 transition-colors">Contact</a>
           </div>
         </div>
       </div>
 
       {/* SECTION A: HERO SECTION */}
-      <section className="relative overflow-hidden pt-12 pb-16 md:pt-16 md:pb-24 bg-gradient-to-b from-slate-50/80 via-white to-white border-b border-slate-100">
+      <section className="relative overflow-hidden pt-8 pb-10 md:pt-12 md:pb-14 bg-gradient-to-b from-slate-50/80 via-white to-white border-b border-slate-100">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
           <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-red-50 border border-red-200/60 text-red-700 text-xs font-bold tracking-wide mb-6">
             <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
@@ -182,7 +182,7 @@ export const AboutUsView: React.FC<AboutUsViewProps> = ({
           </p>
 
           <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-3xl mx-auto font-normal">
-            EveryBazaar is an Indian hyperlocal commerce and neighbourhood marketplace platform founded to bridge physical local retailers and everyday consumers. We bring the rich diversity, speed, and trust of your local bazaar into an accessible, unified digital experience — starting in Indore, Madhya Pradesh.
+            EveryBazaar is an Indian hyperlocal commerce and neighbourhood marketplace platform founded to bridge physical local retailers and everyday consumers. We bring the rich diversity, speed, and trust of your local bazaar into an accessible, unified digital experience â€” starting in Indore, Madhya Pradesh.
           </p>
 
           <div className="mt-8 flex flex-wrap justify-center gap-3">
@@ -205,7 +205,7 @@ export const AboutUsView: React.FC<AboutUsViewProps> = ({
       </section>
 
       {/* SECTION B: OUR STORY */}
-      <section id="story" className="py-16 md:py-20 border-b border-slate-100 bg-white scroll-mt-24">
+      <section id="story" className="py-10 md:py-14 border-b border-slate-100 bg-white scroll-mt-32">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-10 items-center">
             <div className="md:col-span-7 space-y-5">
@@ -221,7 +221,7 @@ export const AboutUsView: React.FC<AboutUsViewProps> = ({
                   EveryBazaar is a digital marketplace designed to connect customers with neighbourhood businesses across India. The platform aims to give independent merchants digital visibility and help customers discover products and services from local businesses through one convenient platform.
                 </p>
                 <p>
-                  For decades, Indian neighbourhoods have thrived on the personal relationships, warmth, and reliability of their local merchants — the neighbourhood grocery store owner who knows your family’s pulse preferences, the trusted medical store around the corner, and the local service technician who arrives promptly when needed.
+                  For decades, Indian neighbourhoods have thrived on the personal relationships, warmth, and reliability of their local merchants â€” the neighbourhood grocery store owner who knows your familyâ€™s pulse preferences, the trusted medical store around the corner, and the local service technician who arrives promptly when needed.
                 </p>
                 <p>
                   As digital shopping transformed consumer expectations, local merchants were frequently left behind by centralized warehouses and predatory algorithmic aggregator models. EveryBazaar was created to democratize technology for physical store owners, enabling them to compete, grow, and flourish alongside modern digital lifestyles.
@@ -243,7 +243,7 @@ export const AboutUsView: React.FC<AboutUsViewProps> = ({
               <div className="pt-2 border-t border-slate-200/60 space-y-3 text-xs text-slate-600">
                 <div className="flex items-start gap-2.5">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                  <span><strong>Hyperlocal Radius:</strong> Focused 3–5 km clusters preserving fast delivery and relationship trust.</span>
+                  <span><strong>Hyperlocal Radius:</strong> Focused 3â€“5 km clusters preserving fast delivery and relationship trust.</span>
                 </div>
                 <div className="flex items-start gap-2.5">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
@@ -260,7 +260,7 @@ export const AboutUsView: React.FC<AboutUsViewProps> = ({
       </section>
 
       {/* SECTION B.2: FOUNDER & CREATOR PROFILE */}
-      <section id="founder" className="py-16 md:py-24 border-b border-slate-100 bg-gradient-to-b from-white via-slate-50/50 to-white scroll-mt-24">
+      <section id="founder" className="py-10 md:py-16 border-b border-slate-100 bg-gradient-to-b from-white via-slate-50/50 to-white scroll-mt-32">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-2xl mx-auto mb-12">
             <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-600 mb-2">
@@ -361,7 +361,7 @@ export const AboutUsView: React.FC<AboutUsViewProps> = ({
                     "Your Neighbourhood. Your Marketplace."
                   </span>
                   <span className="font-semibold text-slate-300">
-                    — Ayush Prakash
+                    â€” Ayush Prakash
                   </span>
                 </div>
               </div>
@@ -371,7 +371,7 @@ export const AboutUsView: React.FC<AboutUsViewProps> = ({
       </section>
 
       {/* SECTION C & D: OUR VISION, MISSION & PHILOSOPHY */}
-      <section id="mission-vision" className="py-16 md:py-20 bg-slate-50/60 border-b border-slate-100 scroll-mt-24">
+      <section id="mission-vision" className="py-10 md:py-14 bg-slate-50/60 border-b border-slate-100 scroll-mt-32">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-2xl mx-auto mb-10">
             <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
@@ -388,7 +388,7 @@ export const AboutUsView: React.FC<AboutUsViewProps> = ({
               Our Philosophy
             </span>
             <p className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-              “Your Neighbourhood. Your Marketplace.”
+              â€œYour Neighbourhood. Your Marketplace.â€
             </p>
           </div>
 
@@ -405,7 +405,7 @@ export const AboutUsView: React.FC<AboutUsViewProps> = ({
                 </h3>
               </div>
               <blockquote className="text-base sm:text-lg font-bold text-slate-900 leading-snug my-4 border-l-2 border-[#0B1F3B] pl-4 italic">
-                “To build a connected marketplace where every neighbourhood business has the opportunity to reach more customers.”
+                â€œTo build a connected marketplace where every neighbourhood business has the opportunity to reach more customers.â€
               </blockquote>
               <p className="text-xs sm:text-sm text-slate-600 leading-relaxed pt-2">
                 A sustainable, community-first commercial future where technology enriches physical neighbourhoods rather than hollowing them out.
@@ -451,7 +451,7 @@ export const AboutUsView: React.FC<AboutUsViewProps> = ({
       </section>
 
       {/* SECTION E: HOW IT WORKS */}
-      <section id="how-it-works" className="py-16 md:py-20 bg-white border-b border-slate-100 scroll-mt-24">
+      <section id="how-it-works" className="py-10 md:py-14 bg-white border-b border-slate-100 scroll-mt-32">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-2xl mx-auto mb-14">
             <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-red-600 mb-2">
@@ -510,7 +510,7 @@ export const AboutUsView: React.FC<AboutUsViewProps> = ({
       </section>
 
       {/* SECTION F: OUR COMMITMENT */}
-      <section id="commitment" className="py-16 md:py-20 bg-slate-50/60 border-b border-slate-100 scroll-mt-24">
+      <section id="commitment" className="py-10 md:py-14 bg-slate-50/60 border-b border-slate-100 scroll-mt-32">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-2xl mx-auto mb-12">
             <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
@@ -576,7 +576,7 @@ export const AboutUsView: React.FC<AboutUsViewProps> = ({
       </section>
 
       {/* SECTION G: FREQUENTLY ASKED QUESTIONS */}
-      <section id="faqs" className="py-16 md:py-20 bg-white border-b border-slate-100 scroll-mt-24">
+      <section id="faqs" className="py-10 md:py-14 bg-white border-b border-slate-100 scroll-mt-32">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-xl mx-auto mb-12">
             <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-red-600 mb-2">
@@ -623,7 +623,7 @@ export const AboutUsView: React.FC<AboutUsViewProps> = ({
       </section>
 
       {/* SECTION H: CONTACT US & SUPPORT DESK */}
-      <section id="contact" className="py-16 md:py-20 bg-slate-50/60 border-b border-slate-100 scroll-mt-24">
+      <section id="contact" className="py-10 md:py-14 bg-slate-50/60 border-b border-slate-100 scroll-mt-32">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-10">
             {/* Contact Information */}
@@ -647,7 +647,7 @@ export const AboutUsView: React.FC<AboutUsViewProps> = ({
                   <div>
                     <h5 className="font-bold text-slate-900 text-xs uppercase tracking-wider">Phone Support</h5>
                     <p className="text-sm font-semibold text-slate-800 mt-0.5">+91 731 400 8899</p>
-                    <p className="text-[11px] text-slate-500">8:00 AM – 10:00 PM IST (Mon – Sun)</p>
+                    <p className="text-[11px] text-slate-500">8:00 AM â€“ 10:00 PM IST (Mon â€“ Sun)</p>
                   </div>
                 </div>
 
@@ -656,7 +656,7 @@ export const AboutUsView: React.FC<AboutUsViewProps> = ({
                   <div>
                     <h5 className="font-bold text-slate-900 text-xs uppercase tracking-wider">Email Inquiries</h5>
                     <p className="text-sm font-semibold text-slate-800 mt-0.5">support@everybazaar.in</p>
-                    <p className="text-[11px] text-slate-500">Response within 2–4 hours</p>
+                    <p className="text-[11px] text-slate-500">Response within 2â€“4 hours</p>
                   </div>
                 </div>
 
@@ -765,7 +765,7 @@ export const AboutUsView: React.FC<AboutUsViewProps> = ({
       </section>
 
       {/* SECTION I: REPORT AN ISSUE */}
-      <section id="report" className="py-16 md:py-20 bg-white border-b border-slate-100 scroll-mt-24">
+      <section id="report" className="py-10 md:py-14 bg-white border-b border-slate-100 scroll-mt-32">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="p-6 sm:p-10 rounded-2xl bg-gradient-to-br from-slate-50 to-red-50/30 border border-slate-200/80 shadow-2xs">
             <div className="max-w-xl mx-auto text-center mb-8">
@@ -867,3 +867,4 @@ export const AboutUsView: React.FC<AboutUsViewProps> = ({
 };
 
 export default AboutUsView;
+
