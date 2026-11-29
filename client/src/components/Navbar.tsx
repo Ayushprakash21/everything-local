@@ -144,7 +144,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       {/* 1. PRIMARY TOP NAVIGATION ROW (3 LOGICAL SECTIONS: L - C - R) */}
       {/* ============================================================ */}
       <div className="w-full max-w-[1480px] mx-auto px-2.5 sm:px-4 lg:px-6">
-        <div className="flex items-center justify-between h-15 sm:h-16 lg:h-17 gap-2 sm:gap-3 min-w-0">
+        <div className="flex items-center justify-between h-16 lg:h-[68px] gap-2 sm:gap-3 min-w-0">
           
           {/* ========================================================== */}
           {/* LEFT SECTION: Logo and Brand Name                          */}
@@ -165,7 +165,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <BrandLogo
                   variant="compact"
                   size="medium"
-                  className="h-8 sm:h-8.5 xl:h-9 w-auto shrink-0 group-hover:scale-[1.02] transition-transform"
+                  className="h-8 sm:h-9 xl:h-9 w-auto shrink-0 group-hover:scale-[1.02] transition-transform"
                 />
               </div>
 
@@ -259,7 +259,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               type="button"
               onClick={() => setIsLocationModalOpen(true)}
               aria-label={`Delivery location: ${localityName}, click to change`}
-              className="flex items-center h-8.5 sm:h-9 gap-1.5 bg-slate-50 hover:bg-emerald-50/80 border border-slate-200/90 hover:border-emerald-300 rounded-xl px-2 sm:px-2.5 transition text-left shrink min-w-0 max-w-[105px] min-[400px]:max-w-[130px] sm:max-w-[160px] md:max-w-[185px] lg:max-w-[210px] group cursor-pointer shadow-2xs"
+              className="flex items-center h-8 sm:h-9 gap-1.5 bg-slate-50 hover:bg-emerald-50/80 border border-slate-200/90 hover:border-emerald-300 rounded-xl px-2 sm:px-2.5 transition text-left shrink min-w-0 max-w-[105px] min-[400px]:max-w-[130px] sm:max-w-[160px] md:max-w-[185px] lg:max-w-[210px] group cursor-pointer shadow-2xs"
               title={`Delivering to ${localityName} (${etaText}) — Click to change`}
             >
               <MapPin className="w-3.5 h-3.5 text-emerald-600 shrink-0 group-hover:scale-110 transition-transform" />
@@ -279,7 +279,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 type="button"
                 onClick={() => setShowNotifications(!showNotifications)}
-                className="w-8.5 h-8.5 sm:w-9 sm:h-9 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/90 hover:border-slate-300 flex items-center justify-center text-slate-600 hover:text-slate-900 transition relative shrink-0 cursor-pointer shadow-2xs"
+                className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/90 hover:border-slate-300 flex items-center justify-center text-slate-600 hover:text-slate-900 transition relative shrink-0 cursor-pointer shadow-2xs"
                 title="Notifications"
                 aria-label="Notifications"
                 aria-expanded={showNotifications}
@@ -331,7 +331,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               type="button"
               onClick={openCart}
               aria-label={`Shopping cart, ${cartCount} items`}
-              className="relative flex items-center h-8.5 sm:h-9 gap-1 sm:gap-1.5 bg-slate-900 hover:bg-slate-950 text-white px-2.5 sm:px-3.5 rounded-xl font-bold text-xs transition shadow-2xs hover:shadow-xs active:scale-95 shrink-0 cursor-pointer"
+              className="relative flex items-center h-8 sm:h-9 gap-1 sm:gap-1.5 bg-slate-900 hover:bg-slate-950 text-white px-2.5 sm:px-3.5 rounded-xl font-bold text-xs transition shadow-2xs hover:shadow-xs active:scale-95 shrink-0 cursor-pointer"
             >
               <ShoppingBag className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400 shrink-0" />
               <span className="hidden min-[520px]:inline">Cart</span>
@@ -348,11 +348,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowUserMenu(!showUserMenu)}
-                  className="flex items-center h-8.5 sm:h-9 gap-1 sm:gap-1.5 px-2 sm:px-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/90 hover:border-slate-300 text-xs font-bold transition shrink-0 min-w-0 cursor-pointer shadow-2xs"
+                  className="flex items-center h-8 sm:h-9 gap-1 sm:gap-1.5 px-2 sm:px-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/90 hover:border-slate-300 text-xs font-bold transition shrink-0 min-w-0 cursor-pointer shadow-2xs"
                   aria-expanded={showUserMenu}
                   aria-label={`User account menu for ${user.name || 'User'}`}
                 >
-                  <div className="w-5.5 h-5.5 sm:w-6 sm:h-6 rounded-full bg-forest-800 text-amber-300 flex items-center justify-center text-[10px] font-black shrink-0">
+                  <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-forest-800 text-amber-300 flex items-center justify-center text-[10px] font-black shrink-0">
                     {user.name ? user.name.charAt(0).toUpperCase() : 'U'}
                   </div>
                   <span className="max-w-[50px] min-[400px]:max-w-[70px] sm:max-w-[90px] md:max-w-[110px] truncate text-slate-900 text-left hidden min-[360px]:inline">
@@ -365,7 +365,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   type="button"
                   onClick={openAuth}
                   aria-label="Sign In"
-                  className="flex items-center h-8.5 sm:h-9 gap-1 sm:gap-1.5 px-2.5 sm:px-3 text-xs font-bold border border-slate-300 hover:border-slate-900 text-slate-900 rounded-xl transition bg-white shadow-2xs active:scale-95 shrink-0 cursor-pointer"
+                  className="flex items-center h-8 sm:h-9 gap-1 sm:gap-1.5 px-2.5 sm:px-3 text-xs font-bold border border-slate-300 hover:border-slate-900 text-slate-900 rounded-xl transition bg-white shadow-2xs active:scale-95 shrink-0 cursor-pointer"
                 >
                   <User className="w-3.5 h-3.5 text-slate-500 shrink-0" />
                   <span className="hidden min-[360px]:inline">Sign In</span>
@@ -499,7 +499,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className="w-8.5 h-8.5 sm:w-9 sm:h-9 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/90 hover:border-slate-300 flex items-center justify-center text-slate-700 hover:text-slate-900 transition shrink-0 cursor-pointer shadow-2xs"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/90 hover:border-slate-300 flex items-center justify-center text-slate-700 hover:text-slate-900 transition shrink-0 cursor-pointer shadow-2xs"
               aria-label="Toggle navigation menu"
               aria-expanded={isMobileMenuOpen}
             >

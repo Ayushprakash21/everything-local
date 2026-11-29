@@ -27,7 +27,7 @@ export interface FilterDropdownProps {
  * - Perfect vertical baseline alignment between label ("Brand:") and selected value
  * - Guaranteed right spacing between text and chevron (never collides)
  * - Text ellipsis truncation for long brand names
- * - Unified height (h-8 sm:h-8.5) and border radius (rounded-xl)
+ * - Unified height (h-8 sm:h-9) and border radius (rounded-xl)
  */
 export const FilterDropdown: React.FC<FilterDropdownProps> = ({
   icon,
@@ -58,7 +58,7 @@ export const FilterDropdown: React.FC<FilterDropdownProps> = ({
   return (
     <div
       title={`${label} ${currentLabel}`}
-      className={`group relative inline-flex items-center h-8 sm:h-8.5 bg-slate-50 hover:bg-slate-100/90 border border-slate-200/90 hover:border-slate-300 rounded-xl px-2.5 transition-all focus-within:ring-2 focus-within:ring-amber-400/30 focus-within:border-amber-400 shrink-0 min-w-0 ${className}`}
+      className={`group relative inline-flex items-center h-8 sm:h-9 bg-slate-50 hover:bg-slate-100/90 border border-slate-200/90 hover:border-slate-300 rounded-xl px-2.5 transition-all focus-within:ring-2 focus-within:ring-amber-400/30 focus-within:border-amber-400 shrink-0 min-w-0 ${className}`}
     >
       {/* 1. Visible custom presentation layer with perfect flexbox layout */}
       <div className="flex items-center gap-1.5 min-w-0 pointer-events-none select-none">
@@ -129,7 +129,7 @@ export const FilterTogglePill: React.FC<FilterTogglePillProps> = ({
     <button
       type="button"
       onClick={onToggle}
-      className={`inline-flex items-center h-8 sm:h-8.5 gap-1.5 px-3 rounded-xl border font-bold text-[11px] sm:text-xs transition-all cursor-pointer shrink-0 select-none ${
+      className={`inline-flex items-center h-8 sm:h-9 gap-1.5 px-3 rounded-xl border font-bold text-[11px] sm:text-xs transition-all cursor-pointer shrink-0 select-none ${
         isActive
           ? activeColorClass
           : 'bg-slate-50 text-slate-700 border-slate-200/90 hover:bg-slate-100 hover:border-slate-300'
@@ -158,7 +158,7 @@ export interface FilterResetButtonProps {
  * Distinct, independently clickable reset action:
  * - Generous spacing (ml-1 sm:ml-1.5) so it never jams into dropdowns
  * - Standalone hover and active state
- * - Consistent button height (h-8 sm:h-8.5) and border radius
+ * - Consistent button height (h-8 sm:h-9) and border radius
  */
 export const FilterResetButton: React.FC<FilterResetButtonProps> = ({
   onReset,
@@ -169,7 +169,7 @@ export const FilterResetButton: React.FC<FilterResetButtonProps> = ({
     <button
       type="button"
       onClick={onReset}
-      className={`group inline-flex items-center h-8 sm:h-8.5 gap-1.5 px-3 rounded-xl border border-slate-200/90 bg-white hover:bg-rose-50 hover:border-rose-200 text-slate-600 hover:text-rose-700 font-bold text-[11px] sm:text-xs transition-all cursor-pointer shrink-0 shadow-2xs select-none active:scale-95 ml-1 sm:ml-1.5 ${className}`}
+      className={`group inline-flex items-center h-8 sm:h-9 gap-1.5 px-3 rounded-xl border border-slate-200/90 bg-white hover:bg-rose-50 hover:border-rose-200 text-slate-600 hover:text-rose-700 font-bold text-[11px] sm:text-xs transition-all cursor-pointer shrink-0 shadow-2xs select-none active:scale-95 ml-1 sm:ml-1.5 ${className}`}
       title="Reset all filters"
     >
       <RotateCcw className="w-3.5 h-3.5 shrink-0 text-slate-400 group-hover:text-rose-600 transition-colors" />
@@ -204,7 +204,7 @@ export const SortDropdown: React.FC<SortDropdownProps> = ({
   return (
     <div
       title={`${label} ${currentLabel}`}
-      className={`group relative inline-flex items-center h-8 sm:h-8.5 bg-slate-50 hover:bg-slate-100/90 border border-slate-200/90 hover:border-slate-300 rounded-xl px-2.5 transition-all focus-within:ring-2 focus-within:ring-amber-400/30 focus-within:border-amber-400 shrink-0 min-w-0 ${className}`}
+      className={`group relative inline-flex items-center h-8 sm:h-9 bg-slate-50 hover:bg-slate-100/90 border border-slate-200/90 hover:border-slate-300 rounded-xl px-2.5 transition-all focus-within:ring-2 focus-within:ring-amber-400/30 focus-within:border-amber-400 shrink-0 min-w-0 ${className}`}
     >
       {/* Visible custom presentation layer */}
       <div className="flex items-center gap-1.5 min-w-0 pointer-events-none select-none">
