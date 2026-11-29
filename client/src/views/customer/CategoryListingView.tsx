@@ -338,7 +338,7 @@ export const CategoryListingView: React.FC<CategoryListingViewProps> = ({
 
       {/* 5. Product Grid */}
       {loading ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4">
+        <div className="product-grid-responsive">
           {Array.from({ length: 10 }).map((_, i) => (
             <div key={i} className="bg-white rounded-2xl border border-slate-200 p-3 h-64 animate-pulse">
               <div className="w-full h-32 bg-slate-200 rounded-xl mb-3" />
@@ -365,7 +365,7 @@ export const CategoryListingView: React.FC<CategoryListingViewProps> = ({
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4">
+        <div className="product-grid-responsive">
           {filteredProducts.map((product) => (
             <ProductCard
               key={product.id}

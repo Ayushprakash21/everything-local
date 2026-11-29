@@ -57,7 +57,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
       <MainContentContainer className="py-8 animate-pulse space-y-6">
         <div className="h-8 w-32 bg-slate-200 rounded-xl"></div>
         <div className="h-44 bg-slate-200 rounded-3xl"></div>
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+        <div className="product-grid-responsive">
           {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
             <div key={i} className="h-60 bg-slate-200 rounded-2xl"></div>
           ))}
@@ -186,7 +186,7 @@ export const StorefrontView: React.FC<StorefrontViewProps> = ({
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3.5 sm:gap-4">
+          <div className="product-grid-responsive">
             {filteredProducts.map((product) => (
               <ProductCard
                 key={product.id}

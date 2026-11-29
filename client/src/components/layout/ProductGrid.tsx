@@ -18,7 +18,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
   }[columns];
 
   return (
-    <div className={`grid ${columnClasses} gap-3 sm:gap-4 ${className}`}>
+    <div className={`product-grid-responsive ${className}`}>
       {children}
     </div>
   );

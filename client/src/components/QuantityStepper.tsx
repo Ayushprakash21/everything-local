@@ -39,7 +39,7 @@ export const QuantityStepper: React.FC<QuantityStepperProps> = ({
           e.stopPropagation();
           onAdd();
         }}
-        className={`w-[78px] h-8 inline-flex items-center justify-center gap-1 bg-white hover:bg-forest-900 text-forest-800 hover:text-white border-1.5 border-forest-600/70 hover:border-forest-900 rounded-xl text-xs font-black shadow-2xs hover:shadow-xs active:scale-95 transition-all duration-150 select-none cursor-pointer ${className}`}
+        className={`w-[70px] sm:w-[78px] h-8 inline-flex items-center justify-center gap-1 bg-white hover:bg-forest-900 text-forest-800 hover:text-white border-1.5 border-forest-600/70 hover:border-forest-900 rounded-xl text-[11px] sm:text-xs font-black shadow-2xs hover:shadow-xs active:scale-95 transition-all duration-150 select-none cursor-pointer shrink-0 ${className}`}
         aria-label="Add item to cart"
       >
         <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
@@ -54,7 +54,7 @@ export const QuantityStepper: React.FC<QuantityStepperProps> = ({
   return (
     <div
       onClick={(e) => e.stopPropagation()}
-      className={`w-[78px] h-8 inline-flex items-center justify-between bg-forest-900 text-white rounded-xl shadow-xs overflow-hidden select-none border border-forest-800 ${className}`}
+      className={`w-[70px] sm:w-[78px] h-8 inline-flex items-center justify-between bg-forest-900 text-white rounded-xl shadow-xs overflow-hidden select-none border border-forest-800 shrink-0 ${className}`}
     >
       {/* Minus Button */}
       <button

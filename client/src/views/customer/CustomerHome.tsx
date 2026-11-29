@@ -705,7 +705,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
 
           {/* Product Grid */}
           {filteredProductsWithStore.length > 0 ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4">
+            <div className="product-grid-responsive">
               {filteredProductsWithStore.map(({ product, store }) => (
                 <ProductCard
                   key={product.id}
@@ -761,7 +761,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4">
+              <div className="product-grid-responsive">
                 {bestsellers.map(({ product, store }) => (
                   <ProductCard
                     key={product.id}
@@ -796,7 +796,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4">
+              <div className="product-grid-responsive">
                 {dealsOfTheDay.map(({ product, store }) => (
                   <ProductCard
                     key={product.id}
@@ -831,7 +831,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4">
+              <div className="product-grid-responsive">
                 {freshArrivals.map(({ product, store }) => (
                   <ProductCard
                     key={product.id}
@@ -866,7 +866,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4">
+              <div className="product-grid-responsive">
                 {buyAgainItems.map(({ product, store }) => (
                   <ProductCard
                     key={product.id}
@@ -901,7 +901,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4">
+              <div className="product-grid-responsive">
                 {topLocalBrands.map(({ product, store }) => (
                   <ProductCard
                     key={product.id}
@@ -936,7 +936,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4">
+              <div className="product-grid-responsive">
                 {valueCombos.map(({ product, store }) => (
                   <ProductCard
                     key={product.id}
@@ -968,7 +968,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 sm:gap-4">
+              <div className="product-grid-responsive">
                 {recentlyViewed.map((product) => (
                   <ProductCard
                     key={product.id}

@@ -26,7 +26,7 @@
     "mrpPaise": 49000,
     "pricePaise": 44000,
     "stock": 42,
-    "imageUrl": "/products/atta-rice-dal/mp-sharbati-whole-wheat-atta.webp",
+    "imageUrl": "",
     "sku": "EB-ATTARI-002",
     "brand": "Malwa Gold",
     "packageSize": "10 kg"
@@ -106,7 +106,7 @@
     "mrpPaise": 13500,
     "pricePaise": 11200,
     "stock": 77,
-    "imageUrl": "/products/atta-rice-dal/masoor-dal-red-split.webp",
+    "imageUrl": "",
     "sku": "EB-ATTARI-007",
     "brand": "Local Harvest",
     "packageSize": "1 kg"
@@ -138,7 +138,7 @@
     "mrpPaise": 12500,
     "pricePaise": 10500,
     "stock": 91,
-    "imageUrl": "/products/atta-rice-dal/shudh-chana-besan-gram-flour.webp",
+    "imageUrl": "",
     "sku": "EB-ATTARI-009",
     "brand": "Fortune",
     "packageSize": "1 kg"
@@ -154,7 +154,7 @@
     "mrpPaise": 4500,
     "pricePaise": 3600,
     "stock": 98,
-    "imageUrl": "/products/atta-rice-dal/premium-sooji-rava.webp",
+    "imageUrl": "",
     "sku": "EB-ATTARI-010",
     "brand": "Rajdhani",
     "packageSize": "500 g"
@@ -170,7 +170,7 @@
     "mrpPaise": 18500,
     "pricePaise": 15800,
     "stock": 105,
-    "imageUrl": "/products/atta-rice-dal/kabuli-chana-white-chickpeas.webp",
+    "imageUrl": "",
     "sku": "EB-ATTARI-011",
     "brand": "Tata Sampann",
     "packageSize": "1 kg"
@@ -410,7 +410,7 @@
     "mrpPaise": 59900,
     "pricePaise": 49900,
     "stock": 38,
-    "imageUrl": "/products/baby-care/pampers-active-baby-diapers-pants-m.webp",
+    "imageUrl": "",
     "sku": "EB-BABYCA-001",
     "brand": "Pampers",
     "packageSize": "34 pcs"
@@ -426,7 +426,7 @@
     "mrpPaise": 62900,
     "pricePaise": 52500,
     "stock": 45,
-    "imageUrl": "/products/baby-care/pampers-active-baby-diapers-pants-l.webp",
+    "imageUrl": "",
     "sku": "EB-BABYCA-002",
     "brand": "Pampers",
     "packageSize": "30 pcs"
@@ -442,7 +442,7 @@
     "mrpPaise": 57900,
     "pricePaise": 48500,
     "stock": 52,
-    "imageUrl": "/products/baby-care/mamypoko-pants-extra-absorb-m.webp",
+    "imageUrl": "",
     "sku": "EB-BABYCA-003",
     "brand": "MamyPoko",
     "packageSize": "38 pcs"
@@ -458,7 +458,7 @@
     "mrpPaise": 54900,
     "pricePaise": 44900,
     "stock": 59,
-    "imageUrl": "/products/baby-care/huggies-wonder-pants-s.webp",
+    "imageUrl": "",
     "sku": "EB-BABYCA-004",
     "brand": "Huggies",
     "packageSize": "42 pcs"
@@ -474,7 +474,7 @@
     "mrpPaise": 17500,
     "pricePaise": 14500,
     "stock": 66,
-    "imageUrl": "/products/baby-care/johnson-s-babygentle-wipes.webp",
+    "imageUrl": "",
     "sku": "EB-BABYCA-005",
     "brand": "Johnson's",
     "packageSize": "72 wipes"
@@ -506,7 +506,7 @@
     "mrpPaise": 22500,
     "pricePaise": 19500,
     "stock": 80,
-    "imageUrl": "/products/baby-care/johnson-s-baby-no-more-tears-shampoo.webp",
+    "imageUrl": "",
     "sku": "EB-BABYCA-007",
     "brand": "Johnson's",
     "packageSize": "200 ml"
@@ -522,7 +522,7 @@
     "mrpPaise": 9000,
     "pricePaise": 7800,
     "stock": 87,
-    "imageUrl": "/products/baby-care/himalaya-gentle-baby-soap.webp",
+    "imageUrl": "",
     "sku": "EB-BABYCA-008",
     "brand": "Himalaya",
     "packageSize": "125 g"
@@ -602,7 +602,7 @@
     "mrpPaise": 33500,
     "pricePaise": 31000,
     "stock": 122,
-    "imageUrl": "/products/baby-care/cerelac-multigrain-fruits-stage-3.webp",
+    "imageUrl": "",
     "sku": "EB-BABYCA-013",
     "brand": "Nestle",
     "packageSize": "300 g"
@@ -634,7 +634,7 @@
     "mrpPaise": 83000,
     "pricePaise": 79000,
     "stock": 46,
-    "imageUrl": "/products/baby-care/nan-pro-2-follow-up-formula.webp",
+    "imageUrl": "",
     "sku": "EB-BABYCA-015",
     "brand": "Nestle",
     "packageSize": "400 g"
@@ -666,7 +666,7 @@
     "mrpPaise": 27500,
     "pricePaise": 22500,
     "stock": 60,
-    "imageUrl": "/products/baby-care/mee-mee-bpa-free-sippy-cup.webp",
+    "imageUrl": "",
     "sku": "EB-BABYCA-017",
     "brand": "Mee Mee",
     "packageSize": "200 ml"
@@ -698,7 +698,7 @@
     "mrpPaise": 14000,
     "pricePaise": 12000,
     "stock": 74,
-    "imageUrl": "/products/baby-care/himalaya-diaper-rash-cream.webp",
+    "imageUrl": "",
     "sku": "EB-BABYCA-019",
     "brand": "Himalaya",
     "packageSize": "50 g"
@@ -730,7 +730,7 @@
     "mrpPaise": 19900,
     "pricePaise": 17900,
     "stock": 88,
-    "imageUrl": "/products/baby-care/mamaearth-milky-soft-baby-face-cream.webp",
+    "imageUrl": "",
     "sku": "EB-BABYCA-021",
     "brand": "Mamaearth",
     "packageSize": "60 g"
@@ -794,7 +794,7 @@
     "mrpPaise": 46000,
     "pricePaise": 43000,
     "stock": 116,
-    "imageUrl": "/products/baby-care/dexolac-stage-1-infant-milk-powder.webp",
+    "imageUrl": "",
     "sku": "EB-BABYCA-025",
     "brand": "Nutricia",
     "packageSize": "400 g"
@@ -810,7 +810,7 @@
     "mrpPaise": 4500,
     "pricePaise": 4200,
     "stock": 41,
-    "imageUrl": "/products/bakery-biscuits/britannia-good-day-cashew-cookies.webp",
+    "imageUrl": "",
     "sku": "EB-BAKERY-001",
     "brand": "Britannia",
     "packageSize": "200 g"
@@ -906,7 +906,7 @@
     "mrpPaise": 4000,
     "pricePaise": 3500,
     "stock": 83,
-    "imageUrl": "/products/bakery-biscuits/cadbury-oreo-chocolate-creme.webp",
+    "imageUrl": "",
     "sku": "EB-BAKERY-007",
     "brand": "Oreo",
     "packageSize": "120 g"
@@ -954,7 +954,7 @@
     "mrpPaise": 4200,
     "pricePaise": 3800,
     "stock": 104,
-    "imageUrl": "/products/bakery-biscuits/britannia-bourbon-chocolate-cream.webp",
+    "imageUrl": "",
     "sku": "EB-BAKERY-010",
     "brand": "Britannia",
     "packageSize": "150 g"
@@ -986,7 +986,7 @@
     "mrpPaise": 4500,
     "pricePaise": 4000,
     "stock": 118,
-    "imageUrl": "/products/bakery-biscuits/sunfeast-mom-s-magic-cashew-almond.webp",
+    "imageUrl": "",
     "sku": "EB-BAKERY-012",
     "brand": "Sunfeast",
     "packageSize": "200 g"
@@ -1050,7 +1050,7 @@
     "mrpPaise": 7000,
     "pricePaise": 6200,
     "stock": 56,
-    "imageUrl": "/products/bakery-biscuits/parle-elaichi-rusk-family-pack.webp",
+    "imageUrl": "",
     "sku": "EB-BAKERY-016",
     "brand": "Parle",
     "packageSize": "400 g"
@@ -1082,7 +1082,7 @@
     "mrpPaise": 7000,
     "pricePaise": 5800,
     "stock": 70,
-    "imageUrl": "/products/bakery-biscuits/jeera-butter-khari-biscuits.webp",
+    "imageUrl": "",
     "sku": "EB-BAKERY-018",
     "brand": "Bake Well",
     "packageSize": "200 g"
@@ -1098,7 +1098,7 @@
     "mrpPaise": 15000,
     "pricePaise": 12500,
     "stock": 77,
-    "imageUrl": "/products/bakery-biscuits/belgian-dark-chocolate-brownie.webp",
+    "imageUrl": "",
     "sku": "EB-BAKERY-019",
     "brand": "Bake Well",
     "packageSize": "2 pcs"
@@ -1114,7 +1114,7 @@
     "mrpPaise": 16500,
     "pricePaise": 14000,
     "stock": 84,
-    "imageUrl": "/products/bakery-biscuits/blueberry-crumb-muffins-pack.webp",
+    "imageUrl": "",
     "sku": "EB-BAKERY-020",
     "brand": "Bake Well",
     "packageSize": "4 pcs"
@@ -1130,7 +1130,7 @@
     "mrpPaise": 5000,
     "pricePaise": 4500,
     "stock": 91,
-    "imageUrl": "/products/bakery-biscuits/classic-vanilla-tea-cake-sliced.webp",
+    "imageUrl": "",
     "sku": "EB-BAKERY-021",
     "brand": "Britannia",
     "packageSize": "140 g"
@@ -1146,7 +1146,7 @@
     "mrpPaise": 10500,
     "pricePaise": 8500,
     "stock": 98,
-    "imageUrl": "/products/bakery-biscuits/fresh-chocolate-truffle-pastry.webp",
+    "imageUrl": "",
     "sku": "EB-BAKERY-022",
     "brand": "Bake Well",
     "packageSize": "1 pc"
@@ -1162,7 +1162,7 @@
     "mrpPaise": 13000,
     "pricePaise": 11000,
     "stock": 105,
-    "imageUrl": "/products/bakery-biscuits/butter-croissants-fresh-baked.webp",
+    "imageUrl": "",
     "sku": "EB-BAKERY-023",
     "brand": "Bake Well",
     "packageSize": "2 pcs"
@@ -1178,7 +1178,7 @@
     "mrpPaise": 6000,
     "pricePaise": 4800,
     "stock": 112,
-    "imageUrl": "/products/bakery-biscuits/unibic-choco-chip-cookies.webp",
+    "imageUrl": "",
     "sku": "EB-BAKERY-024",
     "brand": "Unibic",
     "packageSize": "150 g"
@@ -1434,7 +1434,7 @@
     "mrpPaise": 5500,
     "pricePaise": 4800,
     "stock": 52,
-    "imageUrl": "/products/breakfast-instant-food/bambino-roasted-vermicelli-seviyan.webp",
+    "imageUrl": "",
     "sku": "EB-BREAKF-015",
     "brand": "Bambino",
     "packageSize": "400 g"
@@ -1450,7 +1450,7 @@
     "mrpPaise": 13000,
     "pricePaise": 11500,
     "stock": 59,
-    "imageUrl": "/products/breakfast-instant-food/mtr-rava-idli-breakfast-mix.webp",
+    "imageUrl": "",
     "sku": "EB-BREAKF-016",
     "brand": "MTR",
     "packageSize": "500 g"
@@ -1498,7 +1498,7 @@
     "mrpPaise": 5000,
     "pricePaise": 4500,
     "stock": 80,
-    "imageUrl": "/products/breakfast-instant-food/mtr-ready-to-eat-upma-cup.webp",
+    "imageUrl": "",
     "sku": "EB-BREAKF-019",
     "brand": "MTR",
     "packageSize": "80 g"
@@ -1562,7 +1562,7 @@
     "mrpPaise": 14000,
     "pricePaise": 12500,
     "stock": 108,
-    "imageUrl": "/products/breakfast-instant-food/mtr-masala-dosa-instant-mix.webp",
+    "imageUrl": "",
     "sku": "EB-BREAKF-023",
     "brand": "MTR",
     "packageSize": "500 g"
@@ -1786,7 +1786,7 @@
     "mrpPaise": 35000,
     "pricePaise": 29500,
     "stock": 124,
-    "imageUrl": "/products/chicken-meat-fish/cleaned-medium-prawns-jhinga.webp",
+    "imageUrl": "",
     "sku": "EB-CHICKE-012",
     "brand": "FreshCatch",
     "packageSize": "250 g"
@@ -1978,7 +1978,7 @@
     "mrpPaise": 11500,
     "pricePaise": 9500,
     "stock": 118,
-    "imageUrl": "/products/chicken-meat-fish/country-desi-eggs-pack.webp",
+    "imageUrl": "",
     "sku": "EB-CHICKE-024",
     "brand": "Local Farm",
     "packageSize": "6 pcs"
@@ -2106,7 +2106,7 @@
     "mrpPaise": 19500,
     "pricePaise": 16500,
     "stock": 92,
-    "imageUrl": "/products/cleaning-essentials/vim-dishwash-gel-lemon-bottle.webp",
+    "imageUrl": "",
     "sku": "EB-CLEANI-007",
     "brand": "Vim",
     "packageSize": "750 ml"
@@ -2250,7 +2250,7 @@
     "mrpPaise": 21000,
     "pricePaise": 17500,
     "stock": 65,
-    "imageUrl": "/products/cleaning-essentials/gala-no-dust-broom-jhadu.webp",
+    "imageUrl": "",
     "sku": "EB-CLEANI-016",
     "brand": "Gala",
     "packageSize": "1 pc"
@@ -2266,7 +2266,7 @@
     "mrpPaise": 36000,
     "pricePaise": 29500,
     "stock": 72,
-    "imageUrl": "/products/cleaning-essentials/scotch-brite-cotton-floor-mop.webp",
+    "imageUrl": "",
     "sku": "EB-CLEANI-017",
     "brand": "Scotch-Brite",
     "packageSize": "1 pc"
@@ -2282,7 +2282,7 @@
     "mrpPaise": 18000,
     "pricePaise": 14500,
     "stock": 79,
-    "imageUrl": "/products/cleaning-essentials/gala-rubber-kitchen-wiper.webp",
+    "imageUrl": "",
     "sku": "EB-CLEANI-018",
     "brand": "Gala",
     "packageSize": "1 pc"
@@ -2394,7 +2394,7 @@
     "mrpPaise": 24500,
     "pricePaise": 21000,
     "stock": 38,
-    "imageUrl": "/products/cleaning-essentials/hit-anti-roach-gel-spray-combo.webp",
+    "imageUrl": "",
     "sku": "EB-CLEANI-025",
     "brand": "Godrej Hit",
     "packageSize": "400 ml"
@@ -2970,7 +2970,7 @@
     "mrpPaise": 13000,
     "pricePaise": 11800,
     "stock": 36,
-    "imageUrl": "/products/dairy-bread-eggs/amul-mozzarella-diced-cheese.webp",
+    "imageUrl": "",
     "sku": "EB-DAIRYB-011",
     "brand": "Amul",
     "packageSize": "200 g"
@@ -3338,7 +3338,7 @@
     "mrpPaise": 2200,
     "pricePaise": 1600,
     "stock": 115,
-    "imageUrl": "/products/fruits-vegetables/spicy-green-chillies-hari-mirch.webp",
+    "imageUrl": "",
     "sku": "EB-FRUITS-009",
     "brand": "Malwa Farm",
     "packageSize": "100 g"
@@ -3690,7 +3690,7 @@
     "mrpPaise": 12000,
     "pricePaise": 9800,
     "stock": 97,
-    "imageUrl": "/products/home-office/faber-castell-highlighters-set.webp",
+    "imageUrl": "",
     "sku": "EB-HOMEOF-006",
     "brand": "Faber-Castell",
     "packageSize": "4 colours"
@@ -3722,7 +3722,7 @@
     "mrpPaise": 19000,
     "pricePaise": 16500,
     "stock": 111,
-    "imageUrl": "/products/home-office/duracell-ultra-alkaline-aa-batteries.webp",
+    "imageUrl": "",
     "sku": "EB-HOMEOF-008",
     "brand": "Duracell",
     "packageSize": "Pack of 4"
@@ -3786,7 +3786,7 @@
     "mrpPaise": 14500,
     "pricePaise": 11500,
     "stock": 49,
-    "imageUrl": "/products/home-office/syska-12w-led-bulb-b22.webp",
+    "imageUrl": "",
     "sku": "EB-HOMEOF-012",
     "brand": "Syska",
     "packageSize": "1 pc"
@@ -3850,7 +3850,7 @@
     "mrpPaise": 6500,
     "pricePaise": 5500,
     "stock": 77,
-    "imageUrl": "/products/home-office/mangaldeep-puja-agarbatti-pack.webp",
+    "imageUrl": "",
     "sku": "EB-HOMEOF-016",
     "brand": "Mangaldeep",
     "packageSize": "100 sticks"
@@ -3930,7 +3930,7 @@
     "mrpPaise": 24000,
     "pricePaise": 19500,
     "stock": 112,
-    "imageUrl": "/products/home-office/milton-multipurpose-storage-basket.webp",
+    "imageUrl": "",
     "sku": "EB-HOMEOF-021",
     "brand": "Milton",
     "packageSize": "Large"
@@ -3962,7 +3962,7 @@
     "mrpPaise": 10500,
     "pricePaise": 8500,
     "stock": 36,
-    "imageUrl": "/products/home-office/kangaro-no-10-stapler-with-pins.webp",
+    "imageUrl": "",
     "sku": "EB-HOMEOF-023",
     "brand": "Kangaro",
     "packageSize": "1 set"
@@ -3994,7 +3994,7 @@
     "mrpPaise": 22500,
     "pricePaise": 18500,
     "stock": 50,
-    "imageUrl": "/products/home-office/scotch-brite-lint-roller.webp",
+    "imageUrl": "",
     "sku": "EB-HOMEOF-025",
     "brand": "3M",
     "packageSize": "1 pc"
@@ -4042,7 +4042,7 @@
     "mrpPaise": 20500,
     "pricePaise": 17800,
     "stock": 79,
-    "imageUrl": "/products/masala-oil-more/saffola-gold-blended-cooking-oil.webp",
+    "imageUrl": "",
     "sku": "EB-MASALA-003",
     "brand": "Saffola",
     "packageSize": "1 L"
@@ -4074,7 +4074,7 @@
     "mrpPaise": 66000,
     "pricePaise": 61000,
     "stock": 93,
-    "imageUrl": "/products/masala-oil-more/amul-pure-cow-desi-ghee.webp",
+    "imageUrl": "",
     "sku": "EB-MASALA-005",
     "brand": "Amul",
     "packageSize": "1 L"
@@ -4090,7 +4090,7 @@
     "mrpPaise": 35500,
     "pricePaise": 32500,
     "stock": 100,
-    "imageUrl": "/products/masala-oil-more/patanjali-pure-cow-ghee-jar.webp",
+    "imageUrl": "",
     "sku": "EB-MASALA-006",
     "brand": "Patanjali",
     "packageSize": "500 ml"
@@ -4106,7 +4106,7 @@
     "mrpPaise": 69000,
     "pricePaise": 63500,
     "stock": 107,
-    "imageUrl": "/products/masala-oil-more/gowardhan-pure-cow-ghee.webp",
+    "imageUrl": "",
     "sku": "EB-MASALA-007",
     "brand": "Gowardhan",
     "packageSize": "1 L"
@@ -4170,7 +4170,7 @@
     "mrpPaise": 8000,
     "pricePaise": 6800,
     "stock": 45,
-    "imageUrl": "/products/masala-oil-more/organic-brown-jaggery-desi-gud.webp",
+    "imageUrl": "",
     "sku": "EB-MASALA-011",
     "brand": "24 Mantra",
     "packageSize": "500 g"
@@ -4186,7 +4186,7 @@
     "mrpPaise": 7800,
     "pricePaise": 6800,
     "stock": 52,
-    "imageUrl": "/products/masala-oil-more/everest-haldi-turmeric-powder.webp",
+    "imageUrl": "",
     "sku": "EB-MASALA-012",
     "brand": "Everest",
     "packageSize": "200 g"
@@ -4202,7 +4202,7 @@
     "mrpPaise": 11200,
     "pricePaise": 9600,
     "stock": 59,
-    "imageUrl": "/products/masala-oil-more/everest-tikhalal-red-chilli-powder.webp",
+    "imageUrl": "",
     "sku": "EB-MASALA-013",
     "brand": "Everest",
     "packageSize": "200 g"
@@ -4282,7 +4282,7 @@
     "mrpPaise": 7600,
     "pricePaise": 6400,
     "stock": 94,
-    "imageUrl": "/products/masala-oil-more/catch-dhaniya-coriander-powder.webp",
+    "imageUrl": "",
     "sku": "EB-MASALA-018",
     "brand": "Catch",
     "packageSize": "200 g"
@@ -4314,7 +4314,7 @@
     "mrpPaise": 13500,
     "pricePaise": 11500,
     "stock": 108,
-    "imageUrl": "/products/masala-oil-more/whole-black-pepper-kali-mirch.webp",
+    "imageUrl": "",
     "sku": "EB-MASALA-020",
     "brand": "Tata Sampann",
     "packageSize": "100 g"
@@ -4394,7 +4394,7 @@
     "mrpPaise": 11500,
     "pricePaise": 9800,
     "stock": 53,
-    "imageUrl": "/products/masala-oil-more/hing-asafoetida-compounded.webp",
+    "imageUrl": "",
     "sku": "EB-MASALA-025",
     "brand": "LG Hing",
     "packageSize": "50 g"
@@ -4426,7 +4426,7 @@
     "mrpPaise": 19500,
     "pricePaise": 16500,
     "stock": 75,
-    "imageUrl": "/products/organic-healthy-living/24-mantra-organic-brown-basmati-rice.webp",
+    "imageUrl": "",
     "sku": "EB-ORGANI-002",
     "brand": "24 Mantra",
     "packageSize": "1 kg"
@@ -4442,7 +4442,7 @@
     "mrpPaise": 39500,
     "pricePaise": 34500,
     "stock": 82,
-    "imageUrl": "/products/organic-healthy-living/organic-india-wild-forest-honey.webp",
+    "imageUrl": "",
     "sku": "EB-ORGANI-003",
     "brand": "Organic India",
     "packageSize": "500 g"
@@ -4458,7 +4458,7 @@
     "mrpPaise": 22500,
     "pricePaise": 19500,
     "stock": 89,
-    "imageUrl": "/products/organic-healthy-living/dabur-100-pure-honey-squeeze.webp",
+    "imageUrl": "",
     "sku": "EB-ORGANI-004",
     "brand": "Dabur",
     "packageSize": "400 g"
@@ -4474,7 +4474,7 @@
     "mrpPaise": 23500,
     "pricePaise": 19500,
     "stock": 96,
-    "imageUrl": "/products/organic-healthy-living/true-elements-roasted-chia-seeds.webp",
+    "imageUrl": "",
     "sku": "EB-ORGANI-005",
     "brand": "True Elements",
     "packageSize": "250 g"
@@ -4490,7 +4490,7 @@
     "mrpPaise": 26500,
     "pricePaise": 22500,
     "stock": 103,
-    "imageUrl": "/products/organic-healthy-living/true-elements-raw-pumpkin-seeds.webp",
+    "imageUrl": "",
     "sku": "EB-ORGANI-006",
     "brand": "True Elements",
     "packageSize": "250 g"
@@ -4618,7 +4618,7 @@
     "mrpPaise": 34500,
     "pricePaise": 29500,
     "stock": 69,
-    "imageUrl": "/products/organic-healthy-living/wood-pressed-cold-mustard-oil.webp",
+    "imageUrl": "",
     "sku": "EB-ORGANI-014",
     "brand": "Anveshan",
     "packageSize": "1 L"
@@ -4634,7 +4634,7 @@
     "mrpPaise": 23000,
     "pricePaise": 19500,
     "stock": 76,
-    "imageUrl": "/products/organic-healthy-living/saffola-fittify-quinoa-masala.webp",
+    "imageUrl": "",
     "sku": "EB-ORGANI-015",
     "brand": "Saffola",
     "packageSize": "350 g"
@@ -4762,7 +4762,7 @@
     "mrpPaise": 21500,
     "pricePaise": 18500,
     "stock": 42,
-    "imageUrl": "/products/organic-healthy-living/24-mantra-organic-moong-dal.webp",
+    "imageUrl": "",
     "sku": "EB-ORGANI-023",
     "brand": "24 Mantra",
     "packageSize": "1 kg"
@@ -5658,7 +5658,7 @@
     "mrpPaise": 46000,
     "pricePaise": 39500,
     "stock": 98,
-    "imageUrl": "/products/pet-care/drools-focus-adult-super-premium.webp",
+    "imageUrl": "",
     "sku": "EB-PETCAR-004",
     "brand": "Drools",
     "packageSize": "1.2 kg"
@@ -5754,7 +5754,7 @@
     "mrpPaise": 27500,
     "pricePaise": 23500,
     "stock": 50,
-    "imageUrl": "/products/pet-care/purepet-ocean-fish-adult-cat-food.webp",
+    "imageUrl": "",
     "sku": "EB-PETCAR-010",
     "brand": "Purepet",
     "packageSize": "1.2 kg"
@@ -5786,7 +5786,7 @@
     "mrpPaise": 19900,
     "pricePaise": 17500,
     "stock": 64,
-    "imageUrl": "/products/pet-care/chip-chops-diced-chicken-dog-treats.webp",
+    "imageUrl": "",
     "sku": "EB-PETCAR-012",
     "brand": "Chip Chops",
     "packageSize": "70 g"
@@ -5802,7 +5802,7 @@
     "mrpPaise": 17500,
     "pricePaise": 14500,
     "stock": 71,
-    "imageUrl": "/products/pet-care/gnawlers-calcium-milk-bone-chews.webp",
+    "imageUrl": "",
     "sku": "EB-PETCAR-013",
     "brand": "Gnawlers",
     "packageSize": "120 g"
@@ -5818,7 +5818,7 @@
     "mrpPaise": 23500,
     "pricePaise": 19500,
     "stock": 78,
-    "imageUrl": "/products/pet-care/choostix-pressed-rawhide-bones.webp",
+    "imageUrl": "",
     "sku": "EB-PETCAR-014",
     "brand": "Choostix",
     "packageSize": "450 g"
@@ -5850,7 +5850,7 @@
     "mrpPaise": 27500,
     "pricePaise": 23500,
     "stock": 92,
-    "imageUrl": "/products/pet-care/himalaya-erina-ep-anti-tick-dog-shampoo.webp",
+    "imageUrl": "",
     "sku": "EB-PETCAR-016",
     "brand": "Himalaya",
     "packageSize": "200 ml"
@@ -5866,7 +5866,7 @@
     "mrpPaise": 34900,
     "pricePaise": 29500,
     "stock": 99,
-    "imageUrl": "/products/pet-care/captain-zack-scent-sational-dog-shampoo.webp",
+    "imageUrl": "",
     "sku": "EB-PETCAR-017",
     "brand": "Captain Zack",
     "packageSize": "200 ml"
@@ -5882,7 +5882,7 @@
     "mrpPaise": 47500,
     "pricePaise": 39500,
     "stock": 106,
-    "imageUrl": "/products/pet-care/petsworld-lavender-clumping-cat-litter.webp",
+    "imageUrl": "",
     "sku": "EB-PETCAR-018",
     "brand": "Petsworld",
     "packageSize": "5 kg"
@@ -5898,7 +5898,7 @@
     "mrpPaise": 24000,
     "pricePaise": 18500,
     "stock": 113,
-    "imageUrl": "/products/pet-care/petvogue-stainless-steel-anti-skid-bowl.webp",
+    "imageUrl": "",
     "sku": "EB-PETCAR-019",
     "brand": "PetVogue",
     "packageSize": "700 ml"
@@ -5930,7 +5930,7 @@
     "mrpPaise": 32500,
     "pricePaise": 26500,
     "stock": 37,
-    "imageUrl": "/products/pet-care/furminator-gentle-pet-deshedding-brush.webp",
+    "imageUrl": "",
     "sku": "EB-PETCAR-021",
     "brand": "PetCare",
     "packageSize": "1 pc"
@@ -5946,7 +5946,7 @@
     "mrpPaise": 29500,
     "pricePaise": 24500,
     "stock": 44,
-    "imageUrl": "/products/pet-care/drools-absolute-calcium-bone-jar.webp",
+    "imageUrl": "",
     "sku": "EB-PETCAR-022",
     "brand": "Drools",
     "packageSize": "20 pcs"
@@ -5962,7 +5962,7 @@
     "mrpPaise": 15500,
     "pricePaise": 13500,
     "stock": 51,
-    "imageUrl": "/products/pet-care/himalaya-digyton-digestive-drops.webp",
+    "imageUrl": "",
     "sku": "EB-PETCAR-023",
     "brand": "Himalaya",
     "packageSize": "30 ml"
@@ -5978,7 +5978,7 @@
     "mrpPaise": 24500,
     "pricePaise": 19500,
     "stock": 58,
-    "imageUrl": "/products/pet-care/boltz-pet-ear-eye-cleansing-wipes.webp",
+    "imageUrl": "",
     "sku": "EB-PETCAR-024",
     "brand": "Boltz",
     "packageSize": "50 wipes"
@@ -5994,7 +5994,7 @@
     "mrpPaise": 18500,
     "pricePaise": 14500,
     "stock": 65,
-    "imageUrl": "/products/pet-care/rubber-squeaky-bone-dog-toy.webp",
+    "imageUrl": "",
     "sku": "EB-PETCAR-025",
     "brand": "PetPlay",
     "packageSize": "1 pc"
@@ -6010,7 +6010,7 @@
     "mrpPaise": 3500,
     "pricePaise": 3200,
     "stock": 80,
-    "imageUrl": "/products/pharma-wellness/dolo-650mg-fever-pain-relief-strip.webp",
+    "imageUrl": "",
     "sku": "EB-PHARMA-001",
     "brand": "Micro Labs",
     "packageSize": "15 tablets"
@@ -6026,7 +6026,7 @@
     "mrpPaise": 16500,
     "pricePaise": 14500,
     "stock": 87,
-    "imageUrl": "/products/pharma-wellness/digene-antacid-gel-mint-flavour.webp",
+    "imageUrl": "",
     "sku": "EB-PHARMA-002",
     "brand": "Abbott",
     "packageSize": "200 ml"
@@ -6042,7 +6042,7 @@
     "mrpPaise": 6000,
     "pricePaise": 5400,
     "stock": 94,
-    "imageUrl": "/products/pharma-wellness/eno-fruit-salt-lemon-sachets.webp",
+    "imageUrl": "",
     "sku": "EB-PHARMA-003",
     "brand": "GSK",
     "packageSize": "6 x 5 g"
@@ -6074,7 +6074,7 @@
     "mrpPaise": 3000,
     "pricePaise": 2600,
     "stock": 108,
-    "imageUrl": "/products/pharma-wellness/gelusil-mps-chewable-antacid-tablets.webp",
+    "imageUrl": "",
     "sku": "EB-PHARMA-005",
     "brand": "Pfizer",
     "packageSize": "15 tablets"
@@ -6122,7 +6122,7 @@
     "mrpPaise": 5000,
     "pricePaise": 4500,
     "stock": 39,
-    "imageUrl": "/products/pharma-wellness/hansaplast-washproof-bandage-strips.webp",
+    "imageUrl": "",
     "sku": "EB-PHARMA-008",
     "brand": "Hansaplast",
     "packageSize": "20 strips"
@@ -6138,7 +6138,7 @@
     "mrpPaise": 13200,
     "pricePaise": 11800,
     "stock": 46,
-    "imageUrl": "/products/pharma-wellness/betadine-10-povidone-iodine-ointment.webp",
+    "imageUrl": "",
     "sku": "EB-PHARMA-009",
     "brand": "Win-Medicare",
     "packageSize": "20 g"
@@ -6170,7 +6170,7 @@
     "mrpPaise": 22000,
     "pricePaise": 19500,
     "stock": 60,
-    "imageUrl": "/products/pharma-wellness/volini-pain-relief-spray.webp",
+    "imageUrl": "",
     "sku": "EB-PHARMA-011",
     "brand": "Sun Pharma",
     "packageSize": "60 g"
@@ -6186,7 +6186,7 @@
     "mrpPaise": 18500,
     "pricePaise": 16500,
     "stock": 67,
-    "imageUrl": "/products/pharma-wellness/moov-strong-pain-relief-cream.webp",
+    "imageUrl": "",
     "sku": "EB-PHARMA-012",
     "brand": "Moov",
     "packageSize": "50 g"
@@ -6202,7 +6202,7 @@
     "mrpPaise": 10500,
     "pricePaise": 9200,
     "stock": 74,
-    "imageUrl": "/products/pharma-wellness/zandu-balm-ultra-power.webp",
+    "imageUrl": "",
     "sku": "EB-PHARMA-013",
     "brand": "Zandu",
     "packageSize": "25 ml"
@@ -6234,7 +6234,7 @@
     "mrpPaise": 5000,
     "pricePaise": 4500,
     "stock": 88,
-    "imageUrl": "/products/pharma-wellness/amrutanjan-roll-on-headache-relief.webp",
+    "imageUrl": "",
     "sku": "EB-PHARMA-015",
     "brand": "Amrutanjan",
     "packageSize": "5 ml"
@@ -6250,7 +6250,7 @@
     "mrpPaise": 2800,
     "pricePaise": 2400,
     "stock": 95,
-    "imageUrl": "/products/pharma-wellness/limcee-vitamin-c-chewable-500mg.webp",
+    "imageUrl": "",
     "sku": "EB-PHARMA-016",
     "brand": "Abbott",
     "packageSize": "15 tablets"
@@ -6266,7 +6266,7 @@
     "mrpPaise": 11500,
     "pricePaise": 10500,
     "stock": 102,
-    "imageUrl": "/products/pharma-wellness/revital-h-daily-multivitamin.webp",
+    "imageUrl": "",
     "sku": "EB-PHARMA-017",
     "brand": "Sun Pharma",
     "packageSize": "10 capsules"
@@ -6298,7 +6298,7 @@
     "mrpPaise": 5800,
     "pricePaise": 5200,
     "stock": 116,
-    "imageUrl": "/products/pharma-wellness/becosules-z-vitamin-b-complex.webp",
+    "imageUrl": "",
     "sku": "EB-PHARMA-019",
     "brand": "Pfizer",
     "packageSize": "20 capsules"
@@ -6346,7 +6346,7 @@
     "mrpPaise": 249000,
     "pricePaise": 215000,
     "stock": 47,
-    "imageUrl": "/products/pharma-wellness/omron-hem-7120-automatic-bp-monitor.webp",
+    "imageUrl": "",
     "sku": "EB-PHARMA-022",
     "brand": "Omron",
     "packageSize": "1 Unit"
@@ -6362,7 +6362,7 @@
     "mrpPaise": 29900,
     "pricePaise": 22500,
     "stock": 54,
-    "imageUrl": "/products/pharma-wellness/dr-trust-digital-thermometer.webp",
+    "imageUrl": "",
     "sku": "EB-PHARMA-023",
     "brand": "Dr. Trust",
     "packageSize": "1 Unit"
@@ -6570,7 +6570,7 @@
     "mrpPaise": 11500,
     "pricePaise": 9800,
     "stock": 63,
-    "imageUrl": "/products/sauces-spreads/veeba-sweet-onion-sandwich-spread.webp",
+    "imageUrl": "",
     "sku": "EB-SAUCES-011",
     "brand": "Veeba",
     "packageSize": "250 g"
@@ -6698,7 +6698,7 @@
     "mrpPaise": 24900,
     "pricePaise": 19500,
     "stock": 119,
-    "imageUrl": "/products/sauces-spreads/saffola-pure-forest-honey.webp",
+    "imageUrl": "",
     "sku": "EB-SAUCES-019",
     "brand": "Saffola",
     "packageSize": "500 g"
@@ -6794,7 +6794,7 @@
     "mrpPaise": 11500,
     "pricePaise": 9500,
     "stock": 71,
-    "imageUrl": "/products/sauces-spreads/wingreens-farms-garlic-dip.webp",
+    "imageUrl": "",
     "sku": "EB-SAUCES-025",
     "brand": "Wingreens",
     "packageSize": "150 g"
@@ -6842,7 +6842,7 @@
     "mrpPaise": 11500,
     "pricePaise": 9800,
     "stock": 100,
-    "imageUrl": "/products/snacks-munchies/indori-khatta-meetha-mixture.webp",
+    "imageUrl": "",
     "sku": "EB-SNACKS-003",
     "brand": "Haldiram's",
     "packageSize": "400 g"
@@ -6922,7 +6922,7 @@
     "mrpPaise": 5000,
     "pricePaise": 4800,
     "stock": 45,
-    "imageUrl": "/products/snacks-munchies/lay-s-american-style-cream-onion.webp",
+    "imageUrl": "",
     "sku": "EB-SNACKS-008",
     "brand": "Lay's",
     "packageSize": "90 g"
@@ -6938,7 +6938,7 @@
     "mrpPaise": 5000,
     "pricePaise": 4500,
     "stock": 52,
-    "imageUrl": "/products/snacks-munchies/bingo-mad-angles-achaari-masti.webp",
+    "imageUrl": "",
     "sku": "EB-SNACKS-009",
     "brand": "Bingo!",
     "packageSize": "130 g"
@@ -7018,7 +7018,7 @@
     "mrpPaise": 9900,
     "pricePaise": 8800,
     "stock": 87,
-    "imageUrl": "/products/snacks-munchies/cornitos-sizzlin-jalapeno-combo.webp",
+    "imageUrl": "",
     "sku": "EB-SNACKS-014",
     "brand": "Cornitos",
     "packageSize": "150 g"
@@ -7050,7 +7050,7 @@
     "mrpPaise": 10500,
     "pricePaise": 9500,
     "stock": 101,
-    "imageUrl": "/products/snacks-munchies/act-ii-classic-salted-instant-popcorn.webp",
+    "imageUrl": "",
     "sku": "EB-SNACKS-016",
     "brand": "Act II",
     "packageSize": "3 x 90 g"
@@ -7114,7 +7114,7 @@
     "mrpPaise": 4500,
     "pricePaise": 3800,
     "stock": 39,
-    "imageUrl": "/products/snacks-munchies/too-yumm-multigrain-chips.webp",
+    "imageUrl": "",
     "sku": "EB-SNACKS-020",
     "brand": "Too Yumm!",
     "packageSize": "70 g"
@@ -7130,7 +7130,7 @@
     "mrpPaise": 14500,
     "pricePaise": 11500,
     "stock": 46,
-    "imageUrl": "/products/snacks-munchies/farmley-peri-peri-roasted-makhana.webp",
+    "imageUrl": "",
     "sku": "EB-SNACKS-021",
     "brand": "Farmley",
     "packageSize": "70 g"
@@ -7146,7 +7146,7 @@
     "mrpPaise": 28500,
     "pricePaise": 23500,
     "stock": 53,
-    "imageUrl": "/products/snacks-munchies/happilo-premium-california-almonds.webp",
+    "imageUrl": "",
     "sku": "EB-SNACKS-022",
     "brand": "Happilo",
     "packageSize": "200 g"
@@ -7178,7 +7178,7 @@
     "mrpPaise": 12000,
     "pricePaise": 10500,
     "stock": 67,
-    "imageUrl": "/products/snacks-munchies/haldiram-s-moong-dal-salted.webp",
+    "imageUrl": "",
     "sku": "EB-SNACKS-024",
     "brand": "Haldiram's",
     "packageSize": "400 g"
@@ -7194,7 +7194,7 @@
     "mrpPaise": 9500,
     "pricePaise": 7800,
     "stock": 74,
-    "imageUrl": "/products/snacks-munchies/indori-jeeravan-masala-roasted-peanuts.webp",
+    "imageUrl": "",
     "sku": "EB-SNACKS-025",
     "brand": "Indore Classic",
     "packageSize": "250 g"
@@ -7242,7 +7242,7 @@
     "mrpPaise": 16500,
     "pricePaise": 14500,
     "stock": 103,
-    "imageUrl": "/products/sweet-tooth/cadbury-celebrations-assorted-gift-box.webp",
+    "imageUrl": "",
     "sku": "EB-SWEETT-003",
     "brand": "Cadbury",
     "packageSize": "130 g"
@@ -7370,7 +7370,7 @@
     "mrpPaise": 21500,
     "pricePaise": 19500,
     "stock": 69,
-    "imageUrl": "/products/sweet-tooth/amul-vanilla-magic-ice-cream-tub.webp",
+    "imageUrl": "",
     "sku": "EB-SWEETT-011",
     "brand": "Amul",
     "packageSize": "1 L"
@@ -7386,7 +7386,7 @@
     "mrpPaise": 23000,
     "pricePaise": 21000,
     "stock": 76,
-    "imageUrl": "/products/sweet-tooth/amul-gold-choco-chips-tub.webp",
+    "imageUrl": "",
     "sku": "EB-SWEETT-012",
     "brand": "Amul",
     "packageSize": "750 ml"
@@ -7402,7 +7402,7 @@
     "mrpPaise": 38500,
     "pricePaise": 34500,
     "stock": 83,
-    "imageUrl": "/products/sweet-tooth/baskin-robbins-belgian-bliss-tub.webp",
+    "imageUrl": "",
     "sku": "EB-SWEETT-013",
     "brand": "Baskin Robbins",
     "packageSize": "450 ml"
@@ -7450,7 +7450,7 @@
     "mrpPaise": 26500,
     "pricePaise": 23500,
     "stock": 104,
-    "imageUrl": "/products/sweet-tooth/haldiram-s-rasgulla-tin-pack.webp",
+    "imageUrl": "",
     "sku": "EB-SWEETT-016",
     "brand": "Haldiram's",
     "packageSize": "1 kg"
@@ -7482,7 +7482,7 @@
     "mrpPaise": 20500,
     "pricePaise": 17500,
     "stock": 118,
-    "imageUrl": "/products/sweet-tooth/indori-kesar-malai-peda.webp",
+    "imageUrl": "",
     "sku": "EB-SWEETT-018",
     "brand": "Indore Mithai",
     "packageSize": "250 g"
@@ -7498,7 +7498,7 @@
     "mrpPaise": 6500,
     "pricePaise": 5500,
     "stock": 35,
-    "imageUrl": "/products/sweet-tooth/alpenliebe-juzt-jelly-strawberry.webp",
+    "imageUrl": "",
     "sku": "EB-SWEETT-019",
     "brand": "Alpenliebe",
     "packageSize": "148 g"
@@ -7530,7 +7530,7 @@
     "mrpPaise": 11000,
     "pricePaise": 9500,
     "stock": 49,
-    "imageUrl": "/products/sweet-tooth/pulse-kachcha-aam-tangy-candy-jar.webp",
+    "imageUrl": "",
     "sku": "EB-SWEETT-021",
     "brand": "Pulse",
     "packageSize": "190 g"
@@ -7610,7 +7610,7 @@
     "mrpPaise": 31500,
     "pricePaise": 27500,
     "stock": 92,
-    "imageUrl": "/products/tea-coffee-milk-drinks/tata-tea-gold-rich-aromatic.webp",
+    "imageUrl": "",
     "sku": "EB-TEACOF-001",
     "brand": "Tata Tea",
     "packageSize": "500 g"
@@ -7626,7 +7626,7 @@
     "mrpPaise": 55000,
     "pricePaise": 48500,
     "stock": 99,
-    "imageUrl": "/products/tea-coffee-milk-drinks/tata-tea-premium-desh-ki-chai.webp",
+    "imageUrl": "",
     "sku": "EB-TEACOF-002",
     "brand": "Tata Tea",
     "packageSize": "1 kg"
@@ -7722,7 +7722,7 @@
     "mrpPaise": 18500,
     "pricePaise": 16500,
     "stock": 51,
-    "imageUrl": "/products/tea-coffee-milk-drinks/lipton-honey-lemon-green-tea.webp",
+    "imageUrl": "",
     "sku": "EB-TEACOF-008",
     "brand": "Lipton",
     "packageSize": "25 bags"
@@ -7754,7 +7754,7 @@
     "mrpPaise": 34000,
     "pricePaise": 29500,
     "stock": 65,
-    "imageUrl": "/products/tea-coffee-milk-drinks/girnar-detox-kahwa-green-tea.webp",
+    "imageUrl": "",
     "sku": "EB-TEACOF-010",
     "brand": "Girnar",
     "packageSize": "36 bags"
@@ -7786,7 +7786,7 @@
     "mrpPaise": 61000,
     "pricePaise": 54500,
     "stock": 79,
-    "imageUrl": "/products/tea-coffee-milk-drinks/nescafe-gold-blend-rich-coffee.webp",
+    "imageUrl": "",
     "sku": "EB-TEACOF-012",
     "brand": "Nescafe",
     "packageSize": "95 g"
@@ -7850,7 +7850,7 @@
     "mrpPaise": 34500,
     "pricePaise": 29500,
     "stock": 107,
-    "imageUrl": "/products/tea-coffee-milk-drinks/continental-xtra-instant-coffee.webp",
+    "imageUrl": "",
     "sku": "EB-TEACOF-016",
     "brand": "Continental",
     "packageSize": "200 g"
@@ -7914,7 +7914,7 @@
     "mrpPaise": 62500,
     "pricePaise": 57500,
     "stock": 45,
-    "imageUrl": "/products/tea-coffee-milk-drinks/protinex-original-high-protein.webp",
+    "imageUrl": "",
     "sku": "EB-TEACOF-020",
     "brand": "Protinex",
     "packageSize": "400 g"
@@ -7946,7 +7946,7 @@
     "mrpPaise": 2500,
     "pricePaise": 2500,
     "stock": 59,
-    "imageUrl": "/products/tea-coffee-milk-drinks/amul-kool-kesar-flavoured-milk.webp",
+    "imageUrl": "",
     "sku": "EB-TEACOF-022",
     "brand": "Amul",
     "packageSize": "180 ml"
@@ -7962,7 +7962,7 @@
     "mrpPaise": 3500,
     "pricePaise": 3500,
     "stock": 66,
-    "imageUrl": "/products/tea-coffee-milk-drinks/amul-kool-cafe-cold-coffee.webp",
+    "imageUrl": "",
     "sku": "EB-TEACOF-023",
     "brand": "Amul",
     "packageSize": "200 ml"
@@ -7994,7 +7994,7 @@
     "mrpPaise": 5000,
     "pricePaise": 4500,
     "stock": 80,
-    "imageUrl": "/products/tea-coffee-milk-drinks/nescafe-chilled-latte-can.webp",
+    "imageUrl": "",
     "sku": "EB-TEACOF-025",
     "brand": "Nescafe",
     "packageSize": "180 ml"

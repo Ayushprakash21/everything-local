@@ -68,23 +68,28 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   return (
     <div
       onClick={() => onSelectProduct && onSelectProduct(product)}
-      className="group relative bg-white rounded-2xl border border-slate-200 hover:border-amber-400 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between overflow-hidden cursor-pointer h-full"
+      className="group relative bg-white rounded-2xl border border-slate-200 hover:border-amber-400 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between overflow-hidden cursor-pointer h-full w-full min-w-0 box-border"
     >
       {/* 1. Standardized 1:1 Aspect Ratio Media Box */}
       <div className="relative w-full aspect-square bg-slate-50 overflow-hidden flex items-center justify-center">
-        {/* Discount Badge */}
-        {hasDiscount && discountPercent > 0 && (
-          <div className="absolute top-2 left-2 z-10 bg-amber-500 text-slate-950 text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full shadow-xs flex items-center gap-0.5">
-            <Sparkles className="w-2.5 h-2.5" />
-            <span>{discountPercent}% OFF</span>
-          </div>
-        )}
+        {/* Top Badges Row (Non-overlapping flex container) */}
+        {((hasDiscount && discountPercent > 0) || storeName) && (
+          <div className="absolute top-2 left-2 right-2 z-10 flex items-center justify-between gap-1.5 pointer-events-none">
+            {hasDiscount && discountPercent > 0 ? (
+              <div className="bg-amber-500 text-slate-950 text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full shadow-xs flex items-center gap-0.5 shrink-0 whitespace-nowrap">
+                <Sparkles className="w-2.5 h-2.5 shrink-0" />
+                <span>{discountPercent}% OFF</span>
+              </div>
+            ) : (
+              <span />
+            )}
 
-        {/* Store Tag */}
-        {storeName && (
-          <div className="absolute top-2 right-2 z-10 bg-white/95 backdrop-blur-xs text-slate-700 border border-slate-200 text-[10px] font-semibold px-2 py-0.5 rounded-full shadow-2xs flex items-center gap-1 max-w-[110px] truncate">
-            <StoreIcon className="w-2.5 h-2.5 text-forest-700 shrink-0" />
-            <span className="truncate">{storeName}</span>
+            {storeName && (
+              <div className="bg-white/95 backdrop-blur-xs text-slate-700 border border-slate-200 text-[10px] font-semibold px-2 py-0.5 rounded-full shadow-2xs flex items-center gap-1 min-w-0 max-w-[58%] ml-auto">
+                <StoreIcon className="w-2.5 h-2.5 text-forest-700 shrink-0" />
+                <span className="truncate">{storeName}</span>
+              </div>
+            )}
           </div>
         )}
 
@@ -109,27 +114,27 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         )}
 
         {/* Pack Size / ETA Footer Pill */}
-        <div className="absolute bottom-2 left-2 right-2 z-10 flex items-center justify-between pointer-events-none">
-          <span className="bg-slate-900/80 backdrop-blur-xs text-white text-[10px] font-bold px-2 py-0.5 rounded-md truncate max-w-[65%]">
+        <div className="absolute bottom-2 left-2 right-2 z-10 flex items-center justify-between gap-1.5 pointer-events-none">
+          <span className="bg-slate-900/80 backdrop-blur-xs text-white text-[10px] font-bold px-2 py-0.5 rounded-md truncate min-w-0 flex-1 max-w-[60%]">
             {packSize}
           </span>
-          <span className="bg-white/90 backdrop-blur-xs text-forest-800 text-[10px] font-extrabold px-1.5 py-0.5 rounded-md flex items-center gap-0.5 shadow-2xs">
-            <Clock className="w-2.5 h-2.5" />
+          <span className="bg-white/95 backdrop-blur-xs text-forest-800 text-[10px] font-extrabold px-1.5 py-0.5 rounded-md flex items-center gap-0.5 shadow-2xs shrink-0 whitespace-nowrap">
+            <Clock className="w-2.5 h-2.5 shrink-0" />
             <span>{deliveryEta}</span>
           </span>
         </div>
       </div>
 
       {/* 2. Structured Content Block with Clamped Heights */}
-      <div className="p-3 sm:p-3.5 flex flex-col flex-1 justify-between gap-2 bg-white">
-        <div>
+      <div className="p-2.5 sm:p-3.5 flex flex-col flex-1 justify-between gap-2 bg-white min-w-0">
+        <div className="min-w-0">
           {/* Brand & Store Distance */}
-          <div className="flex items-center justify-between text-[11px] text-slate-500 mb-1">
-            <span className="font-semibold text-slate-600 truncate max-w-[120px]">
+          <div className="flex items-center justify-between gap-1.5 text-[11px] text-slate-500 mb-1 min-w-0">
+            <span className="font-semibold text-slate-600 truncate min-w-0">
               {product.brand || product.category}
             </span>
             {storeDistance && (
-              <span className="text-[10px] text-forest-700 font-bold shrink-0">
+              <span className="text-[10px] text-forest-700 font-bold shrink-0 whitespace-nowrap">
                 {storeDistance}
               </span>
             )}
@@ -145,27 +150,27 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         </div>
 
         {/* 3. Pricing and Add to Cart Stepper */}
-        <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 min-h-[38px]">
-          <div>
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-sm sm:text-base font-extrabold text-slate-900">
+        <div className="pt-2 border-t border-slate-100 flex items-end justify-between gap-1.5 min-h-[38px] min-w-0">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+              <span className="text-sm sm:text-base font-extrabold text-slate-900 whitespace-nowrap">
                 {formatPaise(product.pricePaise)}
               </span>
               {hasDiscount && (
-                <span className="text-[11px] text-slate-400 line-through">
+                <span className="text-[11px] text-slate-400 line-through whitespace-nowrap">
                   {formatPaise(product.mrpPaise!)}
                 </span>
               )}
             </div>
             {hasDiscount && savingsPaise > 0 && (
-              <span className="text-[10px] font-bold text-forest-700 block">
+              <span className="text-[10px] font-bold text-forest-700 block truncate">
                 Save {formatPaise(savingsPaise)}
               </span>
             )}
           </div>
 
           {/* Quantity Stepper */}
-          <div onClick={(e) => e.stopPropagation()}>
+          <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
             <QuantityStepper
               quantity={currentQuantity}
               onAdd={handleAdd}
