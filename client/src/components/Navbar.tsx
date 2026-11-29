@@ -147,9 +147,205 @@ export const Navbar: React.FC<NavbarProps> = ({
     <header className="sticky top-0 z-40 w-full max-w-[100vw] bg-white/95 backdrop-blur-md border-b border-slate-200/90 shadow-2xs">
       <div className="relative w-full max-w-[1480px] mx-auto px-2.5 sm:px-4 lg:px-6">
         {/* ============================================================ */}
-        {/* ROW 1: LOGO (L) | LOCATION, NOTIF, CART, PROFILE (C) | MENU (R) */}
+        {/* ROW 1A — DESKTOP (xl: ≥1280px): LOGO | CENTER NAV | RIGHT CONTROLS */}
         {/* ============================================================ */}
-        <div className="flex items-center justify-between h-16 lg:h-[68px] gap-2 sm:gap-3 min-w-0">
+        <div className="hidden xl:flex items-center justify-between h-[68px] gap-3 min-w-0">
+          {/* LEFT: Logo */}
+          <div className="flex items-center shrink-0">
+            <div
+              className="flex items-center cursor-pointer group shrink-0"
+              onClick={() => {
+                setIsMenuOpen(false);
+                if (onNavigateHome) onNavigateHome();
+                if (discoveryMode === 'shop') setCurrentTab('customer');
+                else if (discoveryMode === 'pharmacy' && setPharmacyTab) setPharmacyTab('explore');
+                else setServicesTab('explore');
+              }}
+              title="EveryBazaar — Shop more. Save more. Live better."
+            >
+              <BrandLogo
+                variant="compact"
+                size="medium"
+                className="h-9 w-auto shrink-0 group-hover:scale-[1.02] transition-transform"
+              />
+            </div>
+          </div>
+
+          {/* CENTER: Primary nav links */}
+          <nav className="flex items-center gap-1" aria-label="Primary navigation">
+            <button
+              onClick={() => { if (onNavigateHome) onNavigateHome(); setDiscoveryMode('shop'); setCurrentTab('customer'); }}
+              className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-bold transition cursor-pointer ${
+                discoveryMode === 'shop'
+                  ? 'bg-amber-400 text-slate-950 shadow-sm'
+                  : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              <ShoppingBag className="w-4 h-4 shrink-0" />
+              <span>Shop</span>
+            </button>
+            <button
+              onClick={() => { if (onNavigateHome) onNavigateHome(); setDiscoveryMode('pharmacy'); if (setPharmacyTab) setPharmacyTab('explore'); }}
+              className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-bold transition cursor-pointer ${
+                discoveryMode === 'pharmacy'
+                  ? 'bg-amber-400 text-slate-950 shadow-sm'
+                  : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              <HeartPulse className="w-4 h-4 shrink-0" />
+              <span>Pharmacy</span>
+            </button>
+            <button
+              onClick={() => { if (onNavigateHome) onNavigateHome(); setDiscoveryMode('services'); setServicesTab('explore'); }}
+              className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-bold transition cursor-pointer ${
+                discoveryMode === 'services'
+                  ? 'bg-amber-400 text-slate-950 shadow-sm'
+                  : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              <Wrench className="w-4 h-4 shrink-0" />
+              <span>Services</span>
+            </button>
+            <button
+              onClick={() => { if (onNavigateWholesale) onNavigateWholesale(); else setDiscoveryMode('wholesale'); }}
+              className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-bold transition cursor-pointer ${
+                discoveryMode === 'wholesale'
+                  ? 'bg-[#0B1F3B] text-amber-400 shadow-sm'
+                  : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              <Briefcase className="w-4 h-4 shrink-0" />
+              <span>WHOLESALE</span>
+            </button>
+          </nav>
+
+          {/* RIGHT: Location, Bell, Cart, Profile — NO hamburger on desktop */}
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Location Selector */}
+            <button
+              type="button"
+              onClick={() => setIsLocationModalOpen(true)}
+              aria-label={`Delivery location: ${localityName}, click to change`}
+              className="flex items-center h-9 gap-1.5 bg-slate-50 hover:bg-emerald-50/80 border border-slate-200/90 hover:border-emerald-300 rounded-xl px-2.5 transition text-left shrink-0 max-w-[200px] group cursor-pointer shadow-2xs"
+              title={`Delivering to ${localityName} (${etaText}) — Click to change`}
+            >
+              <MapPin className="w-3.5 h-3.5 text-emerald-600 shrink-0 group-hover:scale-110 transition-transform" />
+              <div className="truncate text-left min-w-0 flex-1">
+                <span className="text-[9px] font-black uppercase text-emerald-800 tracking-wider block leading-none">{etaText}</span>
+                <span className="font-bold text-slate-800 text-xs block truncate leading-tight">{localityName}</span>
+              </div>
+              <ChevronDown className="w-3 h-3 text-slate-400 group-hover:text-emerald-700 shrink-0" />
+            </button>
+
+            {/* Notification Bell */}
+            <div className="relative shrink-0" ref={notifRef}>
+              <button
+                type="button"
+                onClick={() => setShowNotifications(!showNotifications)}
+                className="w-9 h-9 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/90 flex items-center justify-center text-slate-600 hover:text-slate-900 transition relative cursor-pointer shadow-2xs"
+                title="Notifications"
+                aria-label="Notifications"
+                aria-expanded={showNotifications}
+              >
+                <Bell className="w-4 h-4 text-slate-600 shrink-0" />
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-amber-500 ring-2 ring-white"></span>
+              </button>
+              {showNotifications && (
+                <div className="absolute right-0 mt-2 w-80 bg-white rounded-3xl shadow-xl border border-slate-200 p-4 z-50 animate-in fade-in duration-150">
+                  <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-100">
+                    <div className="flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                      <span className="text-xs font-black text-slate-900 uppercase tracking-wider">Indore Updates</span>
+                    </div>
+                    <span className="text-[10px] text-forest-700 font-bold bg-forest-50 px-2 py-0.5 rounded-full">2 New</span>
+                  </div>
+                  <div className="max-h-[300px] overflow-y-auto space-y-2">
+                    {sampleNotifications.map((n) => (
+                      <div key={n.id} className="p-3 rounded-2xl bg-slate-50 border border-slate-100 text-xs">
+                        <div className="font-bold text-slate-900">{n.title}</div>
+                        <div className="text-slate-600 text-[11px] mt-0.5 leading-relaxed">{n.desc}</div>
+                        <div className="text-[10px] text-slate-400 mt-1.5 font-medium">{n.time}</div>
+                      </div>
+                    ))}
+                  </div>
+                  <button onClick={() => setShowNotifications(false)} className="w-full mt-2.5 py-1.5 text-center text-xs font-bold text-slate-500 hover:text-slate-800 cursor-pointer">Close</button>
+                </div>
+              )}
+            </div>
+
+            {/* Cart */}
+            <button
+              type="button"
+              onClick={openCart}
+              aria-label={`Shopping cart, ${cartCount} items`}
+              className="relative flex items-center h-9 gap-1.5 bg-slate-900 hover:bg-slate-950 text-white px-3.5 rounded-xl font-bold text-xs transition shadow-2xs hover:shadow-xs active:scale-95 shrink-0 cursor-pointer"
+            >
+              <ShoppingBag className="w-4 h-4 text-amber-400 shrink-0" />
+              <span>Cart</span>
+              {cartCount > 0 && (
+                <span className="bg-amber-500 text-slate-950 text-[10px] font-black px-1.5 py-0.5 rounded-full min-w-[18px] text-center leading-none">{cartCount}</span>
+              )}
+            </button>
+
+            {/* User Profile */}
+            <div className="relative shrink-0" ref={userMenuRef}>
+              {user ? (
+                <button
+                  type="button"
+                  onClick={() => setShowUserMenu(!showUserMenu)}
+                  className="flex items-center h-9 gap-1.5 px-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/90 hover:border-slate-300 text-xs font-bold transition shrink-0 min-w-0 cursor-pointer shadow-2xs"
+                  aria-expanded={showUserMenu}
+                  aria-label={`User account menu for ${user.name || 'User'}`}
+                >
+                  <div className="w-6 h-6 rounded-full bg-forest-800 text-amber-300 flex items-center justify-center text-[10px] font-black shrink-0">
+                    {user.name ? user.name.charAt(0).toUpperCase() : 'U'}
+                  </div>
+                  <span className="max-w-[120px] truncate text-slate-900 text-left">{user.name}</span>
+                  <ChevronDown className="w-3 h-3 text-slate-400 shrink-0" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={openAuth}
+                  aria-label="Sign In"
+                  className="flex items-center h-9 gap-1.5 px-3 text-xs font-bold border border-slate-300 hover:border-slate-900 text-slate-900 rounded-xl transition bg-white shadow-2xs active:scale-95 shrink-0 cursor-pointer"
+                >
+                  <User className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                  <span>Sign In</span>
+                </button>
+              )}
+              {user && showUserMenu && (
+                <div className="absolute right-0 mt-2 w-56 bg-white rounded-2xl shadow-xl border border-slate-200 p-2 z-50 animate-in fade-in duration-150">
+                  <div className="px-3 py-2 border-b border-slate-100">
+                    <p className="text-xs font-black text-slate-900 truncate">{user.name}</p>
+                    <p className="text-[10px] text-slate-500 truncate">{user.phone || user.email}</p>
+                    <span className="inline-block mt-1 text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-forest-50 text-forest-800 border border-forest-200">{user.role}</span>
+                  </div>
+                  <div className="py-1 text-xs font-medium space-y-0.5">
+                    <button onClick={() => { setCurrentTab('orders'); setShowUserMenu(false); }} className="w-full text-left px-3 py-2 hover:bg-slate-50 rounded-xl flex items-center gap-2 text-slate-700 cursor-pointer"><Clock className="w-3.5 h-3.5 text-slate-400" /><span>My Orders</span></button>
+                    <button onClick={() => { if (onNavigateAbout) onNavigateAbout(); setShowUserMenu(false); }} className="w-full text-left px-3 py-2 hover:bg-slate-50 rounded-xl flex items-center gap-2 text-slate-700 cursor-pointer"><Sparkles className="w-3.5 h-3.5 text-amber-500" /><span>About EveryBazaar</span></button>
+                    {isMerchant ? (
+                      <button onClick={() => { setDiscoveryMode('shop'); setCurrentTab('merchant'); setShowUserMenu(false); }} className="w-full text-left px-3 py-2 hover:bg-amber-50 rounded-xl flex items-center gap-2 text-amber-900 font-bold cursor-pointer"><Store className="w-3.5 h-3.5 text-amber-600" /><span>Merchant Dashboard</span></button>
+                    ) : (
+                      <button onClick={() => { setDiscoveryMode('shop'); setCurrentTab('merchant'); setShowUserMenu(false); }} className="w-full text-left px-3 py-2 bg-emerald-50/70 hover:bg-emerald-100/70 rounded-xl flex items-center gap-2 text-emerald-800 font-bold border border-emerald-200/60 my-1 transition cursor-pointer"><Store className="w-3.5 h-3.5 text-emerald-600" /><span>Become a Merchant Partner</span></button>
+                    )}
+                    {isAdmin && (<button onClick={() => { setCurrentTab('admin'); setShowUserMenu(false); }} className="w-full text-left px-3 py-2 hover:bg-slate-100 rounded-xl flex items-center gap-2 text-slate-900 font-bold cursor-pointer"><Shield className="w-3.5 h-3.5 text-slate-700" /><span>Admin Control Tower</span></button>)}
+                    {isPharmacist && setPharmacyTab && (<button onClick={() => { setDiscoveryMode('pharmacy'); setPharmacyTab('pharmacist'); setShowUserMenu(false); }} className="w-full text-left px-3 py-2 hover:bg-teal-50 rounded-xl flex items-center gap-2 text-teal-800 font-bold cursor-pointer"><ShieldCheck className="w-3.5 h-3.5 text-teal-600" /><span>Pharmacist Console</span></button>)}
+                    {isProvider && (<button onClick={() => { setDiscoveryMode('services'); setServicesTab('provider'); setShowUserMenu(false); }} className="w-full text-left px-3 py-2 hover:bg-emerald-50 rounded-xl flex items-center gap-2 text-emerald-800 font-bold cursor-pointer"><Briefcase className="w-3.5 h-3.5 text-emerald-600" /><span>Service Partner Console</span></button>)}
+                  </div>
+                  <div className="pt-1 border-t border-slate-100">
+                    <button onClick={() => { logout(); setShowUserMenu(false); }} className="w-full text-left px-3 py-2 hover:bg-rose-50 text-rose-600 rounded-xl flex items-center gap-2 text-xs font-bold cursor-pointer"><LogOut className="w-3.5 h-3.5 text-rose-500" /><span>Sign Out</span></button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* ============================================================ */}
+        {/* ROW 1B — MOBILE/TABLET (<xl: <1280px): LOGO | CONTROLS | HAMBURGER */}
+        {/* ============================================================ */}
+        <div className="flex xl:hidden items-center justify-between h-16 gap-2 sm:gap-3 min-w-0">
           {/* LEFT: EveryBazaar Logo & Brand Name */}
           <div className="flex items-center shrink-0">
             <div
@@ -181,7 +377,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
 
           {/* CENTER: Location Selector, Notification Icon, Cart, User Profile */}
-          <div className="flex items-center justify-end md:justify-center gap-1.5 sm:gap-2 lg:gap-2.5 min-w-0 flex-1">
+          <div className="flex items-center justify-end gap-1.5 sm:gap-2 min-w-0 flex-1">
             {/* 1. Location Selector */}
             <button
               type="button"
