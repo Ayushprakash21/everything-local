@@ -732,15 +732,20 @@ export const MerchantOnboardingWizard: React.FC<MerchantOnboardingWizardProps> =
                   onChange={(e) => setCategory(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 outline-none bg-white"
                 >
-                  <option value="Grocery & Daily Staples">Grocery & Daily Staples</option>
-                  <option value="Fresh Fruits & Vegetables">Fresh Fruits & Vegetables</option>
-                  <option value="Dairy, Bread & Eggs">Dairy, Bread & Eggs</option>
-                  <option value="Bakery, Sweets & Namkeen">Bakery, Sweets & Namkeen</option>
-                  <option value="Pharmacy & Wellness">Pharmacy & Wellness</option>
-                  <option value="Meat, Fish & Frozen Foods">Meat, Fish & Frozen Foods</option>
-                  <option value="Electronics & Electricals">Electronics & Electricals</option>
-                  <option value="Personal Care & Household">Personal Care & Household</option>
-                  <option value="General">General Merchant</option>
+                  <option value="Kirana Store">Kirana Store (Groceries &amp; Daily Essentials)</option>
+                  <option value="Fashion Store">Fashion Store (Men, Women, Kids &amp; Footwear)</option>
+                  <option value="Electronics Store">Electronics Store (Gadgets &amp; Audio)</option>
+                  <option value="Electrical Shop">Electrical Shop (Lighting, Hardware &amp; Tools)</option>
+                  <option value="Home Decor Store">Home Decor Store (Living &amp; Furnishings)</option>
+                  <option value="Dairy">Local Dairy (Milk Subscriptions &amp; Paneer)</option>
+                  <option value="Sweet Shop">Sweet Shop &amp; Mithai (Weight &amp; Gift Boxes)</option>
+                  <option value="Restaurant">Restaurant (Food Delivery &amp; Kitchen)</option>
+                  <option value="Bakery">Bakery &amp; Desserts</option>
+                  <option value="Pooja Store">Pooja Samagri &amp; Spiritual Store</option>
+                  <option value="Pet Store">Pet Supplies Store</option>
+                  <option value="Pharmacy">Pharmacy &amp; Wellness</option>
+                  <option value="Service Provider">Home Service Provider</option>
+                  <option value="Fresh Fruits & Vegetables">Fresh Fruits &amp; Vegetables</option>
                 </select>
               </div>
             </div>

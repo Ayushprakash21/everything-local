@@ -8,6 +8,7 @@ import { BrandLogo } from '../../components/BrandLogo';
 import { MainContentContainer } from '../../components/layout/MainContentContainer';
 import { HomepageCategoryGrid } from '../../components/category/HomepageCategoryGrid';
 import { CategoryListingView } from './CategoryListingView';
+import { MultiVerticalDiscoverySections } from './MultiVerticalDiscoverySections';
 import {
   FilterToolbar,
   FilterDropdown,
@@ -741,6 +742,25 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
       ) : (
         /* 4. CURATED SHOPPING-FIRST DISCOVERY SECTIONS */
         <div className="space-y-8 sm:space-y-10">
+          <MultiVerticalDiscoverySections
+            lat={coords?.latitude}
+            lng={coords?.longitude}
+            onAddToCart={onAddToCart}
+            onSelectCategorySlug={(slug) =>
+              setActiveCategory({
+                id: slug,
+                name: slug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+                slug
+              } as any)
+            }
+            onOpenServices={() => {
+              window.location.hash = 'services';
+            }}
+            onOpenAuth={() => {
+              window.dispatchEvent(new CustomEvent('eb:open-auth'));
+            }}
+          />
+
           {/* Section A: BESTSELLERS */}
           {bestsellers.length > 0 && (
             <section id="bestsellers-section" className="space-y-3">
