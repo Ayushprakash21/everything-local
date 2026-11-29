@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Product, Store } from '../types';
-import { formatPaise } from '../api/client';
+import { formatPaise, request } from '../api/client';
 import { useCart } from '../context/CartContext';
 import { QuantityStepper } from './QuantityStepper';
 import { ImageWithFallback } from './common/ImageWithFallback';
@@ -37,17 +37,64 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   similarProducts = [],
   onSelectSimilarProduct
 }) => {
+  const { getItemQuantity, addItem, updateQuantity } = useCart();
+  const [variants, setVariants] = useState<any[]>([]);
+  const [selectedVariant, setSelectedVariant] = useState<any | null>(null);
+
+  useEffect(() => {
+    if (!product?.id) {
+      setVariants([]);
+      setSelectedVariant(null);
+      return;
+    }
+    let mounted = true;
+    request<{ variants: any[] }>(`/verticals/products/${product.id}/variants`)
+      .then((res) => {
+        if (!mounted) return;
+        const list = res.variants || [];
+        setVariants(list);
+        setSelectedVariant(list.length > 0 ? list[0] : null);
+      })
+      .catch(() => {
+        if (mounted) {
+          setVariants([]);
+          setSelectedVariant(null);
+        }
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [product?.id]);
+
+  const parsedAttributes = useMemo(() => {
+    const raw = (product as any)?.attributesJson;
+    if (!raw) return null;
+    try {
+      return typeof raw === 'string' ? JSON.parse(raw) : raw;
+    } catch {
+      return null;
+    }
+  }, [product]);
+
   if (!product) return null;
 
-  const { getItemQuantity, addItem, updateQuantity } = useCart();
+  const activePricePaise = selectedVariant?.pricePaise ?? product.pricePaise;
+  const activeMrpPaise = selectedVariant?.mrpPaise ?? product.mrpPaise;
+  const activeStock = selectedVariant?.stock ?? product.stock;
+
   const quantity = propCurrentQuantity !== undefined ? propCurrentQuantity : getItemQuantity(product.id);
 
-  const hasDiscount = product.mrpPaise && product.mrpPaise > product.pricePaise;
+  const hasDiscount = activeMrpPaise && activeMrpPaise > activePricePaise;
   const discountPercent = hasDiscount
-    ? Math.round(((product.mrpPaise - product.pricePaise) / product.mrpPaise) * 100)
+    ? Math.round(((activeMrpPaise - activePricePaise) / activeMrpPaise) * 100)
     : 0;
-  const savingsPaise = hasDiscount ? product.mrpPaise - product.pricePaise : 0;
-  const packSize = product.packageSize || product.name.match(/\d+\s*(?:kg|g|gm|l|ltr|ml|pack|pcs|pieces)/i)?.[0] || 'Standard Pack';
+  const savingsPaise = hasDiscount ? activeMrpPaise - activePricePaise : 0;
+  const packSize =
+    selectedVariant?.weightLabel ||
+    selectedVariant?.size ||
+    product.packageSize ||
+    product.name.match(/\d+\s*(?:kg|g|gm|l|ltr|ml|pack|pcs|pieces)/i)?.[0] ||
+    'Standard Pack';
 
   const handleAdd = () => {
     if (onAddToCart) {
@@ -73,7 +120,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     }
   };
 
-  const isOutOfStock = !product.isAvailable || (product.stock !== undefined && product.stock !== null && product.stock === 0);
+  const isOutOfStock = !product.isAvailable || (activeStock !== undefined && activeStock !== null && activeStock === 0);
 
   return (
     <div
@@ -145,15 +192,47 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 </div>
               </div>
 
+              {/* Variant Selector (Size / Colour / Weight) */}
+              {variants.length > 0 && (
+                <div className="space-y-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
+                    Select Variant / Pack
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    {variants.map((v) => {
+                      const label = [v.weightLabel, v.size, v.color].filter(Boolean).join(' • ') || v.sku || 'Option';
+                      const isSelected = selectedVariant?.id === v.id;
+                      return (
+                        <button
+                          key={v.id}
+                          type="button"
+                          onClick={() => setSelectedVariant(v)}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                            isSelected
+                              ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                              : 'bg-white text-slate-700 border-slate-200 hover:border-amber-400'
+                          }`}
+                        >
+                          <span>{label}</span>
+                          <span className={`ml-1.5 text-[11px] ${isSelected ? 'text-amber-300' : 'text-slate-500'}`}>
+                            {formatPaise(v.pricePaise)}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               {/* Price Details */}
               <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 space-y-1.5">
                 <div className="flex items-baseline gap-2">
                   <span className="text-2xl font-black text-slate-900">
-                    {formatPaise(product.pricePaise)}
+                    {formatPaise(activePricePaise)}
                   </span>
                   {hasDiscount && (
                     <span className="text-sm text-slate-400 line-through">
-                      {formatPaise(product.mrpPaise)}
+                      {formatPaise(activeMrpPaise)}
                     </span>
                   )}
                 </div>
@@ -172,7 +251,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                   {!isOutOfStock ? (
                     <span className="font-bold text-forest-700 flex items-center gap-1">
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      In Stock {product.stock > 0 ? `(${product.stock} units)` : ''}
+                      In Stock {activeStock > 0 ? `(${activeStock} units)` : ''}
                     </span>
                   ) : (
                     <span className="font-bold text-rose-600 flex items-center gap-1">
@@ -202,6 +281,27 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               </div>
             </div>
           </div>
+
+          {/* Vertical Specifications / Attributes */}
+          {parsedAttributes && Object.keys(parsedAttributes).length > 0 && (
+            <div className="space-y-2 pt-2 border-t border-slate-100">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                Specifications &amp; Highlights
+              </h4>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {Object.entries(parsedAttributes).map(([k, v]) => (
+                  <div key={k} className="bg-slate-50 border border-slate-100 rounded-xl px-3 py-2">
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">
+                      {k.replace(/([A-Z])/g, ' $1').replace(/_/g, ' ').trim()}
+                    </span>
+                    <span className="text-xs font-bold text-slate-800 block mt-0.5">
+                      {Array.isArray(v) ? v.join(', ') : String(v)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Description */}
           {product.description && (
@@ -253,7 +353,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               {quantity > 0 ? `Subtotal (${quantity} items)` : 'Unit Price'}
             </span>
             <span className="text-lg font-black text-slate-900">
-              {formatPaise(product.pricePaise * (quantity > 0 ? quantity : 1))}
+              {formatPaise(activePricePaise * (quantity > 0 ? quantity : 1))}
             </span>
           </div>
 
@@ -264,7 +364,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               onIncrement={handleIncrement}
               onDecrement={handleDecrement}
               disabled={isOutOfStock}
-              maxStock={product.stock > 0 ? product.stock : undefined}
+              maxStock={activeStock > 0 ? activeStock : undefined}
               className="scale-110"
             />
           </div>

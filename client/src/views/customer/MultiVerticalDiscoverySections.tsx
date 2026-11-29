@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { request, formatPaise } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { ProductCard } from '../../components/ProductCard';
+import { ProductDetailModal } from '../../components/ProductDetailModal';
 import {
   Shirt,
   Home,
@@ -64,8 +65,13 @@ export const MultiVerticalDiscoverySections: React.FC<MultiVerticalProps> = ({
   const [mySubscriptions, setMySubscriptions] = useState<any[]>([]);
   const [subSaving, setSubSaving] = useState(false);
 
-  // Fashion filter
+  // Fashion filter & selected product modal
   const [fashionFilter, setFashionFilter] = useState<string>('ALL');
+  const [poojaFilter, setPoojaFilter] = useState<string>('ALL');
+  const [selectedProduct, setSelectedProduct] = useState<any>(null);
+  const [myFoodOrders, setMyFoodOrders] = useState<any[]>([]);
+  const [menuVegOnly, setMenuVegOnly] = useState(false);
+  const [menuJainOnly, setMenuJainOnly] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -93,6 +99,9 @@ export const MultiVerticalDiscoverySections: React.FC<MultiVerticalProps> = ({
     if (!user) return;
     request<{ subscriptions: any[] }>('/verticals/dairy/subscriptions')
       .then((res) => setMySubscriptions(res.subscriptions || []))
+      .catch(() => {});
+    request<{ orders: any[] }>('/verticals/food-orders')
+      .then((res) => setMyFoodOrders(res.orders || []))
       .catch(() => {});
   }, [user]);
 
@@ -132,6 +141,9 @@ export const MultiVerticalDiscoverySections: React.FC<MultiVerticalProps> = ({
         })
       });
       setFoodOrderSuccess(`Food Order ${res.order?.orderNumber || ''} placed! Estimated prep: ${activeRestaurant.avgPrepMinutes || 25} mins.`);
+      if (res.order) {
+        setMyFoodOrders((prev) => [res.order, ...prev]);
+      }
       setFoodCart({});
     } catch (err: any) {
       alert(err.message || 'Could not place food order');
@@ -260,6 +272,30 @@ export const MultiVerticalDiscoverySections: React.FC<MultiVerticalProps> = ({
             </div>
           </div>
 
+          {myFoodOrders.length > 0 && (
+            <div className="mb-4 bg-orange-50/80 border border-orange-200 rounded-2xl p-3.5 space-y-2">
+              <div className="text-xs font-black text-orange-950 flex items-center gap-1.5">
+                <UtensilsCrossed className="w-3.5 h-3.5" /> Your Restaurant Orders ({myFoodOrders.length})
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                {myFoodOrders.slice(0, 3).map((fo) => (
+                  <div key={fo.id} className="bg-white rounded-xl p-2.5 border border-orange-100 flex items-center justify-between gap-2 text-xs">
+                    <div className="min-w-0">
+                      <p className="font-bold text-slate-900 truncate">{fo.orderNumber}</p>
+                      <p className="text-[11px] text-slate-500">
+                        {formatPaise(fo.totalPaise)} • {fo.status}
+                        {fo.scheduledFor ? ` • ${fo.scheduledFor}` : ''}
+                      </p>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-900 font-bold text-[10px] shrink-0">
+                      FOOD
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {filteredRestaurants.map((rest: any) => (
               <div
@@ -364,6 +400,7 @@ export const MultiVerticalDiscoverySections: React.FC<MultiVerticalProps> = ({
                   product={p}
                   storeName={p.store?.name}
                   onAddToCart={() => onAddToCart(p.storeId, p.id)}
+                  onSelectProduct={setSelectedProduct}
                 />
                 <button
                   type="button"
@@ -415,7 +452,7 @@ export const MultiVerticalDiscoverySections: React.FC<MultiVerticalProps> = ({
           </div>
           <div className="product-grid-responsive">
             {fashionItems.map((p: any) => (
-              <ProductCard key={p.id} product={p} storeName={p.store?.name} onAddToCart={() => onAddToCart(p.storeId, p.id)} />
+              <ProductCard key={p.id} product={p} storeName={p.store?.name} onAddToCart={() => onAddToCart(p.storeId, p.id)} onSelectProduct={setSelectedProduct} />
             ))}
           </div>
         </section>
@@ -444,7 +481,7 @@ export const MultiVerticalDiscoverySections: React.FC<MultiVerticalProps> = ({
           </div>
           <div className="product-grid-responsive">
             {sections.sweets.map((p: any) => (
-              <ProductCard key={p.id} product={p} storeName={p.store?.name} onAddToCart={() => onAddToCart(p.storeId, p.id)} />
+              <ProductCard key={p.id} product={p} storeName={p.store?.name} onAddToCart={() => onAddToCart(p.storeId, p.id)} onSelectProduct={setSelectedProduct} />
             ))}
           </div>
         </section>
@@ -473,7 +510,7 @@ export const MultiVerticalDiscoverySections: React.FC<MultiVerticalProps> = ({
           </div>
           <div className="product-grid-responsive">
             {sections.electronics.map((p: any) => (
-              <ProductCard key={p.id} product={p} storeName={p.store?.name} onAddToCart={() => onAddToCart(p.storeId, p.id)} />
+              <ProductCard key={p.id} product={p} storeName={p.store?.name} onAddToCart={() => onAddToCart(p.storeId, p.id)} onSelectProduct={setSelectedProduct} />
             ))}
           </div>
         </section>
@@ -494,7 +531,7 @@ export const MultiVerticalDiscoverySections: React.FC<MultiVerticalProps> = ({
             </div>
             <div className="grid grid-cols-2 gap-3">
               {sections.homeDecor.slice(0, 2).map((p: any) => (
-                <ProductCard key={p.id} product={p} storeName={p.store?.name} onAddToCart={() => onAddToCart(p.storeId, p.id)} />
+                <ProductCard key={p.id} product={p} storeName={p.store?.name} onAddToCart={() => onAddToCart(p.storeId, p.id)} onSelectProduct={setSelectedProduct} />
               ))}
             </div>
           </div>
@@ -502,7 +539,7 @@ export const MultiVerticalDiscoverySections: React.FC<MultiVerticalProps> = ({
 
         {sections.pooja && sections.pooja.length > 0 && (
           <div className="bg-white rounded-3xl border border-slate-200 p-4 sm:p-5">
-            <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center justify-between mb-2">
               <div className="flex items-center gap-2">
                 <Flame className="w-4 h-4 text-orange-600" />
                 <h3 className="text-sm sm:text-base font-black text-slate-900">Pooja Samagri, Flowers &amp; Services</h3>
@@ -516,10 +553,29 @@ export const MultiVerticalDiscoverySections: React.FC<MultiVerticalProps> = ({
                 </button>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              {sections.pooja.slice(0, 2).map((p: any) => (
-                <ProductCard key={p.id} product={p} storeName={p.store?.name} onAddToCart={() => onAddToCart(p.storeId, p.id)} />
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-2 mb-2">
+              {['ALL', 'Daily', 'Diwali', 'Navratri', 'Holi'].map((season) => (
+                <button
+                  key={season}
+                  type="button"
+                  onClick={() => setPoojaFilter(season)}
+                  className={`px-2.5 py-0.5 rounded-lg text-[10px] font-bold border cursor-pointer whitespace-nowrap ${
+                    poojaFilter === season ? 'bg-orange-600 text-white border-orange-600' : 'bg-slate-50 text-slate-600 border-slate-200'
+                  }`}
+                >
+                  {season === 'ALL' ? 'All Collections' : season}
+                </button>
               ))}
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              {(poojaFilter === 'ALL'
+                ? sections.pooja
+                : sections.pooja.filter((p: any) => `${p.name} ${p.description || ''} ${p.attributesJson || ''}`.toLowerCase().includes(poojaFilter.toLowerCase()))
+              )
+                .slice(0, 2)
+                .map((p: any) => (
+                  <ProductCard key={p.id} product={p} storeName={p.store?.name} onAddToCart={() => onAddToCart(p.storeId, p.id)} onSelectProduct={setSelectedProduct} />
+                ))}
             </div>
           </div>
         )}
@@ -542,6 +598,28 @@ export const MultiVerticalDiscoverySections: React.FC<MultiVerticalProps> = ({
             </div>
 
             <div className="p-4 sm:p-5 overflow-y-auto flex-1 space-y-3">
+              {!foodOrderSuccess && (
+                <div className="flex items-center gap-2 pb-1">
+                  <button
+                    type="button"
+                    onClick={() => setMenuVegOnly(!menuVegOnly)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer flex items-center gap-1 ${
+                      menuVegOnly ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-200'
+                    }`}
+                  >
+                    <Leaf className="w-3 h-3" /> Veg Only
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMenuJainOnly(!menuJainOnly)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${
+                      menuJainOnly ? 'bg-amber-500 text-slate-950 border-amber-500' : 'bg-white text-slate-600 border-slate-200'
+                    }`}
+                  >
+                    Jain Option
+                  </button>
+                </div>
+              )}
               {foodOrderSuccess ? (
                 <div className="p-6 bg-emerald-50 border border-emerald-200 rounded-2xl text-center space-y-2">
                   <CheckCircle2 className="w-10 h-10 text-emerald-600 mx-auto" />
@@ -549,7 +627,9 @@ export const MultiVerticalDiscoverySections: React.FC<MultiVerticalProps> = ({
                   <p className="text-xs text-emerald-800">Tracked separately under Restaurant Orders.</p>
                 </div>
               ) : (
-                (activeRestaurant.menuItems || []).map((item: any) => {
+                (activeRestaurant.menuItems || [])
+                  .filter((item: any) => (!menuVegOnly || item.isVeg) && (!menuJainOnly || item.isJain))
+                  .map((item: any) => {
                   const qty = foodCart[item.id]?.qty || 0;
                   return (
                     <div key={item.id} className="p-3.5 rounded-2xl border border-slate-200 flex items-center justify-between gap-3">
@@ -691,6 +771,13 @@ export const MultiVerticalDiscoverySections: React.FC<MultiVerticalProps> = ({
           </div>
         </div>
       )}
+      {/* Product Detail Modal with Variants & Specs */}
+      <ProductDetailModal
+        product={selectedProduct}
+        store={selectedProduct?.store}
+        onClose={() => setSelectedProduct(null)}
+        onAddToCart={onAddToCart}
+      />
     </div>
   );
 };
