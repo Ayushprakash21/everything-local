@@ -187,17 +187,32 @@ fun ProfileScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             // Logout / Session Button
-            Button(
-                onClick = {
-                    showLoginDialog = true
-                },
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF1F5F9), contentColor = Color(0xFFDC2626)),
-                shape = RoundedCornerShape(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(Icons.Default.Logout, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Sign Out / Switch Account", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                if (state.user != null) {
+                    Button(
+                        onClick = { viewModel.logout() },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFEE2E2), contentColor = Color(0xFFDC2626)),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(Icons.Default.Logout, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Sign Out", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    }
+                }
+                Button(
+                    onClick = { showLoginDialog = true },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF1F5F9), contentColor = ForestGreen),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Default.Person, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(if (state.user != null) "Switch Account" else "Customer Sign In", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                }
             }
 
             Spacer(modifier = Modifier.height(20.dp))
@@ -427,46 +442,98 @@ fun ProfileScreen(
 
     // 6. Sign In / Switch Account Modal
     if (showLoginDialog) {
-        var emailInput by remember { mutableStateOf("") }
-        var passInput by remember { mutableStateOf("") }
+        var emailInput by remember { mutableStateOf("demo.customer@everybazaar.in") }
+        var passInput by remember { mutableStateOf("EveryBazaar@Cust2026") }
+        var loginError by remember { mutableStateOf<String?>(null) }
+        var isLoggingIn by remember { mutableStateOf(false) }
 
         AlertDialog(
-            onDismissRequest = { showLoginDialog = false },
+            onDismissRequest = { if (!isLoggingIn) showLoginDialog = false },
             title = { Text("Customer Account Login", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
             text = {
                 Column {
-                    Text("Sign in with your EveryBazaar account credentials:", fontSize = 12.sp, color = TextMuted)
+                    Text("Sign in with your EveryBazaar customer account credentials:", fontSize = 12.sp, color = TextMuted)
                     Spacer(modifier = Modifier.height(10.dp))
+
+                    if (loginError != null) {
+                        Surface(
+                            color = Color(0xFFFEE2E2),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                        ) {
+                            Text(
+                                text = loginError!!,
+                                color = Color(0xFFDC2626),
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(8.dp)
+                            )
+                        }
+                    }
+
                     OutlinedTextField(
                         value = emailInput,
-                        onValueChange = { emailInput = it },
+                        onValueChange = { emailInput = it; loginError = null },
                         label = { Text("Email or Mobile") },
-                        placeholder = { Text("ayush@everybazaar.in") },
+                        placeholder = { Text("demo.customer@everybazaar.in") },
                         modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
+                        singleLine = true,
+                        enabled = !isLoggingIn
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     OutlinedTextField(
                         value = passInput,
-                        onValueChange = { passInput = it },
+                        onValueChange = { passInput = it; loginError = null },
                         label = { Text("Password") },
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                         modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
+                        singleLine = true,
+                        enabled = !isLoggingIn
                     )
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
-                        showLoginDialog = false
+                        if (emailInput.isBlank() || passInput.isBlank()) {
+                            loginError = "Please enter both email/mobile and password."
+                            return@Button
+                        }
+                        isLoggingIn = true
+                        loginError = null
+                        viewModel.login(
+                            emailOrPhone = emailInput,
+                            pass = passInput,
+                            onSuccess = {
+                                isLoggingIn = false
+                                showLoginDialog = false
+                            },
+                            onError = { err ->
+                                isLoggingIn = false
+                                loginError = err
+                            }
+                        )
                     },
+                    enabled = !isLoggingIn,
                     colors = ButtonDefaults.buttonColors(containerColor = ForestGreen)
                 ) {
-                    Text("Sign In")
+                    if (isLoggingIn) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(color = Color.White, modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Signing In...")
+                        }
+                    } else {
+                        Text("Sign In")
+                    }
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showLoginDialog = false }) { Text("Cancel") }
+                TextButton(
+                    onClick = { showLoginDialog = false },
+                    enabled = !isLoggingIn
+                ) {
+                    Text("Cancel")
+                }
             }
         )
     }

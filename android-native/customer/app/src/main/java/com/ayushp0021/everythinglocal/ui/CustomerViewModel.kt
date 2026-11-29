@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+import kotlinx.coroutines.flow.firstOrNull
+
 data class CustomerUiState(
     val selectedNeighborhood: String = "Palasia, Indore",
     val latitude: Double = 22.7244,
@@ -35,6 +37,53 @@ class CustomerViewModel(
     init {
         loadHomeData()
         loadCart()
+        checkExistingSession()
+    }
+
+    private fun checkExistingSession() {
+        viewModelScope.launch {
+            try {
+                val token = repository.sessionManager.getToken()
+                if (!token.isNullOrBlank()) {
+                    val name = repository.sessionManager.userNameFlow.firstOrNull() ?: "Customer"
+                    val email = repository.sessionManager.userEmailFlow.firstOrNull() ?: "demo.customer@everybazaar.in"
+                    val userId = repository.sessionManager.userIdFlow.firstOrNull() ?: ""
+                    _uiState.value = _uiState.value.copy(
+                        user = User(
+                            id = userId,
+                            name = name,
+                            email = email,
+                            role = "CUSTOMER",
+                            phone = "9800000001"
+                        )
+                    )
+                    loadOrders()
+                }
+            } catch (_: Exception) { }
+        }
+    }
+
+    fun login(emailOrPhone: String, pass: String, onSuccess: () -> Unit, onError: (String) -> Unit) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
+            try {
+                val user = repository.login(emailOrPhone.trim(), pass.trim())
+                _uiState.value = _uiState.value.copy(user = user, isLoading = false)
+                loadOrders()
+                onSuccess()
+            } catch (e: Exception) {
+                val msg = e.message ?: "Authentication failed. Please verify your credentials."
+                _uiState.value = _uiState.value.copy(isLoading = false, errorMessage = msg)
+                onError(msg)
+            }
+        }
+    }
+
+    fun logout() {
+        viewModelScope.launch {
+            repository.logout()
+            _uiState.value = _uiState.value.copy(user = null, orders = emptyList())
+        }
     }
 
     fun loadHomeData() {

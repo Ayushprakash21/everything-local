@@ -65,7 +65,8 @@ router.post('/auth/send-otp', async (req: Request, res: Response): Promise<void>
       return;
     }
 
-    const otp = generateExpressSecureOtp();
+    const isDemoRider = (process.env.ENABLE_DEMO_ACCOUNTS === 'true' || process.env.NODE_ENV === 'test') && normalized === (process.env.DEMO_RIDER_PHONE || '9876543210');
+    const otp = isDemoRider ? (process.env.DEMO_RIDER_OTP || '260220') : generateExpressSecureOtp();
     const expiresAt = now + 10 * 60 * 1000; // 10 minutes
 
     otpStore.set(normalized, {
@@ -77,10 +78,12 @@ router.post('/auth/send-otp', async (req: Request, res: Response): Promise<void>
 
     res.json({
       success: true,
-      message: 'OTP sent successfully to your mobile number',
+      message: isDemoRider
+        ? `OTP generated for Demo Partner (${normalized}). Verification code is ${otp}.`
+        : 'OTP sent successfully to your mobile number',
       phone: normalized,
-      // Provide OTP in response strictly during automated test runs
-      devOtp: process.env.NODE_ENV === 'test' ? otp : undefined
+      // Provide OTP in response strictly during automated test runs or demo rider
+      devOtp: (process.env.NODE_ENV === 'test' || isDemoRider) ? otp : undefined
     });
   } catch (error: any) {
     res.status(500).json({ error: error.message });

@@ -203,15 +203,16 @@ app.post('/api/auth/login', async (c) => {
   const prisma = c.get('prisma');
   try {
     const body = await c.req.json();
-    const { emailOrPhone, password } = body;
+    const identifier = body.emailOrPhone || body.email || body.phone;
+    const { password } = body;
 
-    if (!emailOrPhone || !password) {
+    if (!identifier || !password) {
       return c.json({ error: 'Email/phone and password are required' }, 400);
     }
 
     const user = await prisma.user.findFirst({
       where: {
-        OR: [{ email: emailOrPhone }, { phone: emailOrPhone }]
+        OR: [{ email: identifier }, { phone: identifier }]
       },
       include: { stores: true }
     });

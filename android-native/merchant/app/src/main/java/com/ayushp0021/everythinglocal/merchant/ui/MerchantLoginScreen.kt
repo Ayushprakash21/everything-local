@@ -31,8 +31,8 @@ fun MerchantLoginScreen(
     onNavigateToTracking: () -> Unit
 ) {
     val scrollState = rememberScrollState()
-    var emailOrPhone by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
+    var emailOrPhone by remember { mutableStateOf("demo.seller@everybazaar.in") }
+    var password by remember { mutableStateOf("EveryBazaar@Seller2026") }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var showServerConfig by remember { mutableStateOf(false) }

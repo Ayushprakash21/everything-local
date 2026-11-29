@@ -82,7 +82,10 @@ fun WholesaleBuyerScreen(
                 }
             }
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 when (selectedTab) {
                     0 -> {
                         items(products) { p ->

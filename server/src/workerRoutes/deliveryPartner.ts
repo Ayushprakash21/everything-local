@@ -157,8 +157,15 @@ deliveryPartnerRouter.post('/auth/send-otp', async (c) => {
       }, 429);
     }
 
-    // 2. Generate secure 6-digit cryptographic OTP
-    const otp = generateSecureOtp();
+    // 2. Generate secure 6-digit cryptographic OTP (or configured protected demo OTP for demo rider under feature flag)
+    const isDemoEnabled = c.env.ENABLE_DEMO_ACCOUNTS === 'true' || process.env.ENABLE_DEMO_ACCOUNTS === 'true';
+    const demoRiderPhone = c.env.DEMO_RIDER_PHONE || '9876543210';
+    const isDemoRider = isDemoEnabled && normalizedPhone === demoRiderPhone;
+
+    const otp = isDemoRider
+      ? (c.env.DEMO_RIDER_OTP || '260220')
+      : generateSecureOtp();
+
     const expiresAt = now + 10 * 60 * 1000; // 10 minutes validity
     const record: OtpRecord = {
       otp,
@@ -182,18 +189,21 @@ deliveryPartnerRouter.post('/auth/send-otp', async (c) => {
     const smsResult = await dispatchSmsGateway(c.env, normalizedPhone, otp);
 
     const isDevelopment = c.env.ENVIRONMENT === 'development' || (c.env as any).DEV_MODE === 'true';
+    const userMessage = isDemoRider
+      ? `OTP generated for Demo Partner (${normalizedPhone}). Verification code is ${otp}.`
+      : 'OTP sent successfully to your mobile number';
 
     return c.json({
       success: true,
-      message: 'OTP sent successfully to your mobile number',
+      message: userMessage,
       phone: normalizedPhone,
       smsDelivery: {
         dispatched: smsResult.sent,
         provider: smsResult.provider,
         notice: smsResult.sent ? 'Dispatched to mobile network' : smsResult.reason
       },
-      // Expose devOtp strictly in development / automated test runs, never in production
-      devOtp: isDevelopment ? otp : undefined
+      // Expose devOtp strictly in development or protected demo rider mode
+      devOtp: (isDevelopment || isDemoRider) ? otp : undefined
     });
   } catch (err: any) {
     return c.json({

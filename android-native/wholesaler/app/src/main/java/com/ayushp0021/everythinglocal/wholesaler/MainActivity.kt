@@ -73,8 +73,8 @@ fun WholesalerLoginScreen(
     error: String?,
     onLogin: (String, String) -> Unit
 ) {
-    var email by remember { mutableStateOf("wholesaler@everybazaar.in") }
-    var password by remember { mutableStateOf("Password@123") }
+    var email by remember { mutableStateOf("demo.wholesaler@everybazaar.in") }
+    var password by remember { mutableStateOf("EveryBazaar@Wholesale2026") }
 
     Column(
         modifier = Modifier

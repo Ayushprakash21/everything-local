@@ -10,7 +10,7 @@ import kotlinx.coroutines.withContext
 import java.util.UUID
 
 class CustomerRepository(
-    private val sessionManager: SessionManager,
+    val sessionManager: SessionManager,
     private val networkClient: NetworkClient = NetworkClient(
         tokenProvider = { kotlinx.coroutines.runBlocking { sessionManager.getToken() } },
         baseUrlProvider = {
