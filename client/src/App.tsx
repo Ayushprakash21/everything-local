@@ -260,6 +260,7 @@ function MainLayout() {
     setPendingCheckoutOrder({ ...order, childOrders });
     setCurrentTab('checkout');
     setIsCartOpen(false);
+    window.location.hash = 'checkout';
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 

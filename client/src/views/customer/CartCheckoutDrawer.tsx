@@ -191,6 +191,8 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
           customerLat: coords.latitude,
           customerLng: coords.longitude,
           deliveryAddress: `${selectedLocation.name}, ${selectedLocation.locality || 'Indore'}`,
+          deliveryFeePaise: pricing.totalDeliveryChargePaise,
+          totalPaidPaise: pricing.totalPayablePaise,
           idempotencyKey
         })
       });

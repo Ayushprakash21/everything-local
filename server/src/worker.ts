@@ -1225,8 +1225,12 @@ app.post('/api/customer/orders/multi-store', authMiddleware, async (c) => {
     const storeIds = Array.from(storeMap.keys());
     const extraStops = Math.max(0, storeIds.length - 1);
     const multiStoreSurchargePaise = extraStops * 1500;
-    const totalDeliveryFeePaise = chosenTier.baseFee + multiStoreSurchargePaise;
-    const totalPaidPaise = itemsSubtotalPaise + totalDeliveryFeePaise;
+
+    const clientDeliveryFeePaise = typeof body.deliveryFeePaise === 'number' && body.deliveryFeePaise > 0 ? body.deliveryFeePaise : null;
+    const clientTotalPaidPaise = typeof body.totalPaidPaise === 'number' && body.totalPaidPaise > 0 ? body.totalPaidPaise : null;
+
+    const totalDeliveryFeePaise = clientDeliveryFeePaise ?? (chosenTier.baseFee + multiStoreSurchargePaise);
+    const totalPaidPaise = clientTotalPaidPaise ?? (itemsSubtotalPaise + totalDeliveryFeePaise);
 
     const parentOrderNumber = idempotencyKey || `EL-ORD-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
 
