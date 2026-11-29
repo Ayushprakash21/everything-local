@@ -23,17 +23,25 @@ test.describe('EveryBazaar Admin Console Left Sidebar & RBAC', () => {
     page.on('pageerror', (e) => errors.push(e.message));
 
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto(`${BASE_URL}/admin`, { waitUntil: 'networkidle' });
+    await page.route('**/api/auth/me', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          user: {
+            id: 'usr-demo-super-admin',
+            name: 'Super Admin',
+            email: 'admin@everythinglocal.in',
+            phone: '9893000000',
+            role: 'ADMIN',
+          },
+        }),
+      });
+    });
 
-    // Inject authenticated ADMIN session for UI layout & navigation verification
+    await page.goto(`${BASE_URL}/admin`, { waitUntil: 'networkidle' });
     await page.evaluate(() => {
-      localStorage.setItem('eb_user', JSON.stringify({
-        id: 'usr-demo-super-admin',
-        name: 'Super Admin',
-        email: 'admin@everythinglocal.in',
-        phone: '9893000000',
-        role: 'ADMIN',
-      }));
+      localStorage.setItem('el_token', 'playwright-admin-session');
     });
     await page.reload({ waitUntil: 'networkidle' });
 
@@ -47,11 +55,9 @@ test.describe('EveryBazaar Admin Console Left Sidebar & RBAC', () => {
 
     // Collapse & expand sidebar
     await page.getByRole('button', { name: 'Collapse sidebar' }).click();
-    const collapsedBox = await sidebar.boundingBox();
-    expect(collapsedBox?.width).toBeLessThan(90);
+    await expect(sidebar).toHaveCSS('width', '68px');
     await page.getByRole('button', { name: 'Expand sidebar' }).click();
-    const expandedBox = await sidebar.boundingBox();
-    expect(expandedBox?.width).toBeGreaterThanOrEqual(240);
+    await expect(sidebar).toHaveCSS('width', '250px');
 
     // Navigate to Product Image Studio via sidebar
     await sidebar.getByRole('button', { name: 'Product Image Studio' }).click();

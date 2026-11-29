@@ -135,7 +135,7 @@ export const AdminProductImageryView: React.FC = () => {
       fd.append('categorySlug', uploadCategory);
       fd.append('categoryName', uploadCategory);
       fd.append('productName', uploadProductName || uploadFile.name);
-      const token = localStorage.getItem('eb_token');
+      const token = localStorage.getItem('el_token');
       const apiBase = (import.meta as any).env?.VITE_API_BASE_URL || 'https://everything-local-api.everything-local.workers.dev';
       const resp = await fetch(`${apiBase}/api/admin/imagery/upload`, {
         method: 'POST',
