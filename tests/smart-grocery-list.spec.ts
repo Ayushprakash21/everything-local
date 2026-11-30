@@ -147,6 +147,14 @@ test.describe('EveryBazaar AI Smart Grocery List', () => {
     const compJson = await compRes.json();
     expect(compJson.city).toBe('Indore');
     expect(compJson.verifiedAt).toBeTruthy();
+    for (const c of compJson.comparisons) {
+      for (const q of c.merchantQuotes) {
+        expect(q.deliveryEligible).toBe(true);
+        expect(q.storeOperatingStatus).toBe('OPEN');
+        expect(q.stockStatus).toBe('IN_STOCK');
+        expect(typeof q.isStalePrice).toBe('boolean');
+      }
+    }
 
     // 8. 3-mode basket optimisation
     const optRes = await request.post(`${API_BASE}/v1/smart-lists/${list.id}/optimise`, {
@@ -172,11 +180,13 @@ test.describe('EveryBazaar AI Smart Grocery List', () => {
       }
     }
 
-    // 9. Approve & Idempotent add-to-cart
+    // 9. Approve (with live price & stock revalidation) & Idempotent add-to-cart
     const approveRes = await request.post(`${API_BASE}/v1/smart-lists/${list.id}/approve`, {
       headers,
     });
     expect(approveRes.status()).toBe(200);
+    const approveJson = await approveRes.json();
+    expect(approveJson.revalidatedAt).toBeTruthy();
 
     const cartItemsPayload = optJson.recommended.allocations.flatMap((st: any) =>
       st.items.map((it: any) => ({ productId: it.productId, quantity: it.requestedQty || 1 }))

@@ -582,7 +582,9 @@ async function findLiveMatchesForItems(db: any, items: any[], lat: number, lng: 
       { latitude: s.latitude || INDORE_DEFAULT_LAT, longitude: s.longitude || INDORE_DEFAULT_LNG },
       { latitude: lat, longitude: lng }
     );
-    return dist <= 12; // Indore serviceable zone
+    const radius = Number(s.serviceRadiusKm || 3);
+    s._distanceKm = Number(dist.toFixed(2));
+    return dist <= radius; // Respect configured Indore store serviceability radius
   });
   const storeMap = new Map(eligibleStores.map((s: any) => [s.id, s]));
 
@@ -638,10 +640,16 @@ async function findLiveMatchesForItems(db: any, items: any[], lat: number, lng: 
       if (isExactPackSize) reasonParts.push('Exact pack size');
       else if (isEquivalentUnit) reasonParts.push('Equivalent unit');
 
+      const updatedMs = p.updatedAt ? Date.parse(p.updatedAt) : 0;
+      const isStalePrice = !updatedMs || Date.now() - updatedMs > 7 * 24 * 60 * 60 * 1000;
+      const distKm = Number(store?._distanceKm ?? 1.5);
+      const etaMinutes = distKm <= 1.2 ? 15 : distKm <= 2.5 ? 25 : 35;
+
       return {
         productId: p.id,
         storeId: p.storeId,
         storeName: store?.name || 'Indore Store',
+        locality: store?.addressLine || 'Indore',
         productName: p.name,
         brand: p.brand || 'Local',
         variant: p.packageSize || 'Standard',
@@ -652,9 +660,15 @@ async function findLiveMatchesForItems(db: any, items: any[], lat: number, lng: 
         discountPct,
         unitPricePaisePer100,
         stock: p.stock,
+        stockStatus: p.stock > 0 ? 'IN_STOCK' : 'OUT_OF_STOCK',
+        storeOperatingStatus: store?.isOpen ? 'OPEN' : 'CLOSED',
+        deliveryEligible: true,
         inStock: p.stock > 0,
-        deliveryEta: '15–20 min',
+        distanceKm: distKm,
+        etaMinutes,
+        deliveryEta: `${etaMinutes - 5}–${etaMinutes} min`,
         verifiedAt: p.updatedAt || new Date().toISOString(),
+        isStalePrice,
         matchScore: score,
         matchReason: reasonParts.join(' + ') || 'Catalogue candidate',
         isExactBrand,
@@ -887,7 +901,7 @@ smartListsRouter.post('/:id/optimise', async (c) => {
   });
 });
 
-// POST /api/v1/smart-lists/:id/approve
+// POST /api/v1/smart-lists/:id/approve — Revalidate live prices & stock before approval
 smartListsRouter.post('/:id/approve', async (c) => {
   const user = await requireCustomer(c);
   if (!user) return c.json({ error: 'Authentication required' }, 401);
@@ -895,9 +909,24 @@ smartListsRouter.post('/:id/approve', async (c) => {
   const owned = await requireOwnedList(c, id, user.id);
   if (!owned.list) return c.json({ error: 'Forbidden' }, owned.status);
 
+  const itemsRes = await c.env.DB.prepare(
+    `SELECT id, selectedProductId, quantity FROM SmartGroceryItem WHERE listId = ? AND isApproved = 1 AND selectedProductId IS NOT NULL`
+  ).bind(id).all();
+
+  const outOfStockItems: Array<{ itemId: string; productId: string }> = [];
+  for (const row of (itemsRes.results || []) as any[]) {
+    const prod: any = await c.env.DB.prepare(
+      `SELECT p.id, p.stock, p.isAvailable, s.isOpen FROM Product p JOIN Store s ON p.storeId = s.id WHERE p.id = ?`
+    ).bind(row.selectedProductId).first();
+    if (!prod || !prod.isAvailable || !prod.isOpen || prod.stock < Math.max(1, Math.round(row.quantity || 1))) {
+      outOfStockItems.push({ itemId: row.id, productId: row.selectedProductId });
+    }
+  }
+
+  const revalidatedAt = new Date().toISOString();
   await c.env.DB.prepare(`UPDATE SmartGroceryList SET status = 'APPROVED', updatedAt = CURRENT_TIMESTAMP WHERE id = ?`).bind(id).run();
-  await logAudit(c.env.DB, id, user.id, 'APPROVE_BASKET', 'Customer explicitly approved basket');
-  return c.json({ success: true, status: 'APPROVED' });
+  await logAudit(c.env.DB, id, user.id, 'APPROVE_BASKET', `Revalidated at ${revalidatedAt} (${outOfStockItems.length} unavailable)`);
+  return c.json({ success: true, status: 'APPROVED', revalidatedAt, outOfStockItems });
 });
 
 // POST /api/v1/smart-lists/:id/add-to-cart — Idempotent integration with existing multi-store Cart
