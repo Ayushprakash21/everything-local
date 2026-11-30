@@ -18,6 +18,7 @@ function resolveApiBase(): string {
 
 const API_BASE = resolveApiBase();
 const BASE_URL = `${API_BASE}/api`;
+export const API_BASE_URL = BASE_URL;
 
 export class ApiError extends Error {
   status: number;

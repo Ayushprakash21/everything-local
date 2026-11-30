@@ -8,6 +8,17 @@ export const healthcareRouter = new Hono<{ Bindings: Bindings; Variables: Variab
 const INDORE_LAT = 22.7196;
 const INDORE_LNG = 75.8577;
 const ADMIN_ROLES = new Set(['ADMIN', 'SUPER_ADMIN', 'OPERATIONS_ADMIN', 'CATALOGUE_ADMIN']);
+const VALID_STATUSES = new Set([
+  'DRAFT',
+  'PENDING_VERIFICATION',
+  'UNDER_REVIEW',
+  'APPROVED',
+  'REJECTED',
+  'SUSPENDED',
+  'VERIFIED',
+]);
+const ALLOWED_DOC_TYPES = new Set(['profilePhoto', 'registrationCert', 'degreeCert', 'govtId']);
+const ALLOWED_MIME = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
 
 async function requireAuthUser(c: any) {
   const authHeader = c.req.header('Authorization');
@@ -63,15 +74,22 @@ function getDayCode(dateStr: string): string {
   return ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][d.getUTCDay()] || 'MON';
 }
 
+function isApprovedStatus(status: string): boolean {
+  return status === 'APPROVED' || status === 'VERIFIED';
+}
+
 function sanitizeDoctorPublic(d: any, distKm?: number) {
   return {
     id: d.id,
     fullName: d.fullName,
     profilePhotoUrl: d.profilePhotoUrl,
     qualifications: d.qualifications,
+    university: d.university || '',
     specialityId: d.specialityId,
     specialityName: d.specialityName,
     specialitySlug: d.specialitySlug,
+    subSpeciality: d.subSpeciality || '',
+    bio: d.bio || '',
     registrationNumber: d.registrationNumber,
     registrationCouncil: d.registrationCouncil,
     yearsExperience: d.yearsExperience,
@@ -91,7 +109,7 @@ function sanitizeDoctorPublic(d: any, distKm?: number) {
     availableDays: JSON.parse(d.availableDaysJson || '[]'),
     startTime: d.startTime,
     endTime: d.endTime,
-    verificationStatus: d.verificationStatus,
+    verificationStatus: d.verificationStatus === 'VERIFIED' ? 'APPROVED' : d.verificationStatus,
     isFeatured: Boolean(d.isFeatured),
     distanceKm: distKm !== undefined ? Number(distKm.toFixed(1)) : undefined,
   };
@@ -114,11 +132,12 @@ healthcareRouter.get('/specialities', async (c) => {
   return c.json({ specialities, city: 'Indore' });
 });
 
-// 2. Doctor Discovery (Indore Verified Doctors Only)
+// 2. Doctor Discovery (Indore Approved Doctors Only)
 healthcareRouter.get('/doctors', async (c) => {
   const q = (c.req.query('q') || '').trim().toLowerCase();
   const speciality = (c.req.query('speciality') || '').trim().toLowerCase();
   const locality = (c.req.query('locality') || '').trim().toLowerCase();
+  const clinic = (c.req.query('clinic') || '').trim().toLowerCase();
   const consultationType = (c.req.query('consultationType') || '').trim().toUpperCase();
   const maxFeePaise = Number(c.req.query('maxFeePaise') || 0);
   const maxDistanceKm = Number(c.req.query('maxDistanceKm') || 0);
@@ -129,7 +148,9 @@ healthcareRouter.get('/doctors', async (c) => {
     SELECT d.*, ms.name as specialityName, ms.slug as specialitySlug
     FROM DoctorProfile d
     JOIN MedicalSpeciality ms ON d.specialityId = ms.id
-    WHERE LOWER(d.city) = 'indore' AND d.verificationStatus = 'VERIFIED' AND d.isActive = 1
+    WHERE LOWER(d.city) = 'indore'
+      AND d.verificationStatus IN ('APPROVED', 'VERIFIED')
+      AND d.isActive = 1
     ORDER BY d.isFeatured DESC, d.createdAt DESC
   `).all();
 
@@ -142,17 +163,25 @@ healthcareRouter.get('/doctors', async (c) => {
       return sanitizeDoctorPublic(d, dist);
     })
     .filter((d) => {
-      if (speciality && d.specialitySlug !== speciality && d.specialityId !== speciality && !d.specialityName.toLowerCase().includes(speciality)) {
+      if (
+        speciality &&
+        d.specialitySlug !== speciality &&
+        d.specialityId !== speciality &&
+        !d.specialityName.toLowerCase().includes(speciality)
+      ) {
         return false;
       }
       if (locality && !d.locality.toLowerCase().includes(locality) && !d.clinicAddress.toLowerCase().includes(locality)) {
+        return false;
+      }
+      if (clinic && !d.clinicName.toLowerCase().includes(clinic)) {
         return false;
       }
       if (consultationType === 'ONLINE' && !d.supportsOnline) return false;
       if (maxFeePaise > 0 && d.consultationFeePaise > maxFeePaise) return false;
       if (maxDistanceKm > 0 && (d.distanceKm ?? 0) > maxDistanceKm) return false;
       if (q) {
-        const hay = `${d.fullName} ${d.specialityName} ${d.clinicName} ${d.locality} ${d.qualifications}`.toLowerCase();
+        const hay = `${d.fullName} ${d.specialityName} ${d.subSpeciality} ${d.clinicName} ${d.locality} ${d.qualifications}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -168,9 +197,9 @@ healthcareRouter.get('/doctors/:id', async (c) => {
     SELECT d.*, ms.name as specialityName, ms.slug as specialitySlug
     FROM DoctorProfile d
     JOIN MedicalSpeciality ms ON d.specialityId = ms.id
-    WHERE d.id = ? AND d.verificationStatus = 'VERIFIED' AND d.isActive = 1
+    WHERE d.id = ? AND d.verificationStatus IN ('APPROVED', 'VERIFIED') AND d.isActive = 1
   `).bind(id).first();
-  if (!row) return c.json({ error: 'Verified doctor not found' }, 404);
+  if (!row) return c.json({ error: 'Approved doctor not found' }, 404);
   return c.json({ doctor: sanitizeDoctorPublic(row) });
 });
 
@@ -178,7 +207,7 @@ healthcareRouter.get('/doctors/:id/slots', async (c) => {
   const id = c.req.param('id');
   const date = String(c.req.query('date') || new Date().toISOString().slice(0, 10));
   const doc: any = await c.env.DB.prepare(
-    `SELECT * FROM DoctorProfile WHERE id = ? AND verificationStatus = 'VERIFIED' AND isActive = 1`
+    `SELECT * FROM DoctorProfile WHERE id = ? AND verificationStatus IN ('APPROVED', 'VERIFIED') AND isActive = 1`
   ).bind(id).first();
   if (!doc) return c.json({ error: 'Doctor not found' }, 404);
 
@@ -225,9 +254,9 @@ healthcareRouter.post('/appointments', async (c) => {
   }
 
   const doc: any = await c.env.DB.prepare(
-    `SELECT * FROM DoctorProfile WHERE id = ? AND verificationStatus = 'VERIFIED' AND isActive = 1 AND LOWER(city) = 'indore'`
+    `SELECT * FROM DoctorProfile WHERE id = ? AND verificationStatus IN ('APPROVED', 'VERIFIED') AND isActive = 1 AND LOWER(city) = 'indore'`
   ).bind(doctorId).first();
-  if (!doc) return c.json({ error: 'Verified Indore doctor not found' }, 404);
+  if (!doc) return c.json({ error: 'Approved Indore doctor not found' }, 404);
   if (consultationType === 'ONLINE' && !doc.supportsOnline) {
     return c.json({ error: 'Online consultation is not supported by this clinic' }, 400);
   }
@@ -360,63 +389,146 @@ healthcareRouter.post('/appointments/:id/cancel', async (c) => {
   return c.json({ appointment: updated });
 });
 
-// 6. Doctor & Clinic Portal
+// 6. Private Credential & Photo Upload + Access Control
+healthcareRouter.post('/provider/documents', async (c) => {
+  const user = await requireAuthUser(c);
+  if (!user) return c.json({ error: 'Authentication required' }, 401);
+
+  const formData = await c.req.formData().catch(() => null);
+  if (!formData) return c.json({ error: 'Multipart form-data required' }, 400);
+
+  const docType = String(formData.get('docType') || '').trim();
+  const file = formData.get('file') as File | null;
+  if (!ALLOWED_DOC_TYPES.has(docType) || !file) {
+    return c.json({ error: 'Valid docType and file are required' }, 400);
+  }
+  if (!ALLOWED_MIME.has(file.type)) {
+    return c.json({ error: 'Only JPEG, PNG, WebP, or PDF files are allowed' }, 400);
+  }
+  if (docType === 'profilePhoto' && file.type === 'application/pdf') {
+    return c.json({ error: 'Profile photograph must be an image' }, 400);
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    return c.json({ error: 'File size must not exceed 5 MB' }, 400);
+  }
+
+  const ext = file.type === 'application/pdf' ? 'pdf' : file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
+  const prefix = docType === 'profilePhoto' ? `public/doctors/${user.id}` : `healthcare-docs/${user.id}`;
+  const r2Key = `${prefix}/${docType}-${Date.now()}.${ext}`;
+  const bytes = await file.arrayBuffer();
+
+  await c.env.MEDIA_BUCKET.put(r2Key, bytes, {
+    httpMetadata: { contentType: file.type },
+  });
+
+  await logHealthcareAudit(c.env.DB, user.id, user.role, 'UPLOAD_PROVIDER_DOC', 'DoctorDocument', r2Key, docType);
+
+  if (docType === 'profilePhoto') {
+    return c.json({ r2Key, publicUrl: `/media/public/${r2Key.replace(/^public\//, '')}` }, 201);
+  }
+  return c.json({ r2Key }, 201);
+});
+
+healthcareRouter.get('/documents/:userId/:filename', async (c) => {
+  const user = await requireAuthUser(c);
+  if (!user) return c.json({ error: 'Authentication required' }, 401);
+
+  const targetUserId = c.req.param('userId');
+  const filename = c.req.param('filename');
+  if (targetUserId.includes('..') || filename.includes('..') || filename.includes('/')) {
+    return c.json({ error: 'Invalid document path' }, 400);
+  }
+  if (user.id !== targetUserId && !ADMIN_ROLES.has(user.role)) {
+    return c.json({ error: 'Forbidden: private credential document' }, 403);
+  }
+
+  const key = `healthcare-docs/${targetUserId}/${filename}`;
+  const obj = await c.env.MEDIA_BUCKET.get(key);
+  if (!obj) return c.json({ error: 'Document not found' }, 404);
+
+  const headers = new Headers();
+  headers.set('Content-Type', obj.httpMetadata?.contentType || 'application/octet-stream');
+  headers.set('Cache-Control', 'private, no-store');
+  return new Response(obj.body, { headers });
+});
+
+// 7. Doctor & Clinic Portal (Draft, Submit, Availability, Appointments)
 healthcareRouter.post('/provider/onboard', async (c) => {
   const user = await requireAuthUser(c);
   if (!user) return c.json({ error: 'Authentication required' }, 401);
 
   const body = await c.req.json().catch(() => ({}));
-  const required = ['fullName', 'qualifications', 'specialityId', 'registrationNumber', 'clinicName', 'clinicAddress'];
-  for (const field of required) {
-    if (!String(body[field] || '').trim()) {
-      return c.json({ error: `${field} is required` }, 400);
+  const saveAsDraft = Boolean(body.saveAsDraft);
+  if (!saveAsDraft) {
+    const required = ['fullName', 'qualifications', 'specialityId', 'registrationNumber', 'clinicName', 'clinicAddress'];
+    for (const field of required) {
+      if (!String(body[field] || '').trim()) {
+        return c.json({ error: `${field} is required to submit for verification` }, 400);
+      }
     }
   }
 
-  const existing: any = await c.env.DB.prepare(`SELECT id FROM DoctorProfile WHERE userId = ?`).bind(user.id).first();
+  const existing: any = await c.env.DB.prepare(`SELECT * FROM DoctorProfile WHERE userId = ?`).bind(user.id).first();
   const id = existing?.id || `doc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const nextStatus = saveAsDraft ? 'DRAFT' : 'PENDING_VERIFICATION';
+
+  const values = [
+    String(body.fullName || existing?.fullName || user.name || 'Draft Doctor').trim(),
+    body.profilePhotoUrl !== undefined ? body.profilePhotoUrl : existing?.profilePhotoUrl || null,
+    String(body.qualifications || existing?.qualifications || '').trim(),
+    String(body.specialityId || existing?.specialityId || 'ms-general-physician').trim(),
+    String(body.registrationNumber || existing?.registrationNumber || '').trim(),
+    String(body.registrationCouncil || existing?.registrationCouncil || 'MPMC').trim(),
+    body.yearsExperience ? Number(body.yearsExperience) : existing?.yearsExperience || null,
+    String(body.clinicName || existing?.clinicName || '').trim(),
+    String(body.clinicAddress || existing?.clinicAddress || '').trim(),
+    String(body.locality || existing?.locality || 'Vijay Nagar').trim(),
+    Number(body.consultationFeePaise || existing?.consultationFeePaise || 50000),
+    body.onlineFeePaise ? Number(body.onlineFeePaise) : existing?.onlineFeePaise || null,
+    body.supportsOnline ? 1 : 0,
+    body.supportsPayAtClinic === false ? 0 : 1,
+    String(body.languagesSpoken || existing?.languagesSpoken || 'English, Hindi'),
+    Number(body.slotDurationMinutes || existing?.slotDurationMinutes || 20),
+    JSON.stringify(Array.isArray(body.availableDays) ? body.availableDays : ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT']),
+    String(body.startTime || existing?.startTime || '10:00'),
+    String(body.endTime || existing?.endTime || '19:00'),
+    String(body.email || existing?.email || user.email || '').trim(),
+    String(body.phone || existing?.phone || user.phone || '').trim(),
+    String(body.university || existing?.university || '').trim(),
+    String(body.subSpeciality || existing?.subSpeciality || '').trim(),
+    String(body.bio || existing?.bio || '').trim(),
+    body.registrationCertR2Key !== undefined ? body.registrationCertR2Key : existing?.registrationCertR2Key || null,
+    body.degreeCertR2Key !== undefined ? body.degreeCertR2Key : existing?.degreeCertR2Key || null,
+    body.govtIdR2Key !== undefined ? body.govtIdR2Key : existing?.govtIdR2Key || null,
+  ];
 
   if (existing) {
     await c.env.DB.prepare(`
       UPDATE DoctorProfile
-      SET fullName = ?, qualifications = ?, specialityId = ?, registrationNumber = ?, registrationCouncil = ?,
-          yearsExperience = ?, clinicName = ?, clinicAddress = ?, locality = ?, consultationFeePaise = ?,
-          onlineFeePaise = ?, supportsOnline = ?, supportsPayAtClinic = ?, languagesSpoken = ?,
-          slotDurationMinutes = ?, availableDaysJson = ?, startTime = ?, endTime = ?, updatedAt = CURRENT_TIMESTAMP
+      SET fullName = ?, profilePhotoUrl = ?, qualifications = ?, specialityId = ?, registrationNumber = ?,
+          registrationCouncil = ?, yearsExperience = ?, clinicName = ?, clinicAddress = ?, locality = ?,
+          consultationFeePaise = ?, onlineFeePaise = ?, supportsOnline = ?, supportsPayAtClinic = ?,
+          languagesSpoken = ?, slotDurationMinutes = ?, availableDaysJson = ?, startTime = ?, endTime = ?,
+          email = ?, phone = ?, university = ?, subSpeciality = ?, bio = ?,
+          registrationCertR2Key = ?, degreeCertR2Key = ?, govtIdR2Key = ?,
+          verificationStatus = ?, isActive = 0, updatedAt = CURRENT_TIMESTAMP
       WHERE id = ?
-    `).bind(
-      String(body.fullName).trim(), String(body.qualifications).trim(), String(body.specialityId).trim(),
-      String(body.registrationNumber).trim(), String(body.registrationCouncil || 'MPMC').trim(),
-      body.yearsExperience ? Number(body.yearsExperience) : null, String(body.clinicName).trim(),
-      String(body.clinicAddress).trim(), String(body.locality || 'Vijay Nagar').trim(),
-      Number(body.consultationFeePaise || 50000), body.onlineFeePaise ? Number(body.onlineFeePaise) : null,
-      body.supportsOnline ? 1 : 0, body.supportsPayAtClinic === false ? 0 : 1,
-      String(body.languagesSpoken || 'English, Hindi'), Number(body.slotDurationMinutes || 20),
-      JSON.stringify(Array.isArray(body.availableDays) ? body.availableDays : ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT']),
-      String(body.startTime || '10:00'), String(body.endTime || '19:00'), id
-    ).run();
+    `).bind(...values, nextStatus, id).run();
   } else {
     await c.env.DB.prepare(`
       INSERT INTO DoctorProfile (
-        id, userId, fullName, qualifications, specialityId, registrationNumber, registrationCouncil,
-        yearsExperience, clinicName, clinicAddress, locality, city, consultationFeePaise, onlineFeePaise,
-        supportsOnline, supportsPayAtClinic, languagesSpoken, slotDurationMinutes, availableDaysJson,
-        startTime, endTime, verificationStatus, isActive
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Indore', ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', 0)
-    `).bind(
-      id, user.id, String(body.fullName).trim(), String(body.qualifications).trim(), String(body.specialityId).trim(),
-      String(body.registrationNumber).trim(), String(body.registrationCouncil || 'MPMC').trim(),
-      body.yearsExperience ? Number(body.yearsExperience) : null, String(body.clinicName).trim(),
-      String(body.clinicAddress).trim(), String(body.locality || 'Vijay Nagar').trim(),
-      Number(body.consultationFeePaise || 50000), body.onlineFeePaise ? Number(body.onlineFeePaise) : null,
-      body.supportsOnline ? 1 : 0, body.supportsPayAtClinic === false ? 0 : 1,
-      String(body.languagesSpoken || 'English, Hindi'), Number(body.slotDurationMinutes || 20),
-      JSON.stringify(Array.isArray(body.availableDays) ? body.availableDays : ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT']),
-      String(body.startTime || '10:00'), String(body.endTime || '19:00')
-    ).run();
+        id, userId, fullName, profilePhotoUrl, qualifications, specialityId, registrationNumber,
+        registrationCouncil, yearsExperience, clinicName, clinicAddress, locality,
+        consultationFeePaise, onlineFeePaise, supportsOnline, supportsPayAtClinic,
+        languagesSpoken, slotDurationMinutes, availableDaysJson, startTime, endTime,
+        email, phone, university, subSpeciality, bio,
+        registrationCertR2Key, degreeCertR2Key, govtIdR2Key,
+        city, verificationStatus, isActive
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Indore', ?, 0)
+    `).bind(id, user.id, ...values, nextStatus).run();
   }
 
-  await logHealthcareAudit(c.env.DB, user.id, user.role, 'PROVIDER_ONBOARD', 'DoctorProfile', id, String(body.registrationNumber));
+  await logHealthcareAudit(c.env.DB, user.id, user.role, saveAsDraft ? 'PROVIDER_SAVE_DRAFT' : 'PROVIDER_SUBMIT_VERIFICATION', 'DoctorProfile', id, nextStatus);
   const doc = await c.env.DB.prepare(`SELECT * FROM DoctorProfile WHERE id = ?`).bind(id).first();
   return c.json({ doctor: doc }, existing ? 200 : 201);
 });
@@ -427,7 +539,7 @@ healthcareRouter.get('/provider/me', async (c) => {
   const doc: any = await c.env.DB.prepare(`SELECT * FROM DoctorProfile WHERE userId = ?`).bind(user.id).first();
   if (!doc) return c.json({ doctor: null, appointments: [] });
   const appts = await c.env.DB.prepare(
-    `SELECT * FROM DoctorAppointment WHERE doctorId = ? ORDER BY appointmentDate DESC, slotTime DESC`
+    `SELECT id, appointmentNumber, doctorId, patientName, appointmentDate, slotTime, consultationType, paymentMode, paymentStatus, consultationFeePaise, totalPaise, status, createdAt FROM DoctorAppointment WHERE doctorId = ? ORDER BY appointmentDate DESC, slotTime DESC`
   ).bind(doc.id).all();
   return c.json({ doctor: doc, appointments: appts.results || [] });
 });
@@ -437,6 +549,9 @@ healthcareRouter.patch('/provider/me', async (c) => {
   if (!user) return c.json({ error: 'Authentication required' }, 401);
   const doc: any = await c.env.DB.prepare(`SELECT * FROM DoctorProfile WHERE userId = ?`).bind(user.id).first();
   if (!doc) return c.json({ error: 'Doctor profile not found' }, 404);
+  if (!isApprovedStatus(doc.verificationStatus)) {
+    return c.json({ error: 'Only approved doctors can publish live availability and fees' }, 403);
+  }
 
   const body = await c.req.json().catch(() => ({}));
   const blockedDatesJson = body.blockedDates ? JSON.stringify(body.blockedDates) : doc.blockedDatesJson;
@@ -466,7 +581,10 @@ healthcareRouter.patch('/provider/appointments/:id/status', async (c) => {
   if (!user) return c.json({ error: 'Authentication required' }, 401);
   const id = c.req.param('id');
   const doc: any = await c.env.DB.prepare(`SELECT * FROM DoctorProfile WHERE userId = ?`).bind(user.id).first();
-  if (!doc) return c.json({ error: 'Forbidden' }, 403);
+  if (!doc || !isApprovedStatus(doc.verificationStatus)) return c.json({ error: 'Forbidden' }, 403);
+
+  const appt: any = await c.env.DB.prepare(`SELECT * FROM DoctorAppointment WHERE id = ? AND doctorId = ?`).bind(id, doc.id).first();
+  if (!appt) return c.json({ error: 'Appointment not found for this doctor' }, 404);
 
   const body = await c.req.json().catch(() => ({}));
   const status = String(body.status || '').toUpperCase();
@@ -482,7 +600,7 @@ healthcareRouter.patch('/provider/appointments/:id/status', async (c) => {
   return c.json({ success: true });
 });
 
-// 7. Admin Healthcare Management
+// 8. Admin Healthcare Management
 healthcareRouter.get('/admin/overview', async (c) => {
   const user = await requireAuthUser(c);
   if (!user || !ADMIN_ROLES.has(user.role)) return c.json({ error: 'Admin access required' }, 403);
@@ -501,7 +619,7 @@ healthcareRouter.get('/admin/overview', async (c) => {
       ORDER BY a.createdAt DESC LIMIT 50
     `).all(),
     c.env.DB.prepare(`SELECT * FROM MedicalSpeciality ORDER BY displayOrder ASC`).all(),
-    c.env.DB.prepare(`SELECT * FROM HealthcareAuditLog ORDER BY createdAt DESC LIMIT 50`).all(),
+    c.env.DB.prepare(`SELECT * FROM HealthcareAuditLog ORDER BY createdAt DESC LIMIT 100`).all(),
   ]);
 
   return c.json({
@@ -517,15 +635,28 @@ healthcareRouter.patch('/admin/doctors/:id/verify', async (c) => {
   if (!user || !ADMIN_ROLES.has(user.role)) return c.json({ error: 'Admin access required' }, 403);
   const id = c.req.param('id');
   const body = await c.req.json().catch(() => ({}));
-  const status = String(body.verificationStatus || 'VERIFIED').toUpperCase();
-  if (!['VERIFIED', 'SUSPENDED', 'REJECTED', 'PENDING'].includes(status)) {
+  let status = String(body.verificationStatus || 'APPROVED').toUpperCase();
+  if (!VALID_STATUSES.has(status)) {
     return c.json({ error: 'Invalid verificationStatus' }, 400);
   }
-  const isActive = status === 'VERIFIED' ? 1 : 0;
+  if (status === 'VERIFIED') status = 'APPROVED';
+
+  const rejectionReason = String(body.rejectionReason || '').trim();
+  if (status === 'REJECTED' && !rejectionReason) {
+    return c.json({ error: 'A mandatory rejectionReason is required when rejecting an application' }, 400);
+  }
+
+  const isActive = status === 'APPROVED' ? 1 : 0;
+  const checklistJson = body.verificationChecklist ? JSON.stringify(body.verificationChecklist) : null;
+  const nowIso = new Date().toISOString();
 
   await c.env.DB.prepare(`
     UPDATE DoctorProfile
     SET verificationStatus = ?, isActive = ?,
+        rejectionReason = ?,
+        verifiedByAdminId = ?,
+        verifiedAt = ?,
+        verificationChecklistJson = COALESCE(?, verificationChecklistJson),
         commissionPct = COALESCE(?, commissionPct),
         platformFeePaise = COALESCE(?, platformFeePaise),
         subscriptionTier = COALESCE(?, subscriptionTier),
@@ -535,6 +666,10 @@ healthcareRouter.patch('/admin/doctors/:id/verify', async (c) => {
   `).bind(
     status,
     isActive,
+    status === 'REJECTED' ? rejectionReason : null,
+    user.id,
+    nowIso,
+    checklistJson,
     body.commissionPct !== undefined ? Number(body.commissionPct) : null,
     body.platformFeePaise !== undefined ? Number(body.platformFeePaise) : null,
     body.subscriptionTier ? String(body.subscriptionTier) : null,
@@ -542,7 +677,15 @@ healthcareRouter.patch('/admin/doctors/:id/verify', async (c) => {
     id
   ).run();
 
-  await logHealthcareAudit(c.env.DB, user.id, user.role, 'ADMIN_VERIFY_DOCTOR', 'DoctorProfile', id, status);
+  await logHealthcareAudit(
+    c.env.DB,
+    user.id,
+    user.role,
+    'ADMIN_VERIFY_DOCTOR',
+    'DoctorProfile',
+    id,
+    status === 'REJECTED' ? `${status}: ${rejectionReason}` : status
+  );
   const updated = await c.env.DB.prepare(`SELECT * FROM DoctorProfile WHERE id = ?`).bind(id).first();
   return c.json({ doctor: updated });
 });

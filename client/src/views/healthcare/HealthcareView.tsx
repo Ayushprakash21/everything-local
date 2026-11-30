@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { request, formatPaise } from '../../api/client';
+import { request, formatPaise, API_BASE_URL } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { useLocation } from '../../context/LocationContext';
 import {
@@ -37,9 +37,12 @@ interface Doctor {
   fullName: string;
   profilePhotoUrl?: string | null;
   qualifications: string;
+  university?: string;
   specialityId: string;
   specialityName: string;
   specialitySlug: string;
+  subSpeciality?: string;
+  bio?: string;
   registrationNumber: string;
   registrationCouncil: string;
   yearsExperience?: number | null;
@@ -78,7 +81,8 @@ export const HealthcareView: React.FC<HealthcareViewProps> = ({ onOpenAuth, acti
   const [consultationType, setConsultationType] = useState('');
   const [loading, setLoading] = useState(true);
 
-  // Booking Modal State
+  // Doctor Profile Modal & Booking Modal State
+  const [profileDoctor, setProfileDoctor] = useState<Doctor | null>(null);
   const [activeDoctor, setActiveDoctor] = useState<Doctor | null>(null);
   const [bookingDate, setBookingDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [slots, setSlots] = useState<Array<{ time: string; available: boolean }>>([]);
@@ -96,10 +100,19 @@ export const HealthcareView: React.FC<HealthcareViewProps> = ({ onOpenAuth, acti
   // Provider Portal State
   const [providerDoc, setProviderDoc] = useState<any>(null);
   const [providerAppts, setProviderAppts] = useState<any[]>([]);
+  const [providerMsg, setProviderMsg] = useState<string | null>(null);
+  const [providerErr, setProviderErr] = useState<string | null>(null);
+  const [uploadingDocType, setUploadingDocType] = useState<string | null>(null);
+  const [blockedDateInput, setBlockedDateInput] = useState('');
   const [onboardForm, setOnboardForm] = useState({
     fullName: '',
+    email: '',
+    phone: '',
+    profilePhotoUrl: '',
     qualifications: '',
+    university: '',
     specialityId: 'ms-general-physician',
+    subSpeciality: '',
     registrationNumber: '',
     registrationCouncil: 'MPMC',
     yearsExperience: '5',
@@ -110,9 +123,13 @@ export const HealthcareView: React.FC<HealthcareViewProps> = ({ onOpenAuth, acti
     supportsOnline: false,
     supportsPayAtClinic: true,
     languagesSpoken: 'English, Hindi',
+    bio: '',
     startTime: '10:00',
     endTime: '19:00',
     slotDurationMinutes: '20',
+    registrationCertR2Key: '',
+    degreeCertR2Key: '',
+    govtIdR2Key: '',
   });
 
   const loadDoctors = useCallback(async () => {
@@ -160,6 +177,37 @@ export const HealthcareView: React.FC<HealthcareViewProps> = ({ onOpenAuth, acti
       const res = await request<{ doctor: any; appointments: any[] }>('/v1/healthcare/provider/me');
       setProviderDoc(res.doctor);
       setProviderAppts(res.appointments || []);
+      if (res.doctor) {
+        const d = res.doctor;
+        setOnboardForm((f) => ({
+          ...f,
+          fullName: d.fullName || '',
+          email: d.email || '',
+          phone: d.phone || '',
+          profilePhotoUrl: d.profilePhotoUrl || '',
+          qualifications: d.qualifications || '',
+          university: d.university || '',
+          specialityId: d.specialityId || 'ms-general-physician',
+          subSpeciality: d.subSpeciality || '',
+          registrationNumber: d.registrationNumber || '',
+          registrationCouncil: d.registrationCouncil || 'MPMC',
+          yearsExperience: String(d.yearsExperience ?? '5'),
+          clinicName: d.clinicName || '',
+          clinicAddress: d.clinicAddress || '',
+          locality: d.locality || 'Vijay Nagar',
+          consultationFeeRupees: String(Math.round((d.consultationFeePaise || 50000) / 100)),
+          supportsOnline: Boolean(d.supportsOnline),
+          supportsPayAtClinic: d.supportsPayAtClinic !== 0,
+          languagesSpoken: d.languagesSpoken || 'English, Hindi',
+          bio: d.bio || '',
+          startTime: d.startTime || '10:00',
+          endTime: d.endTime || '19:00',
+          slotDurationMinutes: String(d.slotDurationMinutes ?? '20'),
+          registrationCertR2Key: d.registrationCertR2Key || '',
+          degreeCertR2Key: d.degreeCertR2Key || '',
+          govtIdR2Key: d.govtIdR2Key || '',
+        }));
+      }
     } catch {}
   }, [user]);
 
@@ -218,22 +266,60 @@ export const HealthcareView: React.FC<HealthcareViewProps> = ({ onOpenAuth, acti
     }
   };
 
-  const handleOnboardProvider = async (e: React.FormEvent) => {
+  const uploadProviderDoc = async (docType: 'profilePhoto' | 'registrationCert' | 'degreeCert' | 'govtId', file: File) => {
+    setProviderErr(null);
+    setUploadingDocType(docType);
+    try {
+      const fd = new FormData();
+      fd.append('docType', docType);
+      fd.append('file', file);
+      const token = localStorage.getItem('token') || '';
+      const res = await fetch(`${API_BASE_URL}/v1/healthcare/provider/documents`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: fd,
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Upload failed');
+      setOnboardForm((f) => ({
+        ...f,
+        profilePhotoUrl: docType === 'profilePhoto' ? data.publicUrl : f.profilePhotoUrl,
+        registrationCertR2Key: docType === 'registrationCert' ? data.r2Key : f.registrationCertR2Key,
+        degreeCertR2Key: docType === 'degreeCert' ? data.r2Key : f.degreeCertR2Key,
+        govtIdR2Key: docType === 'govtId' ? data.r2Key : f.govtIdR2Key,
+      }));
+      setProviderMsg(`Uploaded ${docType} securely.`);
+    } catch (err: any) {
+      setProviderErr(err?.message || 'Document upload failed');
+    } finally {
+      setUploadingDocType(null);
+    }
+  };
+
+  const handleOnboardProvider = async (e: React.FormEvent, saveAsDraft = false) => {
     e.preventDefault();
     if (!user) {
       onOpenAuth();
       return;
     }
-    await request('/v1/healthcare/provider/onboard', {
-      method: 'POST',
-      body: JSON.stringify({
-        ...onboardForm,
-        yearsExperience: Number(onboardForm.yearsExperience) || 0,
-        consultationFeePaise: Math.round(Number(onboardForm.consultationFeeRupees || 500) * 100),
-        slotDurationMinutes: Number(onboardForm.slotDurationMinutes) || 20,
-      }),
-    });
-    await loadProviderPortal();
+    setProviderErr(null);
+    setProviderMsg(null);
+    try {
+      await request('/v1/healthcare/provider/onboard', {
+        method: 'POST',
+        body: JSON.stringify({
+          ...onboardForm,
+          saveAsDraft,
+          yearsExperience: Number(onboardForm.yearsExperience) || 0,
+          consultationFeePaise: Math.round(Number(onboardForm.consultationFeeRupees || 500) * 100),
+          slotDurationMinutes: Number(onboardForm.slotDurationMinutes) || 20,
+        }),
+      });
+      setProviderMsg(saveAsDraft ? 'Draft saved! You can resume anytime.' : 'Submitted for Admin verification.');
+      await loadProviderPortal();
+    } catch (err: any) {
+      setProviderErr(err?.message || 'Submission failed');
+    }
   };
 
   return (
@@ -416,19 +502,28 @@ export const HealthcareView: React.FC<HealthcareViewProps> = ({ onOpenAuth, acti
                         </span>
                       )}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveDoctor(doc);
-                        setBookingMsg(null);
-                        setBookingErr(null);
-                        setConsentAccepted(false);
-                        loadSlotsForDoctor(doc.id, bookingDate);
-                      }}
-                      className="px-4 py-2 rounded-xl bg-[#0B1F3B] hover:bg-slate-800 text-white text-xs font-black cursor-pointer"
-                    >
-                      Book Appointment
-                    </button>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setProfileDoctor(doc)}
+                        className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold cursor-pointer"
+                      >
+                        View Profile
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveDoctor(doc);
+                          setBookingMsg(null);
+                          setBookingErr(null);
+                          setConsentAccepted(false);
+                          loadSlotsForDoctor(doc.id, bookingDate);
+                        }}
+                        className="px-4 py-2 rounded-xl bg-[#0B1F3B] hover:bg-slate-800 text-white text-xs font-black cursor-pointer"
+                      >
+                        Book Appointment
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -508,105 +603,277 @@ export const HealthcareView: React.FC<HealthcareViewProps> = ({ onOpenAuth, acti
             <>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-base font-black text-slate-900">Doctor &amp; Clinic Portal (Indore)</h2>
+                  <h2 className="text-base font-black text-slate-900">Doctor &amp; Clinic Partner Portal (Indore)</h2>
                   <p className="text-xs text-slate-500">
                     {providerDoc
-                      ? `Status: ${providerDoc.verificationStatus} • Reg: ${providerDoc.registrationNumber}`
-                      : 'Submit your verified medical credentials for EveryBazaar Admin approval.'}
+                      ? `Status: ${providerDoc.verificationStatus} • Reg: ${providerDoc.registrationCouncil} ${providerDoc.registrationNumber || 'Pending'}`
+                      : 'Complete your medical profile and upload credentials for EveryBazaar Admin verification.'}
                   </p>
                 </div>
+                {providerDoc && (
+                  <span
+                    className={`px-3 py-1 rounded-full text-[11px] font-black ${
+                      providerDoc.verificationStatus === 'APPROVED' || providerDoc.verificationStatus === 'VERIFIED'
+                        ? 'bg-emerald-100 text-emerald-900'
+                        : providerDoc.verificationStatus === 'REJECTED' || providerDoc.verificationStatus === 'SUSPENDED'
+                        ? 'bg-red-100 text-red-900'
+                        : 'bg-amber-100 text-amber-900'
+                    }`}
+                  >
+                    {providerDoc.verificationStatus}
+                  </span>
+                )}
               </div>
 
-              <form onSubmit={handleOnboardProvider} className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200">
-                <input
-                  required
-                  placeholder="Full Name (e.g. Dr. Aditi Sharma)"
-                  value={onboardForm.fullName}
-                  onChange={(e) => setOnboardForm((f) => ({ ...f, fullName: e.target.value }))}
-                  className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+              {providerDoc?.rejectionReason && (
+                <div className="p-3 rounded-2xl bg-red-50 border border-red-200 text-xs text-red-800">
+                  <strong>Rejection Reason:</strong> {providerDoc.rejectionReason}
+                </div>
+              )}
+              {providerMsg && (
+                <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-900">
+                  {providerMsg}
+                </div>
+              )}
+              {providerErr && (
+                <div className="p-3 rounded-2xl bg-red-50 border border-red-200 text-xs font-bold text-red-800">
+                  {providerErr}
+                </div>
+              )}
+
+              <form onSubmit={(e) => handleOnboardProvider(e, false)} className="space-y-4 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <input
+                    required
+                    placeholder="Full Legal Name (e.g. Dr. Aditi Sharma)"
+                    value={onboardForm.fullName}
+                    onChange={(e) => setOnboardForm((f) => ({ ...f, fullName: e.target.value }))}
+                    className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+                  />
+                  <input
+                    type="email"
+                    placeholder="Email Address"
+                    value={onboardForm.email}
+                    onChange={(e) => setOnboardForm((f) => ({ ...f, email: e.target.value }))}
+                    className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+                  />
+                  <input
+                    placeholder="Mobile Number"
+                    value={onboardForm.phone}
+                    onChange={(e) => setOnboardForm((f) => ({ ...f, phone: e.target.value }))}
+                    className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+                  />
+                  <input
+                    required
+                    placeholder="Qualifications (e.g. MBBS, MD)"
+                    value={onboardForm.qualifications}
+                    onChange={(e) => setOnboardForm((f) => ({ ...f, qualifications: e.target.value }))}
+                    className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+                  />
+                  <input
+                    placeholder="University / Medical College"
+                    value={onboardForm.university}
+                    onChange={(e) => setOnboardForm((f) => ({ ...f, university: e.target.value }))}
+                    className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+                  />
+                  <select
+                    value={onboardForm.specialityId}
+                    onChange={(e) => setOnboardForm((f) => ({ ...f, specialityId: e.target.value }))}
+                    className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+                  >
+                    {specialities.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    placeholder="Sub-Speciality (Optional)"
+                    value={onboardForm.subSpeciality}
+                    onChange={(e) => setOnboardForm((f) => ({ ...f, subSpeciality: e.target.value }))}
+                    className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+                  />
+                  <input
+                    placeholder="Medical Council (e.g. MPMC)"
+                    value={onboardForm.registrationCouncil}
+                    onChange={(e) => setOnboardForm((f) => ({ ...f, registrationCouncil: e.target.value }))}
+                    className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+                  />
+                  <input
+                    required
+                    placeholder="Medical Registration Number"
+                    value={onboardForm.registrationNumber}
+                    onChange={(e) => setOnboardForm((f) => ({ ...f, registrationNumber: e.target.value }))}
+                    className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+                  />
+                  <input
+                    required
+                    placeholder="Clinic / Hospital Name"
+                    value={onboardForm.clinicName}
+                    onChange={(e) => setOnboardForm((f) => ({ ...f, clinicName: e.target.value }))}
+                    className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+                  />
+                  <input
+                    required
+                    placeholder="Clinic Address (Indore)"
+                    value={onboardForm.clinicAddress}
+                    onChange={(e) => setOnboardForm((f) => ({ ...f, clinicAddress: e.target.value }))}
+                    className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+                  />
+                  <input
+                    placeholder="Locality (e.g. Vijay Nagar)"
+                    value={onboardForm.locality}
+                    onChange={(e) => setOnboardForm((f) => ({ ...f, locality: e.target.value }))}
+                    className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+                  />
+                  <input
+                    type="number"
+                    placeholder="Consultation Fee (₹)"
+                    value={onboardForm.consultationFeeRupees}
+                    onChange={(e) => setOnboardForm((f) => ({ ...f, consultationFeeRupees: e.target.value }))}
+                    className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+                  />
+                  <input
+                    type="number"
+                    placeholder="Years of Experience"
+                    value={onboardForm.yearsExperience}
+                    onChange={(e) => setOnboardForm((f) => ({ ...f, yearsExperience: e.target.value }))}
+                    className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+                  />
+                  <input
+                    placeholder="Languages Spoken"
+                    value={onboardForm.languagesSpoken}
+                    onChange={(e) => setOnboardForm((f) => ({ ...f, languagesSpoken: e.target.value }))}
+                    className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
+                  />
+                </div>
+
+                <textarea
+                  rows={2}
+                  placeholder="Professional Biography..."
+                  value={onboardForm.bio}
+                  onChange={(e) => setOnboardForm((f) => ({ ...f, bio: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
                 />
-                <input
-                  required
-                  placeholder="Qualifications (e.g. MBBS, MD)"
-                  value={onboardForm.qualifications}
-                  onChange={(e) => setOnboardForm((f) => ({ ...f, qualifications: e.target.value }))}
-                  className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
-                />
-                <select
-                  value={onboardForm.specialityId}
-                  onChange={(e) => setOnboardForm((f) => ({ ...f, specialityId: e.target.value }))}
-                  className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
-                >
-                  {specialities.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
+
+                {/* Private Credential Uploads */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+                  {(
+                    [
+                      { key: 'profilePhoto', label: 'Profile Photo', val: onboardForm.profilePhotoUrl, accept: 'image/*' },
+                      { key: 'registrationCert', label: 'Registration Certificate (Private)', val: onboardForm.registrationCertR2Key, accept: 'image/*,application/pdf' },
+                      { key: 'degreeCert', label: 'Degree Certificate (Private)', val: onboardForm.degreeCertR2Key, accept: 'image/*,application/pdf' },
+                      { key: 'govtId', label: 'Government ID (Private)', val: onboardForm.govtIdR2Key, accept: 'image/*,application/pdf' },
+                    ] as const
+                  ).map((docField) => (
+                    <label key={docField.key} className="block bg-white border border-slate-200 rounded-xl p-2.5 text-[11px] cursor-pointer">
+                      <span className="font-bold text-slate-700 block mb-1">{docField.label}</span>
+                      <input
+                        type="file"
+                        accept={docField.accept}
+                        className="w-full text-[10px]"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) uploadProviderDoc(docField.key, f);
+                        }}
+                      />
+                      {uploadingDocType === docField.key ? (
+                        <span className="text-sky-700 font-bold">Uploading...</span>
+                      ) : docField.val ? (
+                        <span className="text-emerald-700 font-bold">Uploaded ✓</span>
+                      ) : null}
+                    </label>
                   ))}
-                </select>
-                <input
-                  required
-                  placeholder="Registration Number"
-                  value={onboardForm.registrationNumber}
-                  onChange={(e) => setOnboardForm((f) => ({ ...f, registrationNumber: e.target.value }))}
-                  className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
-                />
-                <input
-                  required
-                  placeholder="Clinic / Hospital Name"
-                  value={onboardForm.clinicName}
-                  onChange={(e) => setOnboardForm((f) => ({ ...f, clinicName: e.target.value }))}
-                  className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
-                />
-                <input
-                  required
-                  placeholder="Clinic Address (Indore)"
-                  value={onboardForm.clinicAddress}
-                  onChange={(e) => setOnboardForm((f) => ({ ...f, clinicAddress: e.target.value }))}
-                  className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
-                />
-                <input
-                  placeholder="Locality (e.g. Vijay Nagar)"
-                  value={onboardForm.locality}
-                  onChange={(e) => setOnboardForm((f) => ({ ...f, locality: e.target.value }))}
-                  className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
-                />
-                <input
-                  type="number"
-                  placeholder="Fee (₹)"
-                  value={onboardForm.consultationFeeRupees}
-                  onChange={(e) => setOnboardForm((f) => ({ ...f, consultationFeeRupees: e.target.value }))}
-                  className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs"
-                />
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs font-black cursor-pointer"
-                >
-                  {providerDoc ? 'Update Clinic Profile' : 'Submit for Verification'}
-                </button>
+                </div>
+
+                <div className="flex flex-wrap gap-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={(e) => handleOnboardProvider(e as any, true)}
+                    className="px-4 py-2 rounded-xl bg-white border border-slate-300 text-slate-800 text-xs font-bold cursor-pointer"
+                  >
+                    Save Draft
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-5 py-2 rounded-xl bg-teal-700 text-white text-xs font-black cursor-pointer"
+                  >
+                    {providerDoc ? 'Submit / Update for Verification' : 'Submit for Verification'}
+                  </button>
+                </div>
               </form>
+
+              {(providerDoc?.verificationStatus === 'APPROVED' || providerDoc?.verificationStatus === 'VERIFIED') && (
+                <div className="bg-sky-50 border border-sky-200 rounded-2xl p-4 space-y-3">
+                  <h3 className="text-xs font-black text-sky-950">Live Schedule &amp; Blocked Dates</h3>
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <input
+                      type="date"
+                      value={blockedDateInput}
+                      onChange={(e) => setBlockedDateInput(e.target.value)}
+                      className="px-3 py-1.5 rounded-xl border border-sky-200 bg-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!blockedDateInput) return;
+                        const existing: string[] = JSON.parse(providerDoc.blockedDatesJson || '[]');
+                        const next = Array.from(new Set([...existing, blockedDateInput]));
+                        await request('/v1/healthcare/provider/me', {
+                          method: 'PATCH',
+                          body: JSON.stringify({ blockedDates: next }),
+                        });
+                        setBlockedDateInput('');
+                        await loadProviderPortal();
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-sky-700 text-white font-bold cursor-pointer"
+                    >
+                      Block Date
+                    </button>
+                    <span className="text-sky-900">
+                      Blocked: {JSON.parse(providerDoc.blockedDatesJson || '[]').join(', ') || 'None'}
+                    </span>
+                  </div>
+                </div>
+              )}
 
               {providerAppts.length > 0 && (
                 <div className="space-y-2">
                   <h3 className="text-sm font-black text-slate-900">Clinic Appointments ({providerAppts.length})</h3>
                   {providerAppts.map((a) => (
-                    <div key={a.id} className="rounded-xl border border-slate-200 p-3 flex items-center justify-between text-xs">
+                    <div key={a.id} className="rounded-xl border border-slate-200 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
                       <span>
-                        <strong>{a.patientName}</strong> • {a.appointmentDate} {a.slotTime} • {a.status}
+                        <strong>{a.patientName}</strong> • {a.appointmentDate} {a.slotTime} • {a.consultationType} • {a.status}
                       </span>
                       {a.status === 'CONFIRMED' && (
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            await request(`/v1/healthcare/provider/appointments/${a.id}/status`, {
-                              method: 'PATCH',
-                              body: JSON.stringify({ status: 'COMPLETED' }),
-                            });
-                            await loadProviderPortal();
-                          }}
-                          className="px-3 py-1 rounded-lg bg-emerald-700 text-white font-bold cursor-pointer"
-                        >
-                          Mark Completed
-                        </button>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await request(`/v1/healthcare/provider/appointments/${a.id}/status`, {
+                                method: 'PATCH',
+                                body: JSON.stringify({ status: 'COMPLETED' }),
+                              });
+                              await loadProviderPortal();
+                            }}
+                            className="px-3 py-1 rounded-lg bg-emerald-700 text-white font-bold cursor-pointer"
+                          >
+                            Mark Completed
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await request(`/v1/healthcare/provider/appointments/${a.id}/status`, {
+                                method: 'PATCH',
+                                body: JSON.stringify({ status: 'CANCELLED' }),
+                              });
+                              await loadProviderPortal();
+                            }}
+                            className="px-3 py-1 rounded-lg bg-red-50 text-red-700 border border-red-200 font-bold cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        </div>
                       )}
                     </div>
                   ))}
@@ -614,6 +881,76 @@ export const HealthcareView: React.FC<HealthcareViewProps> = ({ onOpenAuth, acti
               )}
             </>
           )}
+        </div>
+      )}
+
+      {/* DOCTOR PROFILE MODAL */}
+      {profileDoctor && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4" onClick={() => setProfileDoctor(null)}>
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="text-lg font-black text-slate-900">{profileDoctor.fullName}</h3>
+                  <span className="inline-flex items-center gap-1 text-[10px] font-black bg-teal-50 text-teal-800 px-2 py-0.5 rounded-full">
+                    <ShieldCheck className="w-3 h-3" /> Verified
+                  </span>
+                </div>
+                <p className="text-xs font-bold text-teal-700">
+                  {profileDoctor.specialityName}
+                  {profileDoctor.subSpeciality ? ` • ${profileDoctor.subSpeciality}` : ''}
+                </p>
+                <p className="text-xs text-slate-600">
+                  {profileDoctor.qualifications}
+                  {profileDoctor.university ? ` (${profileDoctor.university})` : ''}
+                </p>
+              </div>
+              <button onClick={() => setProfileDoctor(null)} className="p-1.5 rounded-xl bg-slate-100 cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {profileDoctor.bio && (
+              <p className="text-xs text-slate-700 leading-relaxed bg-slate-50 p-3 rounded-2xl">{profileDoctor.bio}</p>
+            )}
+
+            <div className="space-y-1.5 text-xs text-slate-700">
+              <p><strong>Registration:</strong> {profileDoctor.registrationCouncil} {profileDoctor.registrationNumber}</p>
+              <p><strong>Clinic:</strong> {profileDoctor.clinicName} — {profileDoctor.clinicAddress}, {profileDoctor.locality}, Indore</p>
+              <p><strong>Hours:</strong> {profileDoctor.startTime} – {profileDoctor.endTime} • <strong>Languages:</strong> {profileDoctor.languagesSpoken}</p>
+              <p><strong>Consultation Fee:</strong> {formatPaise(profileDoctor.consultationFeePaise)}</p>
+              <p className="text-[11px] text-slate-500">{profileDoctor.appointmentPolicy}</p>
+            </div>
+
+            <div className="flex gap-2 pt-2">
+              <a
+                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${profileDoctor.clinicName} ${profileDoctor.clinicAddress} Indore`)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-800 text-xs font-bold"
+              >
+                Directions
+              </a>
+              <button
+                type="button"
+                onClick={() => {
+                  const doc = profileDoctor;
+                  setProfileDoctor(null);
+                  setActiveDoctor(doc);
+                  setBookingMsg(null);
+                  setBookingErr(null);
+                  setConsentAccepted(false);
+                  loadSlotsForDoctor(doc.id, bookingDate);
+                }}
+                className="flex-1 py-2.5 rounded-xl bg-[#0B1F3B] text-white text-xs font-black cursor-pointer"
+              >
+                Book Appointment ({formatPaise(profileDoctor.consultationFeePaise)})
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

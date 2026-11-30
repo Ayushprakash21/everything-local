@@ -445,7 +445,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 { id: 'shop', label: 'Shop', icon: <ShoppingBag className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateHome) onNavigateHome(); setDiscoveryMode('shop'); setCurrentTab('customer'); } },
                 { id: 'food', label: 'Food', icon: <UtensilsCrossed className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateHome) onNavigateHome(); setDiscoveryMode('food'); } },
                 { id: 'pharmacy', label: 'Pharmacy', icon: <HeartPulse className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateHome) onNavigateHome(); setDiscoveryMode('pharmacy'); if (setPharmacyTab) setPharmacyTab('explore'); } },
-                { id: 'healthcare', label: 'Doctors', icon: <Stethoscope className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateHome) onNavigateHome(); setDiscoveryMode('healthcare'); } },
+                { id: 'healthcare', label: 'Healthcare', icon: <Stethoscope className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateHome) onNavigateHome(); setDiscoveryMode('healthcare'); } },
                 { id: 'services', label: 'Services', icon: <Wrench className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateHome) onNavigateHome(); setDiscoveryMode('services'); setServicesTab('explore'); } },
                 { id: 'wholesale', label: 'Wholesale', icon: <Briefcase className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateWholesale) onNavigateWholesale(); else setDiscoveryMode('wholesale'); } },
               ] as const
@@ -551,7 +551,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       { id: 'shop' as const, label: 'Shop', icon: <ShoppingBag className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateHome) onNavigateHome(); setDiscoveryMode('shop'); setCurrentTab('customer'); } },
                       { id: 'food' as const, label: 'Food', icon: <UtensilsCrossed className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateHome) onNavigateHome(); setDiscoveryMode('food'); } },
                       { id: 'pharmacy' as const, label: 'Pharmacy', icon: <HeartPulse className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateHome) onNavigateHome(); setDiscoveryMode('pharmacy'); if (setPharmacyTab) setPharmacyTab('explore'); } },
-                      { id: 'healthcare' as const, label: 'Doctors', icon: <Stethoscope className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateHome) onNavigateHome(); setDiscoveryMode('healthcare'); } },
+                      { id: 'healthcare' as const, label: 'Healthcare', icon: <Stethoscope className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateHome) onNavigateHome(); setDiscoveryMode('healthcare'); } },
                       { id: 'services' as const, label: 'Services', icon: <Wrench className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateHome) onNavigateHome(); setDiscoveryMode('services'); setServicesTab('explore'); } },
                       { id: 'rider' as const, label: 'Delivery Partner', icon: <Bike className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateHome) onNavigateHome(); setDiscoveryMode('rider'); } },
                     ].map(({ id, label, icon, action }) => (
