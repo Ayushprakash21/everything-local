@@ -32,7 +32,8 @@ fun HomeScreen(
     viewModel: CustomerViewModel,
     onNavigateToSearch: () -> Unit,
     onNavigateToCart: () -> Unit,
-    onNavigateToSmartList: () -> Unit = {}
+    onNavigateToSmartList: () -> Unit = {},
+    onNavigateToHealthcare: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
     var showLocationDialog by remember { mutableStateOf(false) }
@@ -290,6 +291,37 @@ fun HomeScreen(
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                 )
                             }
+                        }
+                    }
+                }
+            }
+            // Healthcare — Doctor Appointment Booking Entry Point
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF0B1F3B)),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                        .clickable { onNavigateToHealthcare() }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFF134E4A),
+                            modifier = Modifier.size(44.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.LocalHospital, contentDescription = null, tint = Color(0xFF2DD4BF), modifier = Modifier.size(22.dp))
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Healthcare — Closer to Home", fontWeight = FontWeight.Black, fontSize = 14.sp, color = Color.White)
+                            Text("Book appointments with verified Indore doctors", fontSize = 11.sp, color = Color(0xFF99F6E4))
                         }
                     }
                 }

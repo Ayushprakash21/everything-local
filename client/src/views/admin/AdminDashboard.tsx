@@ -9,6 +9,7 @@ import { AdminDeliveryOperationsView } from './delivery/AdminDeliveryOperationsV
 import { AdminProductImageryView } from './AdminProductImageryView';
 import { AdminCategoryManagementView } from './AdminCategoryManagementView';
 import { AdminFoodCategoriesView } from './AdminFoodCategoriesView';
+import { AdminHealthcareView } from './AdminHealthcareView';
 import { AdminCatalogueEnvironmentView } from './CatalogueEnvironmentView';
 import { AdminWholesaleView } from './AdminWholesaleView';
 import { AdminAppReleaseManagerView } from './AdminAppReleaseManagerView';
@@ -329,6 +330,7 @@ export const AdminDashboard: React.FC<{ openAuth: () => void }> = ({ openAuth })
       {/* SECTION: CATEGORY & AISLES SYSTEM */}
       {activeSection === 'categories' && <AdminCategoryManagementView />}
       {activeSection === 'food_categories' && <AdminFoodCategoriesView />}
+      {activeSection === 'healthcare_management' && <AdminHealthcareView />}
 
       {/* SECTION: DISPATCH CONTROL TOWER */}
       {(['control_tower', 'delivery_partners', 'delivery_assignments'].includes(activeSection)) && (

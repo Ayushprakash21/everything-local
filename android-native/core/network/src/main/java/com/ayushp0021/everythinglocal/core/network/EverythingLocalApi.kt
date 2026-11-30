@@ -303,4 +303,29 @@ interface EverythingLocalApi {
 
     @POST("v1/smart-lists/{id}/duplicate")
     suspend fun duplicateSmartList(@Path("id") id: String): SmartListCreateResponse
+
+    // --- Healthcare Doctor Appointment Endpoints ---
+    @GET("v1/healthcare/specialities")
+    suspend fun getMedicalSpecialities(): MedicalSpecialitiesResponse
+
+    @GET("v1/healthcare/doctors")
+    suspend fun getVerifiedDoctors(
+        @Query("q") q: String? = null,
+        @Query("speciality") speciality: String? = null
+    ): DoctorsListResponse
+
+    @GET("v1/healthcare/doctors/{id}/slots")
+    suspend fun getDoctorSlots(
+        @Path("id") doctorId: String,
+        @Query("date") date: String
+    ): DoctorSlotsResponse
+
+    @POST("v1/healthcare/appointments")
+    suspend fun bookDoctorAppointment(@Body body: DoctorBookRequest): DoctorAppointmentResponse
+
+    @GET("v1/healthcare/appointments/my")
+    suspend fun getMyDoctorAppointments(): MyAppointmentsResponse
+
+    @POST("v1/healthcare/appointments/{id}/cancel")
+    suspend fun cancelDoctorAppointment(@Path("id") id: String, @Body body: Map<String, String>): DoctorAppointmentResponse
 }

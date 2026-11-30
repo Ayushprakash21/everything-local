@@ -87,6 +87,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
       { id: 'catalogue_environments', label: 'Product Catalogue', icon: <Package className="w-4 h-4 shrink-0" />, requiredRole: 'CATALOGUE_ADMIN' },
       { id: 'categories', label: 'Categories & Subcategories', icon: <Layers className="w-4 h-4 shrink-0" />, requiredRole: 'CATALOGUE_ADMIN' },
       { id: 'food_categories', label: 'Food Categories (48)', icon: <Sparkles className="w-4 h-4 shrink-0" />, requiredRole: 'CATALOGUE_ADMIN' },
+      { id: 'healthcare_management', label: 'Healthcare & Doctors', icon: <Shield className="w-4 h-4 shrink-0" />, requiredRole: 'OPERATIONS_ADMIN' },
       { id: 'brands', label: 'Brands Management', icon: <Tag className="w-4 h-4 shrink-0" />, requiredRole: 'CATALOGUE_ADMIN' },
       { id: 'product_imagery', label: 'Product Image Studio', icon: <Sparkles className="w-4 h-4 shrink-0" />, requiredRole: 'CATALOGUE_ADMIN' },
       { id: 'inventory', label: 'Inventory Management', icon: <Boxes className="w-4 h-4 shrink-0" />, requiredRole: 'CATALOGUE_ADMIN' },

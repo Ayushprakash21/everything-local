@@ -930,3 +930,94 @@ data class SmartListPreferencesDto(
 data class SmartListPreferencesResponse(
     val preferences: SmartListPreferencesDto = SmartListPreferencesDto()
 )
+
+// --- Healthcare Doctor Appointment Models ---
+@Serializable
+data class MedicalSpecialityDto(
+    val id: String,
+    val name: String,
+    val slug: String,
+    val description: String = ""
+)
+
+@Serializable
+data class MedicalSpecialitiesResponse(
+    val specialities: List<MedicalSpecialityDto> = emptyList(),
+    val city: String = "Indore"
+)
+
+@Serializable
+data class DoctorProfileDto(
+    val id: String,
+    val fullName: String,
+    val qualifications: String,
+    val specialityName: String = "",
+    val specialitySlug: String = "",
+    val registrationNumber: String,
+    val registrationCouncil: String = "MPMC",
+    val yearsExperience: Int? = null,
+    val clinicName: String,
+    val clinicAddress: String,
+    val locality: String = "Indore",
+    val consultationFeePaise: Int = 50000,
+    val supportsOnline: Boolean = false,
+    val supportsPayAtClinic: Boolean = true,
+    val startTime: String = "10:00",
+    val endTime: String = "19:00",
+    val distanceKm: Double? = null
+)
+
+@Serializable
+data class DoctorsListResponse(
+    val doctors: List<DoctorProfileDto> = emptyList(),
+    val city: String = "Indore"
+)
+
+@Serializable
+data class DoctorSlotDto(
+    val time: String,
+    val available: Boolean = true
+)
+
+@Serializable
+data class DoctorSlotsResponse(
+    val date: String,
+    val slots: List<DoctorSlotDto> = emptyList()
+)
+
+@Serializable
+data class DoctorBookRequest(
+    val doctorId: String,
+    val appointmentDate: String,
+    val slotTime: String,
+    val consultationType: String = "IN_CLINIC",
+    val paymentMode: String = "PAY_AT_CLINIC",
+    val consentAccepted: Boolean = true
+)
+
+@Serializable
+data class DoctorAppointmentDto(
+    val id: String,
+    val appointmentNumber: String,
+    val doctorId: String,
+    val doctorName: String = "",
+    val clinicName: String = "",
+    val locality: String = "",
+    val specialityName: String = "",
+    val appointmentDate: String,
+    val slotTime: String,
+    val totalPaise: Int = 0,
+    val status: String = "CONFIRMED",
+    val paymentMode: String = "PAY_AT_CLINIC",
+    val paymentStatus: String = "PENDING"
+)
+
+@Serializable
+data class DoctorAppointmentResponse(
+    val appointment: DoctorAppointmentDto
+)
+
+@Serializable
+data class MyAppointmentsResponse(
+    val appointments: List<DoctorAppointmentDto> = emptyList()
+)

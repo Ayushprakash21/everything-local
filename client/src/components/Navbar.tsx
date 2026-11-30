@@ -51,8 +51,8 @@ import {
 // ─── Types ───────────────────────────────────────────────────────────────────
 
 interface NavbarProps {
-  discoveryMode: 'shop' | 'food' | 'services' | 'pharmacy' | 'rider' | 'wholesale';
-  setDiscoveryMode: (mode: 'shop' | 'food' | 'services' | 'pharmacy' | 'rider' | 'wholesale') => void;
+  discoveryMode: 'shop' | 'food' | 'healthcare' | 'services' | 'pharmacy' | 'rider' | 'wholesale';
+  setDiscoveryMode: (mode: 'shop' | 'food' | 'healthcare' | 'services' | 'pharmacy' | 'rider' | 'wholesale') => void;
   currentTab: 'customer' | 'merchant' | 'admin' | 'orders';
   setCurrentTab: (tab: 'customer' | 'merchant' | 'admin' | 'orders') => void;
   servicesTab: 'explore' | 'bookings' | 'provider';
@@ -440,6 +440,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 { id: 'shop', label: 'Shop', icon: <ShoppingBag className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateHome) onNavigateHome(); setDiscoveryMode('shop'); setCurrentTab('customer'); } },
                 { id: 'food', label: 'Food', icon: <UtensilsCrossed className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateHome) onNavigateHome(); setDiscoveryMode('food'); } },
                 { id: 'pharmacy', label: 'Pharmacy', icon: <HeartPulse className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateHome) onNavigateHome(); setDiscoveryMode('pharmacy'); if (setPharmacyTab) setPharmacyTab('explore'); } },
+                { id: 'healthcare', label: 'Doctors', icon: <HeartPulse className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateHome) onNavigateHome(); setDiscoveryMode('healthcare'); } },
                 { id: 'services', label: 'Services', icon: <Wrench className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateHome) onNavigateHome(); setDiscoveryMode('services'); setServicesTab('explore'); } },
                 { id: 'wholesale', label: 'Wholesale', icon: <Briefcase className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateWholesale) onNavigateWholesale(); else setDiscoveryMode('wholesale'); } },
               ] as const

@@ -13,6 +13,7 @@ import { CustomerCheckoutView } from './views/customer/CustomerCheckoutView';
 import { CustomerOrdersView } from './views/customer/CustomerOrdersView';
 import { OrderTrackingView } from './views/customer/OrderTrackingView';
 import { SmartGroceryListView } from './views/customer/SmartGroceryListView';
+import { HealthcareView } from './views/healthcare/HealthcareView';
 import { AuthModal } from './views/auth/AuthModal';
 
 const MerchantDashboard = lazy(() => import('./views/merchant/MerchantDashboard').then((m) => ({ default: m.MerchantDashboard })));
@@ -64,7 +65,7 @@ function MainLayout() {
   const { selectedLocation, setIsLocationModalOpen } = useLocation();
 
   // Primary Ecosystem Discovery Mode: 'shop' vs 'food' vs 'services' vs 'pharmacy' vs 'rider' vs 'wholesale'
-  const [discoveryMode, setDiscoveryMode] = useState<'shop' | 'food' | 'services' | 'pharmacy' | 'rider' | 'wholesale'>(() => {
+  const [discoveryMode, setDiscoveryMode] = useState<'shop' | 'food' | 'healthcare' | 'services' | 'pharmacy' | 'rider' | 'wholesale'>(() => {
     if (typeof window !== 'undefined' && window.location.pathname.toLowerCase().startsWith('/wholesale')) {
       return 'wholesale';
     }
@@ -389,6 +390,13 @@ function MainLayout() {
                 fullPage
                 onOpenAuth={() => setIsAuthOpen(true)}
               />
+            )}
+
+            {/* ==================================================== */}
+            {/* 1C. HEALTHCARE VERTICAL (DOCTOR APPOINTMENTS)        */}
+            {/* ==================================================== */}
+            {discoveryMode === 'healthcare' && (
+              <HealthcareView onOpenAuth={() => setIsAuthOpen(true)} />
             )}
 
             {/* ==================================================== */}
