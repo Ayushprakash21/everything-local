@@ -200,6 +200,30 @@ test.describe('EveryBazaar AI Smart Grocery List', () => {
     );
 
     if (cartItemsPayload.length > 0) {
+      // Seed an existing unrelated item in the cart first to verify preservation
+      const storesRes = await request.get(`${API_BASE}/customer/stores?lat=22.7196&lng=75.8577`);
+      let preExistingProductId: string | null = null;
+      if (storesRes.ok()) {
+        const storesJson = await storesRes.json();
+        const firstStore = (storesJson.stores || [])[0];
+        if (firstStore) {
+          const storeDetail = await request.get(`${API_BASE}/customer/stores/${firstStore.id}`);
+          if (storeDetail.ok()) {
+            const detailJson = await storeDetail.json();
+            const unrelated = (detailJson.products || []).find(
+              (p: any) => p.stock > 0 && !cartItemsPayload.some((c: any) => c.productId === p.id)
+            );
+            if (unrelated) {
+              preExistingProductId = unrelated.id;
+              await request.post(`${API_BASE}/customer/cart/items`, {
+                headers,
+                data: { productId: unrelated.id, quantity: 1 },
+              });
+            }
+          }
+        }
+      }
+
       const idempotencyKey = `test-idem-${uniqueSuffix}`;
       const add1 = await request.post(`${API_BASE}/v1/smart-lists/${list.id}/add-to-cart`, {
         headers,
@@ -208,6 +232,15 @@ test.describe('EveryBazaar AI Smart Grocery List', () => {
       expect(add1.status()).toBe(200);
       const add1Json = await add1.json();
       expect(add1Json.success).toBe(true);
+
+      // Verify pre-existing cart item is preserved alongside smart list items
+      if (preExistingProductId) {
+        const cartCheck = await request.get(`${API_BASE}/customer/cart`, { headers });
+        expect(cartCheck.status()).toBe(200);
+        const cartJson = await cartCheck.json();
+        const itemsInCart = cartJson.cart?.items || [];
+        expect(itemsInCart.some((ci: any) => ci.productId === preExistingProductId)).toBe(true);
+      }
 
       // Repeat with same idempotencyKey -> deduplicated
       const add2 = await request.post(`${API_BASE}/v1/smart-lists/${list.id}/add-to-cart`, {
