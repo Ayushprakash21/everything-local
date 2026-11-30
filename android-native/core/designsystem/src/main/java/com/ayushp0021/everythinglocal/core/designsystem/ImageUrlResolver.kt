@@ -5,9 +5,9 @@ package com.ayushp0021.everythinglocal.core.designsystem
  * to absolute HTTP/HTTPS endpoints reachable by Android Coil image loader.
  */
 object ImageUrlResolver {
-    // Default development host for Android Emulator accessing Express backend
+    // Production CDN base for relative product/category paths
     @Volatile
-    var baseServerUrl: String = "http://10.0.2.2:4000"
+    var baseServerUrl: String = "https://everybazar.everything-local.workers.dev"
 
     /**
      * Resolves a raw image URL from the database or API.

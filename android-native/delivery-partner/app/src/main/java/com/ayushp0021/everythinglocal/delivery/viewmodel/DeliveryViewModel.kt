@@ -307,8 +307,23 @@ class DeliveryViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             try {
+                val gps = if (targetOnline) repository.getDeviceLocationOrNull() else null
+                if (targetOnline && gps == null) {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            errorMessage = "Live GPS location is required to go online. Please enable location permissions and GPS."
+                        )
+                    }
+                    return@launch
+                }
                 withTimeout(15_000L) {
-                    repository.updateAvailability(targetOnline, emergencyReason = emergencyReason).fold(
+                    repository.updateAvailability(
+                        isOnline = targetOnline,
+                        lat = gps?.first,
+                        lon = gps?.second,
+                        emergencyReason = emergencyReason
+                    ).fold(
                         onSuccess = { online ->
                             _uiState.update {
                                 it.copy(

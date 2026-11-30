@@ -36,9 +36,7 @@ CITY = "Indore"
 COMMISSION_RATE_PCT = "3.5"
 JWT_EXPIRY = "7d"
 CORS_ORIGIN = "https://everybazar.everything-local.workers.dev"
-ENABLE_DEMO_ACCOUNTS = "true"
-DEMO_RIDER_PHONE = "9876543210"
-DEMO_RIDER_OTP = "260220"
+ENABLE_DEMO_ACCOUNTS = "false"
 
 # ==============================================================================
 # DEVELOPMENT ENVIRONMENT (EveryBazaar Development Worker)

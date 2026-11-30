@@ -1,7 +1,12 @@
 package com.ayushp0021.everythinglocal.delivery.data
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationManager
 import android.util.Log
+import androidx.core.content.ContextCompat
 import com.ayushp0021.everythinglocal.core.authentication.SessionManager
 import com.ayushp0021.everythinglocal.core.models.*
 import com.ayushp0021.everythinglocal.core.network.EverythingLocalApi
@@ -68,18 +73,40 @@ class DeliveryRepository(
         }
     }
 
+    fun getDeviceLocationOrNull(): Pair<Double, Double>? {
+        val hasFine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val hasCoarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (!hasFine && !hasCoarse) return null
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
+        val providers = lm.getProviders(true)
+        var best: Location? = null
+        val maxAgeMs = 5 * 60 * 1000L
+        val now = System.currentTimeMillis()
+        for (p in providers) {
+            @Suppress("MissingPermission")
+            val loc = lm.getLastKnownLocation(p) ?: continue
+            if (now - loc.time > maxAgeMs) continue
+            if (best == null || loc.accuracy < best.accuracy) {
+                best = loc
+            }
+        }
+        return best?.let { it.latitude to it.longitude }
+    }
+
     suspend fun updateAvailability(
         isOnline: Boolean,
-        lat: Double = 22.7533,
-        lon: Double = 75.8937,
+        lat: Double? = null,
+        lon: Double? = null,
         emergencyReason: String? = null
     ): Result<Boolean> = withContext(Dispatchers.IO) {
         runCatching {
             val payload = mutableMapOf(
-                "isOnline" to isOnline.toString(),
-                "latitude" to lat.toString(),
-                "longitude" to lon.toString()
+                "isOnline" to isOnline.toString()
             )
+            if (lat != null && lon != null) {
+                payload["latitude"] = lat.toString()
+                payload["longitude"] = lon.toString()
+            }
             if (emergencyReason != null) {
                 payload["emergencyReason"] = emergencyReason
             }

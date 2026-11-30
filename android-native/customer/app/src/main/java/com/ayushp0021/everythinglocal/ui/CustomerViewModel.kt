@@ -179,15 +179,21 @@ class CustomerViewModel(
     }
 
     fun checkout(fulfillmentMode: String = "PICKUP", onSuccess: (Order) -> Unit) {
-        val currentStoreId = _uiState.value.cart.storeId ?: return
+        val cart = _uiState.value.cart
+        val storeIds = cart.items.mapNotNull { it.product.storeId.takeIf { s -> s.isNotBlank() } }.distinct()
+            .ifEmpty { listOfNotNull(cart.storeId) }
+        if (storeIds.isEmpty()) return
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true)
             try {
-                val order = repository.checkout(currentStoreId, fulfillmentMode)
+                var lastOrder: Order? = null
+                for (sid in storeIds) {
+                    lastOrder = repository.checkout(sid, fulfillmentMode)
+                }
                 loadCart()
                 loadOrders()
                 _uiState.value = _uiState.value.copy(isLoading = false)
-                onSuccess(order)
+                lastOrder?.let(onSuccess)
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,

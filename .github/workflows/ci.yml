@@ -55,3 +55,23 @@ jobs:
 
       - name: Mobile Vitest Suite
         run: npm run test --prefix mobile
+
+  android-native-build:
+    name: Build & Verify 4 Native Android Apps
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle Cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Compile All 4 Native Android Modules
+        working-directory: android-native
+        run: ./gradlew :customer:app:assembleDebug :merchant:app:assembleDebug :wholesaler:app:assembleDebug :delivery-partner:app:assembleDebug --no-daemon

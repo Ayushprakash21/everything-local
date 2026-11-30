@@ -81,13 +81,13 @@ fun ProfileScreen(
                     Spacer(modifier = Modifier.width(14.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            state.user?.name ?: "Ayush Prakash",
+                            state.user?.name ?: "Guest User",
                             fontWeight = FontWeight.Bold,
                             fontSize = 16.sp,
                             color = TextDark
                         )
                         Text(
-                            state.user?.email ?: "ayush@everybazaar.in",
+                            state.user?.email ?: "Sign in to manage orders & addresses",
                             fontSize = 12.sp,
                             color = TextMuted
                         )

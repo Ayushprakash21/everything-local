@@ -1,5 +1,7 @@
 package com.ayushp0021.everythinglocal.merchant.ui
 
+import com.ayushp0021.everythinglocal.merchant.BuildConfig
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -45,7 +47,7 @@ fun StoreSettingsScreen(
     var isSaving by remember { mutableStateOf(false) }
     var saveSuccessMsg by remember { mutableStateOf<String?>(null) }
 
-    if (showServerConfig) {
+    if (showServerConfig && BuildConfig.DEBUG) {
         ServerConfigDialog(viewModel = viewModel, onDismiss = { showServerConfig = false })
     }
 

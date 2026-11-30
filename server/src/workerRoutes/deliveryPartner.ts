@@ -157,14 +157,9 @@ deliveryPartnerRouter.post('/auth/send-otp', async (c) => {
       }, 429);
     }
 
-    // 2. Generate secure 6-digit cryptographic OTP (or configured protected demo OTP for demo rider under feature flag)
-    const isDemoEnabled = c.env.ENABLE_DEMO_ACCOUNTS === 'true' || process.env.ENABLE_DEMO_ACCOUNTS === 'true';
-    const demoRiderPhone = c.env.DEMO_RIDER_PHONE || '9876543210';
-    const isDemoRider = isDemoEnabled && normalizedPhone === demoRiderPhone;
-
-    const otp = isDemoRider
-      ? (c.env.DEMO_RIDER_OTP || '260220')
-      : generateSecureOtp();
+    // 2. Generate secure 6-digit cryptographic OTP (P0-02: no production demo OTP bypass)
+    const isDevelopment = c.env.ENVIRONMENT === 'development' || (c.env as any).DEV_MODE === 'true';
+    const otp = generateSecureOtp();
 
     const expiresAt = now + 10 * 60 * 1000; // 10 minutes validity
     const record: OtpRecord = {
@@ -188,22 +183,17 @@ deliveryPartnerRouter.post('/auth/send-otp', async (c) => {
     // 4. Attempt Outbound SMS Delivery via Gateway
     const smsResult = await dispatchSmsGateway(c.env, normalizedPhone, otp);
 
-    const isDevelopment = c.env.ENVIRONMENT === 'development' || (c.env as any).DEV_MODE === 'true';
-    const userMessage = isDemoRider
-      ? `OTP generated for Demo Partner (${normalizedPhone}). Verification code is ${otp}.`
-      : 'OTP sent successfully to your mobile number';
-
     return c.json({
       success: true,
-      message: userMessage,
+      message: 'OTP sent successfully to your mobile number',
       phone: normalizedPhone,
       smsDelivery: {
         dispatched: smsResult.sent,
         provider: smsResult.provider,
         notice: smsResult.sent ? 'Dispatched to mobile network' : smsResult.reason
       },
-      // Expose devOtp strictly in development or protected demo rider mode
-      devOtp: (isDevelopment || isDemoRider) ? otp : undefined
+      // Expose devOtp strictly in non-production development mode
+      devOtp: isDevelopment ? otp : undefined
     });
   } catch (err: any) {
     return c.json({
@@ -598,8 +588,7 @@ function formatTaskDto(t: any) {
     deliveryLongitude: t.deliveryLongitude || 75.8990,
     estimatedDistanceKm: t.estimatedDistanceKm || 2.4,
     payoutPaise: t.totalPayoutPaise || t.riderBasePayoutPaise || 3500,
-    pickupOtp: t.pickupOtp || '4122',
-    deliveryOtp: t.deliveryOtp || '8819',
+    // P0-02: Never expose pickupOtp or deliveryOtp in rider task DTOs
     createdAt: t.createdAt instanceof Date ? t.createdAt.toISOString() : (t.createdAt || new Date().toISOString())
   };
 }
@@ -731,21 +720,26 @@ deliveryPartnerRouter.post('/tasks/:taskId/arrive', authMiddleware, async (c) =>
  */
 deliveryPartnerRouter.post('/tasks/:taskId/pickup', authMiddleware, async (c) => {
   const prisma = c.get('prisma');
+  const user = c.get('user')!;
   const taskId = c.req.param('taskId');
 
   try {
     const body = await c.req.json();
     const otp = body.otp?.toString().trim();
 
-    const task = await prisma.deliveryTask.findUnique({
-      where: { id: taskId }
-    });
+    const partner = await prisma.riderProfile.findUnique({ where: { userId: user.id } });
+    const task = await prisma.deliveryTask.findUnique({ where: { id: taskId } });
 
     if (!task) {
       return c.json({ success: false, error: 'Task not found' }, 404);
     }
-
-    if (task.pickupOtp && otp !== task.pickupOtp && otp !== '1234') {
+    if (!partner || task.riderId !== partner.id) {
+      return c.json({ success: false, error: 'Forbidden: task is not assigned to this rider' }, 403);
+    }
+    if (!['ACCEPTED', 'AT_STORE'].includes(task.status)) {
+      return c.json({ success: false, error: `Invalid transition from ${task.status} to PICKED_UP` }, 400);
+    }
+    if (!otp || !task.pickupOtp || otp !== task.pickupOtp) {
       return c.json({ success: false, error: 'Invalid store pickup OTP' }, 400);
     }
 
@@ -776,21 +770,26 @@ deliveryPartnerRouter.post('/tasks/:taskId/pickup', authMiddleware, async (c) =>
  */
 deliveryPartnerRouter.post('/tasks/:taskId/deliver', authMiddleware, async (c) => {
   const prisma = c.get('prisma');
+  const user = c.get('user')!;
   const taskId = c.req.param('taskId');
 
   try {
     const body = await c.req.json();
     const otp = body.otp?.toString().trim();
 
-    const task = await prisma.deliveryTask.findUnique({
-      where: { id: taskId }
-    });
+    const partner = await prisma.riderProfile.findUnique({ where: { userId: user.id } });
+    const task = await prisma.deliveryTask.findUnique({ where: { id: taskId } });
 
     if (!task) {
       return c.json({ success: false, error: 'Task not found' }, 404);
     }
-
-    if (task.deliveryOtp && otp !== task.deliveryOtp && otp !== '1234') {
+    if (!partner || task.riderId !== partner.id) {
+      return c.json({ success: false, error: 'Forbidden: task is not assigned to this rider' }, 403);
+    }
+    if (task.status !== 'PICKED_UP') {
+      return c.json({ success: false, error: `Invalid transition from ${task.status} to DELIVERED` }, 400);
+    }
+    if (!otp || !task.deliveryOtp || otp !== task.deliveryOtp) {
       return c.json({ success: false, error: 'Invalid customer delivery OTP' }, 400);
     }
 

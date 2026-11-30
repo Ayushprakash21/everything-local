@@ -13,6 +13,10 @@
   --brand-surface: #F3F4F6;        /* Surface */
   --brand-text-secondary: #6B7280; /* Secondary Text Grey */
   --brand-dark: #071529;           /* Deep Dark Navy */
+  --eb-radius-card: 16px;
+  --eb-radius-hero: 22px;
+  --eb-space-sm: 8px;
+  --eb-space-md: 16px;
 }
 
 @layer base {

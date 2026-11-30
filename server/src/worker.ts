@@ -156,12 +156,12 @@ app.get('/api/health', async (c) => {
   });
 });
 
-// AUTH: Register Customer
+// AUTH: Register Customer (P0-01: role is strictly forced to CUSTOMER server-side)
 app.post('/api/auth/register', async (c) => {
   const prisma = c.get('prisma');
   try {
     const body = await c.req.json();
-    const { email, phone, name, password, role = 'CUSTOMER' } = body;
+    const { email, phone, name, password } = body;
 
     if (!email || !password || !name) {
       return c.json({ error: 'Name, email and password are required' }, 400);
@@ -181,7 +181,7 @@ app.post('/api/auth/register', async (c) => {
         phone,
         name,
         passwordHash,
-        role: role.toUpperCase()
+        role: 'CUSTOMER'
       }
     });
 

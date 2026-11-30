@@ -6,6 +6,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.ayushp0021.everythinglocal.core.designsystem.EveryBazaarTheme
 
 // Official EveryBazaar Wholesale Color Palette
 val WholesalerNavyPrimary = Color(0xFF0B1F3B)
@@ -68,9 +69,8 @@ fun WholesalerTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
-    MaterialTheme(
-        colorScheme = LightColorScheme,
-        shapes = WholesalerShapes,
+    EveryBazaarTheme(
+        roleAccent = WholesalerOrangeAccent,
         content = content
     )
 }

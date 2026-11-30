@@ -1,5 +1,7 @@
 package com.ayushp0021.everythinglocal.merchant.ui
 
+import com.ayushp0021.everythinglocal.merchant.BuildConfig
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -37,7 +39,7 @@ fun MerchantLoginScreen(
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var showServerConfig by remember { mutableStateOf(false) }
 
-    if (showServerConfig) {
+    if (showServerConfig && BuildConfig.DEBUG) {
         ServerConfigDialog(viewModel = viewModel, onDismiss = { showServerConfig = false })
     }
 

@@ -15,9 +15,8 @@ import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 
 open class BackendUnavailableException(
-    val endpoint: String,
     cause: Throwable? = null,
-    message: String = "Unable to connect to EveryBazaar backend at $endpoint. Please verify that the server is online and reachable."
+    message: String = "We're having trouble connecting. Try again."
 ) : IOException(message, cause)
 
 class NetworkClient(
@@ -90,24 +89,19 @@ class NetworkClient(
         try {
             chain.proceed(request)
         } catch (e: ConnectException) {
-            val host = request.url.host
-            val port = request.url.port
             throw BackendUnavailableException(
-                endpoint = "${request.url}",
                 cause = e,
-                message = "Cannot connect to server at $host:$port. Please ensure the backend is running and reachable."
+                message = "We're having trouble connecting. Try again."
             )
         } catch (e: UnknownHostException) {
             throw BackendUnavailableException(
-                endpoint = "${request.url}",
                 cause = e,
-                message = "Unable to resolve server host '${request.url.host}'. Please check your network connection."
+                message = "We're having trouble connecting. Try again."
             )
         } catch (e: SocketTimeoutException) {
             throw BackendUnavailableException(
-                endpoint = "${request.url}",
                 cause = e,
-                message = "Connection to server timed out. Please try again."
+                message = "Connection timed out. Please try again."
             )
         } catch (e: IOException) {
             throw e

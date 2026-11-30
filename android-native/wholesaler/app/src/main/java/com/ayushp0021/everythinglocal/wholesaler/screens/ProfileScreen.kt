@@ -75,20 +75,20 @@ fun ProfileScreen(
                             Spacer(Modifier.width(12.dp))
                             Column {
                                 Text(
-                                    text = profile?.businessName ?: "Malwa Agro & FMCG Distributors",
+                                    text = profile?.businessName?.takeIf { it.isNotBlank() } ?: "Wholesaler Profile Not Loaded",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = WholesalerNavyPrimary
                                 )
                                 Text(
-                                    text = profile?.legalBusinessName ?: "Malwa Agro & FMCG Trading Pvt. Ltd.",
+                                    text = profile?.legalBusinessName?.takeIf { it.isNotBlank() } ?: "Complete business onboarding to view legal entity",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = WholesalerTextSecondary
                                 )
                             }
                         }
 
-                        StatusChip(status = profile?.verificationStatus ?: "APPROVED")
+                        StatusChip(status = profile?.verificationStatus ?: "PENDING")
                     }
 
                     Spacer(Modifier.height(16.dp))
@@ -100,7 +100,7 @@ fun ProfileScreen(
                         Column {
                             Text("Registered GSTIN", style = MaterialTheme.typography.labelSmall, color = WholesalerTextSecondary)
                             Text(
-                                text = profile?.gstin ?: "23AABCM1234F1Z5",
+                                text = profile?.gstin?.takeIf { it.isNotBlank() } ?: "Not Provided",
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = WholesalerNavyPrimary
@@ -109,7 +109,7 @@ fun ProfileScreen(
                         Column(horizontalAlignment = Alignment.End) {
                             Text("Business Entity", style = MaterialTheme.typography.labelSmall, color = WholesalerTextSecondary)
                             Text(
-                                text = profile?.businessType ?: "DISTRIBUTOR",
+                                text = profile?.businessType?.takeIf { it.isNotBlank() } ?: "Unverified",
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = WholesalerTextPrimary
@@ -170,10 +170,11 @@ fun ProfileScreen(
 
                     val warehouses = profile?.warehouses ?: emptyList()
                     if (warehouses.isEmpty()) {
-                        WarehouseItem(
-                            name = "Siyaganj Central Godown #1",
-                            address = "Plot 18, Siyaganj Wholesale Mandi, Indore (452007)",
-                            isDefault = true
+                        Text(
+                            text = "No warehouses added yet. Tap 'Add Godown' to register your Indore warehouse.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = WholesalerTextSecondary,
+                            modifier = Modifier.padding(vertical = 8.dp)
                         )
                     } else {
                         warehouses.forEach { wh ->
@@ -215,13 +216,25 @@ fun ProfileScreen(
                         Column(Modifier.padding(12.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text("Primary Bank Account", style = MaterialTheme.typography.labelSmall, color = WholesalerTextSecondary)
-                                Text("Verified for Payouts", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = WholesalerSuccessGreen)
+                                Text(
+                                    text = if (profile?.verificationStatus == "APPROVED") "Verified for Payouts" else "Verification Pending",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (profile?.verificationStatus == "APPROVED") WholesalerSuccessGreen else WholesalerOrangeDark
+                                )
                             }
                             Spacer(Modifier.height(4.dp))
-                            Text("HDFC Bank ••••••4521", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = WholesalerNavyPrimary)
-                            Text("IFSC: HDFC0000281 • Siyaganj Commercial Branch", style = MaterialTheme.typography.bodySmall, color = WholesalerTextSecondary)
-                            Spacer(Modifier.height(6.dp))
-                            Text("UPI VPA: malwa.agro@hdfcbank", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = WholesalerTextPrimary)
+                            Text(
+                                text = if (profile != null) "Settlement account configured on server" else "No bank account linked yet",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = WholesalerNavyPrimary
+                            )
+                            Text(
+                                text = "Contact EveryBazaar Partner Support to update bank or UPI settlement details.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = WholesalerTextSecondary
+                            )
                         }
                     }
 

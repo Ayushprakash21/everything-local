@@ -1,5 +1,7 @@
 package com.ayushp0021.everythinglocal.merchant.ui
 
+import com.ayushp0021.everythinglocal.merchant.BuildConfig
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -37,7 +39,7 @@ fun MerchantDashboardScreen(
     var showServerConfig by remember { mutableStateOf(false) }
     var selectedOrderForDetail by remember { mutableStateOf<Order?>(null) }
 
-    if (showServerConfig) {
+    if (showServerConfig && BuildConfig.DEBUG) {
         ServerConfigDialog(viewModel = viewModel, onDismiss = { showServerConfig = false })
     }
 
@@ -181,12 +183,7 @@ fun MerchantDashboardScreen(
                                 Text("Server Connection Notice", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF991B1B))
                             }
                             Spacer(modifier = Modifier.height(6.dp))
-                            Text(state.errorMessage!!, fontSize = 12.sp, color = Color(0xFF7F1D1D))
-
-                            state.diagnosticsEndpoint?.let { endpoint ->
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text("Active Target: $endpoint", fontSize = 10.sp, color = Color(0xFF991B1B))
-                            }
+                            Text("We're having trouble connecting. Try again.", fontSize = 12.sp, color = Color(0xFF7F1D1D))
 
                             Spacer(modifier = Modifier.height(12.dp))
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

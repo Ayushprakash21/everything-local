@@ -33,10 +33,14 @@ android {
                 keystoreProps.getProperty("storeFile") ?: "keystore/everythinglocal-release.jks"
             )
             if (keyStoreFile.exists()) {
-                storeFile = keyStoreFile
-                storePassword = keystoreProps.getProperty("storePassword") ?: System.getenv("EL_KEYSTORE_PASSWORD") ?: "EverythingLocal@2026"
-                keyAlias = keystoreProps.getProperty("keyAlias") ?: System.getenv("EL_KEY_ALIAS") ?: "everythinglocal"
-                keyPassword = keystoreProps.getProperty("keyPassword") ?: System.getenv("EL_KEY_PASSWORD") ?: "EverythingLocal@2026"
+                val sp = keystoreProps.getProperty("storePassword") ?: System.getenv("EL_KEYSTORE_PASSWORD")
+                val kp = keystoreProps.getProperty("keyPassword") ?: System.getenv("EL_KEY_PASSWORD")
+                if (!sp.isNullOrBlank() && !kp.isNullOrBlank()) {
+                    storeFile = keyStoreFile
+                    storePassword = sp
+                    keyAlias = keystoreProps.getProperty("keyAlias") ?: System.getenv("EL_KEY_ALIAS") ?: "everythinglocal"
+                    keyPassword = kp
+                }
             }
         }
     }
@@ -44,14 +48,14 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = ""
-            buildConfigField("String", "API_BASE_URL", "\"https://everything-local-api.everything-local.workers.dev/api/\"")
+            buildConfigField("String", "API_BASE_URL", "\"https://everybazaar-api-dev.everything-local.workers.dev/api/\"")
             buildConfigField("String", "ENVIRONMENT", "\"DEBUG\"")
             buildConfigField("Boolean", "IS_DEBUG_NETWORK", "true")
         }
         create("staging") {
             initWith(getByName("debug"))
             matchingFallbacks += listOf("debug")
-            buildConfigField("String", "API_BASE_URL", "\"https://everything-local-api.everything-local.workers.dev/api/\"")
+            buildConfigField("String", "API_BASE_URL", "\"https://everybazaar-api-dev.everything-local.workers.dev/api/\"")
             buildConfigField("String", "ENVIRONMENT", "\"STAGING\"")
             buildConfigField("Boolean", "IS_DEBUG_NETWORK", "false")
             signingConfig = signingConfigs.getByName("release")
