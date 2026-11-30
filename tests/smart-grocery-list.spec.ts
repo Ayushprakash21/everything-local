@@ -251,6 +251,16 @@ test.describe('EveryBazaar AI Smart Grocery List', () => {
       const add2Json = await add2.json();
       expect(add2Json.deduplicated).toBe(true);
     }
+
+    // 10. Verify Monthly Budget Guardian analytics & saved preferences
+    const bgRes = await request.get(`${API_BASE}/v1/smart-lists`, { headers });
+    expect(bgRes.status()).toBe(200);
+    const bgJson = await bgRes.json();
+    expect(bgJson.budgetGuardian).toBeTruthy();
+    expect(Array.isArray(bgJson.budgetGuardian.monthlyHistory)).toBe(true);
+    expect(bgJson.budgetGuardian.priceMovements).toBeTruthy();
+    expect(Array.isArray(bgJson.budgetGuardian.replenishmentRecommendations)).toBe(true);
+    expect(bgJson.budgetGuardian.preferences.monthlyBudgetPaise).toBe(800000);
   });
 
   test('UI: Home Monthly Grocery List entry point navigates cleanly with zero console errors', async ({

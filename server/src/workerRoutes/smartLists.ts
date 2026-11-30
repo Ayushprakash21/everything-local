@@ -210,22 +210,85 @@ smartListsRouter.get('/', async (c) => {
   if (!user) return c.json({ error: 'Authentication required' }, 401);
 
   const db = c.env.DB;
-  const [listsRes, spendRes] = await Promise.all([
+  const [listsRes, spendRes, historyRes, pastItemsRes] = await Promise.all([
     db.prepare(`SELECT * FROM SmartGroceryList WHERE userId = ? ORDER BY updatedAt DESC LIMIT 25`).bind(user.id).all(),
     db.prepare(`
       SELECT
-        COALESCE(SUM(CASE WHEN strftime('%Y-%m', createdAt) = strftime('%Y-%m', 'now') THEN totalPaise ELSE 0 END), 0) as currentMonthPaise,
-        COALESCE(SUM(CASE WHEN strftime('%Y-%m', createdAt) = strftime('%Y-%m', 'now', '-1 month') THEN totalPaise ELSE 0 END), 0) as prevMonthPaise
+        COALESCE(SUM(CASE WHEN strftime('%Y-%m', createdAt) = strftime('%Y-%m', 'now') THEN totalAmountPaise ELSE 0 END), 0) as currentMonthPaise,
+        COALESCE(SUM(CASE WHEN strftime('%Y-%m', createdAt) = strftime('%Y-%m', 'now', '-1 month') THEN totalAmountPaise ELSE 0 END), 0) as prevMonthPaise
       FROM "Order"
       WHERE customerId = ? AND status != 'CANCELLED'
     `).bind(user.id).first(),
+    db.prepare(`
+      SELECT strftime('%Y-%m', createdAt) as month, COALESCE(SUM(totalAmountPaise), 0) as totalPaise
+      FROM "Order"
+      WHERE customerId = ? AND status != 'CANCELLED'
+      GROUP BY strftime('%Y-%m', createdAt)
+      ORDER BY month DESC
+      LIMIT 4
+    `).bind(user.id).all(),
+    db.prepare(`
+      SELECT sgi.productName, sgi.brand, sgi.quantity, sgi.unit, sgi.packSize, sgi.writtenPricePaise,
+             sgi.selectedProductId, p.pricePaise as livePricePaise, p.packageSize as livePackSize, p.name as liveName
+      FROM SmartGroceryItem sgi
+      JOIN SmartGroceryList sgl ON sgi.listId = sgl.id
+      LEFT JOIN Product p ON sgi.selectedProductId = p.id
+      WHERE sgl.userId = ? AND sgi.isApproved = 1
+      ORDER BY sgi.updatedAt DESC
+      LIMIT 25
+    `).bind(user.id).all(),
   ]);
 
+  const lists = (listsRes.results || []) as any[];
+  const pastItems = (pastItemsRes.results || []) as any[];
+  const increases: any[] = [];
+  const decreases: any[] = [];
+  const seenReplenish = new Set<string>();
+  const replenishmentRecommendations: any[] = [];
+  const preferredBrandsSet = new Set<string>();
+
+  for (const row of pastItems) {
+    if (row.brand) preferredBrandsSet.add(String(row.brand));
+    const repKey = String(row.productName || '').toLowerCase();
+    if (repKey && !seenReplenish.has(repKey) && replenishmentRecommendations.length < 6) {
+      seenReplenish.add(repKey);
+      replenishmentRecommendations.push({
+        productName: row.productName,
+        brand: row.brand || null,
+        quantity: row.quantity || 1,
+        unit: row.unit || 'pack',
+      });
+    }
+    // Only report price movement when comparing equivalent packSize & product
+    if (
+      row.writtenPricePaise &&
+      row.livePricePaise &&
+      row.packSize &&
+      row.livePackSize &&
+      String(row.packSize).toLowerCase() === String(row.livePackSize).toLowerCase()
+    ) {
+      const diff = Number(row.livePricePaise) - Number(row.writtenPricePaise);
+      if (diff > 0) {
+        increases.push({ productName: row.liveName || row.productName, deltaPaise: diff, packSize: row.livePackSize });
+      } else if (diff < 0) {
+        decreases.push({ productName: row.liveName || row.productName, deltaPaise: Math.abs(diff), packSize: row.livePackSize });
+      }
+    }
+  }
+
   return c.json({
-    lists: listsRes.results || [],
+    lists,
     budgetGuardian: {
       currentMonthSpendPaise: Number(spendRes?.currentMonthPaise || 0),
       previousMonthSpendPaise: Number(spendRes?.prevMonthPaise || 0),
+      monthlyHistory: (historyRes.results || []).reverse(),
+      priceMovements: { increases, decreases },
+      replenishmentRecommendations,
+      preferences: {
+        preferredStrategy: lists[0]?.strategy || 'LOWEST_COST',
+        monthlyBudgetPaise: lists[0]?.monthlyBudgetPaise || 800000,
+        preferredBrands: Array.from(preferredBrandsSet).slice(0, 6),
+      },
     },
   });
 });

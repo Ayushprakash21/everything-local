@@ -159,9 +159,21 @@ export const SmartGroceryListView: React.FC<SmartGroceryListViewProps> = ({
     initialMode === 'saved' ? 'saved' : 'workspace'
   );
   const [lists, setLists] = useState<SmartListSummary[]>([]);
-  const [budgetStats, setBudgetStats] = useState({
+  const [budgetStats, setBudgetStats] = useState<{
+    currentMonthSpendPaise: number;
+    previousMonthSpendPaise: number;
+    monthlyHistory?: Array<{ month: string; totalPaise: number }>;
+    priceMovements?: {
+      increases: Array<{ productName: string; deltaPaise: number; packSize: string }>;
+      decreases: Array<{ productName: string; deltaPaise: number; packSize: string }>;
+    };
+    replenishmentRecommendations?: Array<{ productName: string; brand?: string | null; quantity: number; unit: string }>;
+  }>({
     currentMonthSpendPaise: 0,
     previousMonthSpendPaise: 0,
+    monthlyHistory: [],
+    priceMovements: { increases: [], decreases: [] },
+    replenishmentRecommendations: [],
   });
   const [activeListId, setActiveListId] = useState<string | null>(null);
   const [activeList, setActiveList] = useState<SmartListSummary | null>(null);
@@ -207,7 +219,7 @@ export const SmartGroceryListView: React.FC<SmartGroceryListViewProps> = ({
     try {
       const res = await request<{
         lists: SmartListSummary[];
-        budgetGuardian: { currentMonthSpendPaise: number; previousMonthSpendPaise: number };
+        budgetGuardian: typeof budgetStats;
       }>('/v1/smart-lists');
       setLists(res.lists || []);
       if (res.budgetGuardian) setBudgetStats(res.budgetGuardian);
@@ -1012,6 +1024,83 @@ export const SmartGroceryListView: React.FC<SmartGroceryListViewProps> = ({
                   </p>
                 )}
               </div>
+
+              {/* Monthly Spending History Chart */}
+              {budgetStats.monthlyHistory && budgetStats.monthlyHistory.length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-black text-slate-700">Monthly Spending History</p>
+                  <div className="space-y-1">
+                    {budgetStats.monthlyHistory.map((m) => (
+                      <div key={m.month} className="flex items-center gap-2 text-[10px]">
+                        <span className="w-14 text-slate-500 font-semibold">{m.month}</span>
+                        <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-emerald-600"
+                            style={{ width: `${Math.min(100, Math.round((m.totalPaise / Math.max(1, monthlyBudget)) * 100))}%` }}
+                          />
+                        </div>
+                        <span className="font-bold text-slate-800">{formatPaise(m.totalPaise)}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Price Movements */}
+              {((budgetStats.priceMovements?.increases?.length || 0) > 0 ||
+                (budgetStats.priceMovements?.decreases?.length || 0) > 0) && (
+                <div className="text-[11px] space-y-1">
+                  <p className="font-black text-slate-700">Price Movements (Same Pack Size)</p>
+                  {budgetStats.priceMovements?.decreases?.slice(0, 2).map((d, i) => (
+                    <p key={i} className="text-emerald-700 font-semibold">
+                      ↓ {d.productName} ({d.packSize}): -{formatPaise(d.deltaPaise)}
+                    </p>
+                  ))}
+                  {budgetStats.priceMovements?.increases?.slice(0, 2).map((u, i) => (
+                    <p key={i} className="text-amber-700 font-semibold">
+                      ↑ {u.productName} ({u.packSize}): +{formatPaise(u.deltaPaise)}
+                    </p>
+                  ))}
+                </div>
+              )}
+
+              {/* Replenishment Recommendations */}
+              {budgetStats.replenishmentRecommendations && budgetStats.replenishmentRecommendations.length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-black text-slate-700">Monthly Replenishment</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {budgetStats.replenishmentRecommendations.slice(0, 4).map((rep) => (
+                      <button
+                        key={rep.productName}
+                        type="button"
+                        onClick={async () => {
+                          const lid = await ensureListCreated();
+                          const added = await request<{ item: SmartListItem }>(`/v1/smart-lists/${lid}/items`, {
+                            method: 'POST',
+                            body: JSON.stringify(rep),
+                          });
+                          setItems((prev) => [...prev, added.item]);
+                          await runMatchAndCompare(lid);
+                        }}
+                        className="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[10px] font-bold border border-emerald-200 cursor-pointer"
+                      >
+                        + {rep.productName} ({rep.quantity} {rep.unit})
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {activeListId && (
+                <button
+                  type="button"
+                  onClick={() => runMatchAndCompare(activeListId)}
+                  className="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Refresh Current Prices</span>
+                </button>
+              )}
             </div>
           </div>
 
