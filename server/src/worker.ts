@@ -11,6 +11,7 @@ import { merchantRouter } from './workerRoutes/merchant';
 import { verticalsRouter } from './workerRoutes/verticals';
 import { imageryRouter } from './workerRoutes/imagery';
 import { adminConsoleRouter } from './workerRoutes/adminConsole';
+import { smartListsRouter } from './workerRoutes/smartLists';
 import { DynamicLocationEngine, IndoreLocationEngine } from './core/locationEngine';
 import { GeospatialEngine } from './core/geospatial';
 
@@ -2709,6 +2710,7 @@ app.route('/api/merchant', merchantRouter);
 app.route('/api/verticals', verticalsRouter);
 app.route('/api/admin/imagery', imageryRouter);
 app.route('/api/admin/console', adminConsoleRouter);
+app.route('/api/v1/smart-lists', smartListsRouter);
 
 // Upload alias for Android multipart image upload
 app.post('/api/upload/image', authMiddleware, async (c) => {

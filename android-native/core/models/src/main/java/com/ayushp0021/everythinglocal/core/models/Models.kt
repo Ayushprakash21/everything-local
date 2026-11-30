@@ -688,3 +688,174 @@ data class WholesaleQuoteCreateRequest(
 data class WholesaleActionResponse(
     val message: String? = null
 )
+
+// --- AI Smart Grocery List Models ---
+@Serializable
+data class SmartListSummaryDto(
+    val id: String,
+    val title: String,
+    val status: String = "DRAFT",
+    val monthlyBudgetPaise: Int? = null,
+    val totalEstimatedPaise: Int = 0,
+    val estimatedSavingsPaise: Int = 0,
+    val itemCount: Int = 0,
+    val createdAt: String = ""
+)
+
+@Serializable
+data class SmartListBudgetGuardianDto(
+    val currentMonthSpendPaise: Int = 0,
+    val previousMonthSpendPaise: Int = 0
+)
+
+@Serializable
+data class SmartListsResponse(
+    val lists: List<SmartListSummaryDto> = emptyList(),
+    val budgetGuardian: SmartListBudgetGuardianDto = SmartListBudgetGuardianDto()
+)
+
+@Serializable
+data class SmartListCreateRequest(
+    val title: String? = null,
+    val monthlyBudgetPaise: Int? = 800000
+)
+
+@Serializable
+data class SmartListCreateResponse(
+    val list: SmartListSummaryDto
+)
+
+@Serializable
+data class SmartListItemDto(
+    val id: String,
+    val rawText: String = "",
+    val productName: String,
+    val brand: String? = null,
+    val quantity: Double = 1.0,
+    val unit: String = "pack",
+    val ocrConfidence: Double = 1.0,
+    val matchConfidence: Double = 0.0,
+    val isAmbiguous: Boolean = false,
+    val isEssential: Boolean = true,
+    val isApproved: Boolean = true,
+    val selectedProductId: String? = null,
+    val selectedStoreId: String? = null,
+    val substitutionStatus: String = "NONE"
+)
+
+@Serializable
+data class SmartListDetailResponse(
+    val list: SmartListSummaryDto,
+    val items: List<SmartListItemDto> = emptyList()
+)
+
+@Serializable
+data class SmartListProcessRequest(
+    val rawText: String? = null,
+    val uploadId: String? = null
+)
+
+@Serializable
+data class SmartListProcessResponse(
+    val items: List<SmartListItemDto> = emptyList()
+)
+
+@Serializable
+data class SmartListMerchantQuoteDto(
+    val productId: String,
+    val storeId: String,
+    val storeName: String,
+    val locality: String = "",
+    val productName: String,
+    val brand: String? = null,
+    val imageUrl: String? = null,
+    val pricePaise: Int,
+    val mrpPaise: Int? = null,
+    val discountPct: Int = 0,
+    val stock: Int = 0,
+    val unitPricePaisePer100: Int = 0,
+    val etaMinutes: Int = 20,
+    val distanceKm: Double = 1.0,
+    val verifiedAt: String = ""
+)
+
+@Serializable
+data class SmartListMatchEntryDto(
+    val item: SmartListItemDto,
+    val matchConfidence: Double = 0.0,
+    val bestMatch: SmartListMerchantQuoteDto? = null,
+    val merchantQuotes: List<SmartListMerchantQuoteDto> = emptyList(),
+    val alternatives: List<SmartListMerchantQuoteDto> = emptyList()
+)
+
+@Serializable
+data class SmartListMatchResponse(
+    val matches: List<SmartListMatchEntryDto> = emptyList()
+)
+
+@Serializable
+data class SmartListOptimisedItemDto(
+    val listItemId: String = "",
+    val productId: String,
+    val productName: String,
+    val requestedQty: Int = 1,
+    val pricePaise: Int = 0,
+    val lineTotalPaise: Int = 0
+)
+
+@Serializable
+data class SmartListStoreAllocationDto(
+    val storeId: String,
+    val storeName: String,
+    val subtotalPaise: Int = 0,
+    val deliveryFeePaise: Int = 0,
+    val meetsMinOrder: Boolean = true,
+    val shortfallPaise: Int = 0,
+    val items: List<SmartListOptimisedItemDto> = emptyList()
+)
+
+@Serializable
+data class SmartListStrategyResultDto(
+    val strategy: String,
+    val description: String = "",
+    val allocations: List<SmartListStoreAllocationDto> = emptyList(),
+    val subtotalPaise: Int = 0,
+    val deliveryFeesPaise: Int = 0,
+    val totalPayablePaise: Int = 0,
+    val merchantCount: Int = 0,
+    val unmatchedCount: Int = 0
+)
+
+@Serializable
+data class SmartListStrategyMapDto(
+    val LOWEST_COST: SmartListStrategyResultDto,
+    val FEWER_STORES: SmartListStrategyResultDto,
+    val PREFERRED_BRANDS: SmartListStrategyResultDto,
+    val SINGLE_STORE: SmartListStrategyResultDto
+)
+
+@Serializable
+data class SmartListOptimiseResponse(
+    val recommended: SmartListStrategyResultDto,
+    val estimatedSavingsPaise: Int = 0,
+    val strategies: SmartListStrategyMapDto
+)
+
+@Serializable
+data class SmartListCartLineRequest(
+    val productId: String,
+    val quantity: Int
+)
+
+@Serializable
+data class SmartListAddToCartRequest(
+    val idempotencyKey: String,
+    val items: List<SmartListCartLineRequest>
+)
+
+@Serializable
+data class SmartListAddToCartResponse(
+    val success: Boolean = true,
+    val addedCount: Int = 0,
+    val deduplicated: Boolean = false
+)

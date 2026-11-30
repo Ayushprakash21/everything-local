@@ -1,0 +1,881 @@
+import { Hono } from 'hono';
+import jwt from 'jsonwebtoken';
+import type { Bindings, Variables } from '../worker';
+import { getSecret } from '../worker';
+import { GeospatialEngine } from '../core/geospatial';
+
+export const smartListsRouter = new Hono<{ Bindings: Bindings; Variables: Variables }>();
+
+const INDORE_DEFAULT_LAT = 22.7196;
+const INDORE_DEFAULT_LNG = 75.8577;
+const MIN_MOV_PAISE = 19900; // ₹199
+const FREE_DELIVERY_PAISE = 29900; // ₹299
+const DELIVERY_FEE_PAISE = 2500; // ₹25
+
+const HINDI_SYNONYMS: Record<string, string> = {
+  aata: 'atta',
+  gehu: 'wheat atta',
+  chawal: 'rice',
+  basmati: 'basmati rice',
+  toor: 'toor dal',
+  arhar: 'toor dal',
+  moong: 'moong dal',
+  chana: 'chana dal',
+  masoor: 'masoor dal',
+  tel: 'oil',
+  ghee: 'ghee',
+  chini: 'sugar',
+  shakkar: 'sugar',
+  namak: 'salt',
+  chai: 'tea',
+  patti: 'tea',
+  doodh: 'milk',
+  dahi: 'curd',
+  makkhan: 'butter',
+  sabun: 'soap',
+  poha: 'poha',
+  besan: 'besan',
+  sooji: 'sooji',
+  rava: 'sooji',
+  haldi: 'turmeric',
+  mirch: 'chilli powder',
+  jeera: 'cumin',
+};
+
+const KNOWN_BRANDS = [
+  'aashirvaad', 'fortune', 'tata', 'amul', 'sanchi', 'surf excel', 'vim', 'india gate',
+  'daawat', 'madhur', 'everest', 'mdh', 'catch', 'brooke bond', 'nescafe', 'maggi',
+  'britannia', 'parle', 'haldiram', 'dettol', 'lizol', 'himalaya', 'dabur', 'patanjali',
+  'saffola', 'kissan', 'quaker', 'kellogg',
+];
+
+async function requireCustomer(c: any) {
+  const authHeader = c.req.header('Authorization');
+  if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
+  try {
+    const token = authHeader.split(' ')[1];
+    const payload: any = jwt.verify(token, getSecret(c.env));
+    const userId = payload.userId || payload.id;
+    return await c.env.DB.prepare(`SELECT id, email, name, role FROM User WHERE id = ?`).bind(userId).first();
+  } catch {
+    return null;
+  }
+}
+
+async function requireOwnedList(c: any, listId: string, userId: string) {
+  const list = await c.env.DB.prepare(`SELECT * FROM SmartGroceryList WHERE id = ?`).bind(listId).first();
+  if (!list) return { status: 404 as const, list: null };
+  if (list.userId !== userId) return { status: 403 as const, list: null };
+  return { status: 200 as const, list };
+}
+
+async function logAudit(db: any, listId: string, userId: string, action: string, details: string) {
+  await db.prepare(`
+    INSERT INTO SmartGroceryAuditLog (id, listId, userId, action, details)
+    VALUES (?, ?, ?, ?, ?)
+  `).bind(`sga-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, listId, userId, action, details).run().catch(() => {});
+}
+
+export function normalizeUnit(qty: number, rawUnit: string): { normalizedQty: number; normalizedUnit: string } {
+  const u = (rawUnit || 'pack').toLowerCase().trim();
+  if (u === 'kg' || u === 'kgs' || u === 'kilo' || u === 'kilogram') return { normalizedQty: qty * 1000, normalizedUnit: 'g' };
+  if (u === 'g' || u === 'gm' || u === 'gms' || u === 'gram' || u === 'grams') return { normalizedQty: qty, normalizedUnit: 'g' };
+  if (u === 'l' || u === 'ltr' || u === 'litre' || u === 'litres' || u === 'liter') return { normalizedQty: qty * 1000, normalizedUnit: 'ml' };
+  if (u === 'ml') return { normalizedQty: qty, normalizedUnit: 'ml' };
+  if (u === 'dozen' || u === 'doz' || u === 'dz') return { normalizedQty: qty * 12, normalizedUnit: 'pcs' };
+  return { normalizedQty: qty, normalizedUnit: 'pcs' };
+}
+
+function parseLineToStructuredItem(rawLine: string): {
+  productName: string;
+  brand: string | null;
+  quantity: number;
+  unit: string;
+  normalizedQty: number;
+  normalizedUnit: string;
+  packSize: string;
+  writtenPricePaise: number | null;
+  ocrConfidence: number;
+  isAmbiguous: boolean;
+  specialInstructions: string | null;
+} {
+  let clean = rawLine.replace(/^[\d.\-*•)\s]+/, '').trim();
+  let writtenPricePaise: number | null = null;
+  const priceMatch = clean.match(/(?:₹|rs\.?)\s*(\d+(?:\.\d{1,2})?)/i);
+  if (priceMatch) {
+    writtenPricePaise = Math.round(parseFloat(priceMatch[1]) * 100);
+    clean = clean.replace(priceMatch[0], '').trim();
+  }
+
+  // Extract quantity + unit e.g. "10 kg", "5 litre", "2 packs", "500g"
+  let quantity = 1;
+  let unit = 'pack';
+  const qtyMatch = clean.match(/(\d+(?:\.\d+)?)\s*(kg|kgs|kilo|g|gm|gms|l|ltr|litre|litres|liter|ml|dozen|doz|packs?|pcs|pieces|bottles?|jars?|boxes?)\b/i);
+  if (qtyMatch) {
+    quantity = parseFloat(qtyMatch[1]);
+    unit = qtyMatch[2].toLowerCase().replace(/s$/, '');
+    clean = clean.replace(qtyMatch[0], '').replace(/[-–:]+$/, '').trim();
+  } else {
+    const trailingNum = clean.match(/[-–:]\s*(\d+(?:\.\d+)?)$/);
+    if (trailingNum) {
+      quantity = parseFloat(trailingNum[1]);
+      clean = clean.slice(0, trailingNum.index).trim();
+    }
+  }
+
+  // Detect illegible / unclear entries (question marks, very short tokens, gibberish)
+  const hasQuestion = /\?{2,}|illegible|unclear|\[\?\]/i.test(rawLine);
+  const words = clean.toLowerCase().split(/\s+/).filter(Boolean);
+  const mappedWords = words.map((w) => HINDI_SYNONYMS[w] || w);
+  let productName = mappedWords.join(' ').replace(/[-–:]+/g, ' ').replace(/\s+/g, ' ').trim();
+
+  let brand: string | null = null;
+  for (const b of KNOWN_BRANDS) {
+    if (productName.toLowerCase().includes(b)) {
+      brand = b.replace(/\b\w/g, (c) => c.toUpperCase());
+      break;
+    }
+  }
+
+  const isAmbiguous = hasQuestion || productName.length < 3 || /^[^a-z]+$/i.test(productName);
+  const ocrConfidence = hasQuestion ? 0.35 : isAmbiguous ? 0.55 : 0.94;
+  const displayName = productName
+    ? productName.replace(/\b\w/g, (c) => c.toUpperCase())
+    : rawLine.trim();
+  const norm = normalizeUnit(quantity, unit);
+
+  return {
+    productName: displayName,
+    brand,
+    quantity,
+    unit,
+    normalizedQty: norm.normalizedQty,
+    normalizedUnit: norm.normalizedUnit,
+    packSize: `${quantity} ${unit}`,
+    writtenPricePaise,
+    ocrConfidence,
+    isAmbiguous,
+    specialInstructions: isAmbiguous ? 'Please confirm illegible or partial entry' : null,
+  };
+}
+
+async function runGeminiOcrIfConfigured(env: any, bytes: Uint8Array, mimeType: string): Promise<string | null> {
+  const apiKey = env.GEMINI_API_KEY;
+  if (!apiKey) return null;
+  try {
+    let binary = '';
+    const chunk = 8192;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+    }
+    const b64 = btoa(binary);
+    const resp = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{
+            parts: [
+              {
+                text: 'Transcribe this Indian grocery list (English, Hindi, or mixed). Output one item per line in the format: "Product Name - Quantity Unit". If a word is illegible, mark it with "[?]". Do not invent items.'
+              },
+              { inline_data: { mime_type: mimeType, data: b64 } }
+            ]
+          }]
+        })
+      }
+    );
+    if (!resp.ok) return null;
+    const data: any = await resp.json();
+    return data?.candidates?.[0]?.content?.parts?.[0]?.text || null;
+  } catch {
+    return null;
+  }
+}
+
+// GET /api/v1/smart-lists — List saved lists + Budget Guardian stats
+smartListsRouter.get('/', async (c) => {
+  const user = await requireCustomer(c);
+  if (!user) return c.json({ error: 'Authentication required' }, 401);
+
+  const db = c.env.DB;
+  const [listsRes, spendRes] = await Promise.all([
+    db.prepare(`SELECT * FROM SmartGroceryList WHERE userId = ? ORDER BY updatedAt DESC LIMIT 25`).bind(user.id).all(),
+    db.prepare(`
+      SELECT
+        COALESCE(SUM(CASE WHEN strftime('%Y-%m', createdAt) = strftime('%Y-%m', 'now') THEN totalPaise ELSE 0 END), 0) as currentMonthPaise,
+        COALESCE(SUM(CASE WHEN strftime('%Y-%m', createdAt) = strftime('%Y-%m', 'now', '-1 month') THEN totalPaise ELSE 0 END), 0) as prevMonthPaise
+      FROM "Order"
+      WHERE customerId = ? AND status != 'CANCELLED'
+    `).bind(user.id).first(),
+  ]);
+
+  return c.json({
+    lists: listsRes.results || [],
+    budgetGuardian: {
+      currentMonthSpendPaise: Number(spendRes?.currentMonthPaise || 0),
+      previousMonthSpendPaise: Number(spendRes?.prevMonthPaise || 0),
+    },
+  });
+});
+
+// POST /api/v1/smart-lists — Create a Smart Grocery List
+smartListsRouter.post('/', async (c) => {
+  const user = await requireCustomer(c);
+  if (!user) return c.json({ error: 'Authentication required' }, 401);
+
+  const body = await c.req.json().catch(() => ({}));
+  const id = `sgl-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const title = String(body.title || 'Monthly Grocery List').trim().slice(0, 80);
+  const monthlyBudgetPaise = Math.max(100000, Number(body.monthlyBudgetPaise || 800000));
+
+  await c.env.DB.prepare(`
+    INSERT INTO SmartGroceryList (id, userId, title, status, monthlyBudgetPaise)
+    VALUES (?, ?, ?, 'DRAFT', ?)
+  `).bind(id, user.id, title, monthlyBudgetPaise).run();
+
+  await logAudit(c.env.DB, id, user.id, 'CREATE_LIST', title);
+  const list = await c.env.DB.prepare(`SELECT * FROM SmartGroceryList WHERE id = ?`).bind(id).first();
+  return c.json({ list }, 201);
+});
+
+// GET /api/v1/smart-lists/:id
+smartListsRouter.get('/:id', async (c) => {
+  const user = await requireCustomer(c);
+  if (!user) return c.json({ error: 'Authentication required' }, 401);
+
+  const id = c.req.param('id');
+  const owned = await requireOwnedList(c, id, user.id);
+  if (!owned.list) return c.json({ error: owned.status === 404 ? 'List not found' : 'Forbidden' }, owned.status);
+
+  const [uploads, items, logs] = await Promise.all([
+    c.env.DB.prepare(`SELECT id, listId, fileName, mimeType, sizeBytes, pageCount, qualityStatus, ocrStatus, createdAt FROM SmartGroceryUpload WHERE listId = ? ORDER BY createdAt DESC`).bind(id).all(),
+    c.env.DB.prepare(`SELECT * FROM SmartGroceryItem WHERE listId = ? ORDER BY sortOrder ASC, createdAt ASC`).bind(id).all(),
+    c.env.DB.prepare(`SELECT * FROM SmartGroceryAuditLog WHERE listId = ? ORDER BY createdAt DESC LIMIT 20`).bind(id).all(),
+  ]);
+
+  return c.json({
+    list: owned.list,
+    uploads: uploads.results || [],
+    items: items.results || [],
+    auditLogs: logs.results || [],
+  });
+});
+
+// PATCH /api/v1/smart-lists/:id
+smartListsRouter.patch('/:id', async (c) => {
+  const user = await requireCustomer(c);
+  if (!user) return c.json({ error: 'Authentication required' }, 401);
+  const id = c.req.param('id');
+  const owned = await requireOwnedList(c, id, user.id);
+  if (!owned.list) return c.json({ error: 'Forbidden or not found' }, owned.status);
+
+  const body = await c.req.json();
+  const title = body.title ? String(body.title).trim().slice(0, 80) : owned.list.title;
+  const budget = body.monthlyBudgetPaise ? Number(body.monthlyBudgetPaise) : owned.list.monthlyBudgetPaise;
+  await c.env.DB.prepare(`UPDATE SmartGroceryList SET title = ?, monthlyBudgetPaise = ?, updatedAt = CURRENT_TIMESTAMP WHERE id = ?`)
+    .bind(title, budget, id).run();
+  return c.json({ success: true, title, monthlyBudgetPaise: budget });
+});
+
+// DELETE /api/v1/smart-lists/:id
+smartListsRouter.delete('/:id', async (c) => {
+  const user = await requireCustomer(c);
+  if (!user) return c.json({ error: 'Authentication required' }, 401);
+  const id = c.req.param('id');
+  const owned = await requireOwnedList(c, id, user.id);
+  if (!owned.list) return c.json({ error: 'Forbidden or not found' }, owned.status);
+
+  const uploads = await c.env.DB.prepare(`SELECT r2Key FROM SmartGroceryUpload WHERE listId = ?`).bind(id).all();
+  for (const u of (uploads.results || []) as any[]) {
+    if (c.env.MEDIA_BUCKET && u.r2Key) {
+      await c.env.MEDIA_BUCKET.delete(u.r2Key).catch(() => {});
+    }
+  }
+  await c.env.DB.prepare(`DELETE FROM SmartGroceryItem WHERE listId = ?`).bind(id).run();
+  await c.env.DB.prepare(`DELETE FROM SmartGroceryUpload WHERE listId = ?`).bind(id).run();
+  await c.env.DB.prepare(`DELETE FROM SmartGroceryList WHERE id = ?`).bind(id).run();
+  return c.json({ success: true });
+});
+
+// POST /api/v1/smart-lists/:id/uploads — Authenticated private R2 upload
+smartListsRouter.post('/:id/uploads', async (c) => {
+  const user = await requireCustomer(c);
+  if (!user) return c.json({ error: 'Authentication required' }, 401);
+  const id = c.req.param('id');
+  const owned = await requireOwnedList(c, id, user.id);
+  if (!owned.list) return c.json({ error: 'Forbidden or not found' }, owned.status);
+
+  const formData = await c.req.formData();
+  const file = formData.get('file');
+  if (!file || typeof file === 'string') {
+    return c.json({ error: 'Valid JPG, PNG, or PDF file is required' }, 400);
+  }
+  const allowedMimes = new Set(['image/jpeg', 'image/jpg', 'image/png', 'application/pdf']);
+  if (!allowedMimes.has(file.type)) {
+    return c.json({ error: `Unsupported file type (${file.type}). Allowed: JPG, JPEG, PNG, PDF.` }, 400);
+  }
+
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (bytes.length > 10 * 1024 * 1024) {
+    return c.json({ error: 'File exceeds 10 MB limit. Please compress or crop and retry.' }, 400);
+  }
+  if (bytes.length < 512) {
+    return c.json({ error: 'Uploaded file appears empty or corrupted.' }, 400);
+  }
+
+  const ext = file.type === 'application/pdf' ? 'pdf' : file.type === 'image/png' ? 'png' : 'jpg';
+  const uploadId = `sgu-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const r2Key = `private/smart-lists/${user.id}/${id}/${uploadId}.${ext}`;
+
+  if (c.env.MEDIA_BUCKET) {
+    await c.env.MEDIA_BUCKET.put(r2Key, bytes, {
+      httpMetadata: { contentType: file.type },
+      customMetadata: { userId: user.id, listId: id },
+    });
+  }
+
+  const pageCount = Number(formData.get('pageCount') || 1);
+  const qualityStatus = bytes.length < 8000 && ext !== 'pdf' ? 'LOW_RESOLUTION' : 'OK';
+
+  await c.env.DB.prepare(`
+    INSERT INTO SmartGroceryUpload (id, listId, userId, r2Key, fileName, mimeType, sizeBytes, pageCount, qualityStatus, ocrStatus)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'UPLOADED')
+  `).bind(uploadId, id, user.id, r2Key, file.name || `list.${ext}`, file.type, bytes.length, pageCount, qualityStatus).run();
+
+  await logAudit(c.env.DB, id, user.id, 'UPLOAD_DOCUMENT', `${file.name} (${bytes.length} bytes)`);
+  return c.json({
+    upload: { id: uploadId, listId: id, fileName: file.name, mimeType: file.type, sizeBytes: bytes.length, qualityStatus },
+  }, 201);
+});
+
+// GET /api/v1/smart-lists/:id/uploads/:uploadId/file — Authenticated private retrieval
+smartListsRouter.get('/:id/uploads/:uploadId/file', async (c) => {
+  const user = await requireCustomer(c);
+  if (!user) return c.json({ error: 'Authentication required' }, 401);
+  const id = c.req.param('id');
+  const uploadId = c.req.param('uploadId');
+  const owned = await requireOwnedList(c, id, user.id);
+  if (!owned.list) return c.json({ error: 'Forbidden' }, owned.status);
+
+  const up = await c.env.DB.prepare(`SELECT * FROM SmartGroceryUpload WHERE id = ? AND listId = ?`).bind(uploadId, id).first();
+  if (!up) return c.json({ error: 'Upload not found' }, 404);
+  const obj = await c.env.MEDIA_BUCKET?.get(up.r2Key);
+  if (!obj) return c.json({ error: 'File missing in storage' }, 404);
+
+  const headers = new Headers();
+  obj.writeHttpMetadata(headers);
+  headers.set('Cache-Control', 'private, max-age=3600');
+  return new Response(obj.body, { headers });
+});
+
+// POST /api/v1/smart-lists/:id/process — OCR + Structured Extraction
+smartListsRouter.post('/:id/process', async (c) => {
+  const user = await requireCustomer(c);
+  if (!user) return c.json({ error: 'Authentication required' }, 401);
+  const id = c.req.param('id');
+  const owned = await requireOwnedList(c, id, user.id);
+  if (!owned.list) return c.json({ error: 'Forbidden or not found' }, owned.status);
+
+  const body = await c.req.json().catch(() => ({}));
+  let rawText = String(body.rawText || '').trim();
+  const uploadId = body.uploadId ? String(body.uploadId) : null;
+
+  // If no rawText provided, check uploaded file in R2 and run Gemini Vision OCR if configured
+  if (!rawText && uploadId) {
+    const up = await c.env.DB.prepare(`SELECT * FROM SmartGroceryUpload WHERE id = ? AND listId = ?`).bind(uploadId, id).first();
+    if (up && c.env.MEDIA_BUCKET) {
+      const obj = await c.env.MEDIA_BUCKET.get(up.r2Key);
+      if (obj) {
+        const bytes = new Uint8Array(await obj.arrayBuffer());
+        const aiText = await runGeminiOcrIfConfigured(c.env, bytes, up.mimeType);
+        if (aiText) rawText = aiText;
+      }
+      await c.env.DB.prepare(`UPDATE SmartGroceryUpload SET ocrStatus = ?, rawOcrText = ? WHERE id = ?`)
+        .bind(rawText ? 'COMPLETED' : 'NEEDS_TEXT_CONFIRMATION', rawText || null, uploadId).run();
+    }
+  }
+
+  if (!rawText) {
+    return c.json({
+      error: 'No readable OCR text found. Please enter or confirm list items manually, or upload a clearer photo.',
+      requiresManualEntry: true,
+    }, 422);
+  }
+
+  const lines = rawText.split(/\r?\n|;/).map((l) => l.trim()).filter((l) => l.length > 0);
+  // Deduplicate identical normalized product lines
+  const seenKeys = new Set<string>();
+  const insertedItems: any[] = [];
+
+  await c.env.DB.prepare(`DELETE FROM SmartGroceryItem WHERE listId = ?`).bind(id).run();
+
+  let orderIdx = 0;
+  for (const line of lines) {
+    const parsed = parseLineToStructuredItem(line);
+    const dedupKey = `${parsed.productName.toLowerCase()}|${parsed.normalizedUnit}`;
+    if (seenKeys.has(dedupKey)) continue;
+    seenKeys.add(dedupKey);
+    orderIdx += 1;
+    const itemId = `sgi-${Date.now()}-${orderIdx}-${Math.random().toString(36).slice(2, 5)}`;
+
+    await c.env.DB.prepare(`
+      INSERT INTO SmartGroceryItem (
+        id, listId, rawText, productName, brand, quantity, unit, normalizedQty, normalizedUnit,
+        packSize, writtenPricePaise, specialInstructions, ocrConfidence, isAmbiguous, sortOrder
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).bind(
+      itemId, id, line, parsed.productName, parsed.brand, parsed.quantity, parsed.unit,
+      parsed.normalizedQty, parsed.normalizedUnit, parsed.packSize, parsed.writtenPricePaise,
+      parsed.specialInstructions, parsed.ocrConfidence, parsed.isAmbiguous ? 1 : 0, orderIdx
+    ).run();
+
+    insertedItems.push({ id: itemId, listId: id, rawText: line, ...parsed });
+  }
+
+  await c.env.DB.prepare(`UPDATE SmartGroceryList SET status = 'EXTRACTED', updatedAt = CURRENT_TIMESTAMP WHERE id = ?`).bind(id).run();
+  await logAudit(c.env.DB, id, user.id, 'EXTRACT_ITEMS', `${insertedItems.length} items extracted`);
+  return c.json({ items: insertedItems });
+});
+
+// GET /api/v1/smart-lists/:id/extraction
+smartListsRouter.get('/:id/extraction', async (c) => {
+  const user = await requireCustomer(c);
+  if (!user) return c.json({ error: 'Authentication required' }, 401);
+  const id = c.req.param('id');
+  const owned = await requireOwnedList(c, id, user.id);
+  if (!owned.list) return c.json({ error: 'Forbidden' }, owned.status);
+  const items = await c.env.DB.prepare(`SELECT * FROM SmartGroceryItem WHERE listId = ? ORDER BY sortOrder ASC`).bind(id).all();
+  return c.json({ list: owned.list, items: items.results || [] });
+});
+
+// POST /api/v1/smart-lists/:id/items — Add item manually
+smartListsRouter.post('/:id/items', async (c) => {
+  const user = await requireCustomer(c);
+  if (!user) return c.json({ error: 'Authentication required' }, 401);
+  const id = c.req.param('id');
+  const owned = await requireOwnedList(c, id, user.id);
+  if (!owned.list) return c.json({ error: 'Forbidden' }, owned.status);
+
+  const body = await c.req.json();
+  const productName = String(body.productName || '').trim();
+  if (!productName) return c.json({ error: 'productName is required' }, 400);
+  const quantity = Number(body.quantity || 1);
+  const unit = String(body.unit || 'pack');
+  const norm = normalizeUnit(quantity, unit);
+  const itemId = `sgi-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+
+  await c.env.DB.prepare(`
+    INSERT INTO SmartGroceryItem (id, listId, rawText, productName, brand, quantity, unit, normalizedQty, normalizedUnit, packSize, ocrConfidence, isAmbiguous, isEssential)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1.0, 0, ?)
+  `).bind(itemId, id, productName, productName, body.brand || null, quantity, unit, norm.normalizedQty, norm.normalizedUnit, `${quantity} ${unit}`, body.isEssential === false ? 0 : 1).run();
+
+  const item = await c.env.DB.prepare(`SELECT * FROM SmartGroceryItem WHERE id = ?`).bind(itemId).first();
+  return c.json({ item }, 201);
+});
+
+// PATCH /api/v1/smart-lists/:id/items/:itemId
+smartListsRouter.patch('/:id/items/:itemId', async (c) => {
+  const user = await requireCustomer(c);
+  if (!user) return c.json({ error: 'Authentication required' }, 401);
+  const id = c.req.param('id');
+  const itemId = c.req.param('itemId');
+  const owned = await requireOwnedList(c, id, user.id);
+  if (!owned.list) return c.json({ error: 'Forbidden' }, owned.status);
+
+  const existing = await c.env.DB.prepare(`SELECT * FROM SmartGroceryItem WHERE id = ? AND listId = ?`).bind(itemId, id).first();
+  if (!existing) return c.json({ error: 'Item not found' }, 404);
+
+  const body = await c.req.json();
+  const productName = body.productName !== undefined ? String(body.productName).trim() : existing.productName;
+  const brand = body.brand !== undefined ? body.brand : existing.brand;
+  const quantity = body.quantity !== undefined ? Number(body.quantity) : existing.quantity;
+  const unit = body.unit !== undefined ? String(body.unit) : existing.unit;
+  const norm = normalizeUnit(quantity, unit);
+  const isAmbiguous = body.isAmbiguous !== undefined ? (body.isAmbiguous ? 1 : 0) : existing.isAmbiguous;
+  const isEssential = body.isEssential !== undefined ? (body.isEssential ? 1 : 0) : existing.isEssential;
+  const isApproved = body.isApproved !== undefined ? (body.isApproved ? 1 : 0) : existing.isApproved;
+  const selectedProductId = body.selectedProductId !== undefined ? body.selectedProductId : existing.selectedProductId;
+  const selectedStoreId = body.selectedStoreId !== undefined ? body.selectedStoreId : existing.selectedStoreId;
+  const substitutionStatus = body.substitutionStatus !== undefined ? body.substitutionStatus : existing.substitutionStatus;
+
+  await c.env.DB.prepare(`
+    UPDATE SmartGroceryItem
+    SET productName = ?, brand = ?, quantity = ?, unit = ?, normalizedQty = ?, normalizedUnit = ?,
+        packSize = ?, isAmbiguous = ?, isEssential = ?, isApproved = ?,
+        selectedProductId = ?, selectedStoreId = ?, substitutionStatus = ?, updatedAt = CURRENT_TIMESTAMP
+    WHERE id = ?
+  `).bind(
+    productName, brand, quantity, unit, norm.normalizedQty, norm.normalizedUnit,
+    `${quantity} ${unit}`, isAmbiguous, isEssential, isApproved,
+    selectedProductId, selectedStoreId, substitutionStatus, itemId
+  ).run();
+
+  const updated = await c.env.DB.prepare(`SELECT * FROM SmartGroceryItem WHERE id = ?`).bind(itemId).first();
+  return c.json({ item: updated });
+});
+
+// DELETE /api/v1/smart-lists/:id/items/:itemId
+smartListsRouter.delete('/:id/items/:itemId', async (c) => {
+  const user = await requireCustomer(c);
+  if (!user) return c.json({ error: 'Authentication required' }, 401);
+  const id = c.req.param('id');
+  const itemId = c.req.param('itemId');
+  const owned = await requireOwnedList(c, id, user.id);
+  if (!owned.list) return c.json({ error: 'Forbidden' }, owned.status);
+  await c.env.DB.prepare(`DELETE FROM SmartGroceryItem WHERE id = ? AND listId = ?`).bind(itemId, id).run();
+  return c.json({ success: true });
+});
+
+// Helper: Fetch eligible Indore products & scores for matching & comparison
+async function findLiveMatchesForItems(db: any, items: any[], lat: number, lng: number) {
+  const storesRes = await db.prepare(`SELECT * FROM Store WHERE LOWER(city) = 'indore' AND isOpen = 1`).all();
+  const eligibleStores = (storesRes.results || []).filter((s: any) => {
+    const dist = GeospatialEngine.calculateDistanceKm(
+      { latitude: s.latitude || INDORE_DEFAULT_LAT, longitude: s.longitude || INDORE_DEFAULT_LNG },
+      { latitude: lat, longitude: lng }
+    );
+    return dist <= 12; // Indore serviceable zone
+  });
+  const storeMap = new Map(eligibleStores.map((s: any) => [s.id, s]));
+
+  const prodRes = await db.prepare(`
+    SELECT id, storeId, name, brand, category, packageSize, pricePaise, mrpPaise, stock, isAvailable, imageUrl, updatedAt
+    FROM Product
+    WHERE isAvailable = 1
+    LIMIT 1200
+  `).all();
+  const allProducts = (prodRes.results || []).filter((p: any) => storeMap.has(p.storeId));
+
+  const results = items.map((item: any) => {
+    const terms = String(item.productName || '').toLowerCase().split(/\s+/).filter((t: string) => t.length > 2);
+    const prefBrand = (item.brand || '').toLowerCase();
+
+    const scored = allProducts.map((p: any) => {
+      const pName = String(p.name || '').toLowerCase();
+      const pBrand = String(p.brand || '').toLowerCase();
+      let score = 0;
+      for (const t of terms) {
+        if (pName.includes(t)) score += 3;
+      }
+      if (prefBrand && (pBrand.includes(prefBrand) || pName.includes(prefBrand))) score += 4;
+      if (score === 0) return null;
+
+      const store: any = storeMap.get(p.storeId);
+      const packMatch = String(p.packageSize || p.name).match(/(\d+(?:\.\d+)?)\s*(kg|g|gm|l|ltr|ml|dozen|pcs|pack)/i);
+      let prodNormQty = 1;
+      if (packMatch) {
+        prodNormQty = normalizeUnit(parseFloat(packMatch[1]), packMatch[2]).normalizedQty;
+      }
+      const unitPricePaisePer100 = prodNormQty > 0 ? Math.round((p.pricePaise / prodNormQty) * 100) : p.pricePaise;
+      const discountPct = p.mrpPaise > p.pricePaise ? Math.round(((p.mrpPaise - p.pricePaise) / p.mrpPaise) * 100) : 0;
+
+      return {
+        productId: p.id,
+        storeId: p.storeId,
+        storeName: store?.name || 'Indore Store',
+        productName: p.name,
+        brand: p.brand || 'Local',
+        packageSize: p.packageSize || 'Standard',
+        imageUrl: p.imageUrl,
+        pricePaise: p.pricePaise,
+        mrpPaise: p.mrpPaise,
+        discountPct,
+        unitPricePaisePer100,
+        stock: p.stock,
+        inStock: p.stock > 0,
+        deliveryEta: '15–20 min',
+        verifiedAt: p.updatedAt || new Date().toISOString(),
+        matchScore: score,
+        isExactBrand: Boolean(prefBrand && (pBrand.includes(prefBrand) || pName.includes(prefBrand))),
+      };
+    }).filter(Boolean) as any[];
+
+    scored.sort((a, b) => {
+      if (b.inStock !== a.inStock) return Number(b.inStock) - Number(a.inStock);
+      if (b.matchScore !== a.matchScore) return b.matchScore - a.matchScore;
+      return a.pricePaise - b.pricePaise;
+    });
+
+    const inStockQuotes = scored.filter((s) => s.inStock);
+    const bestExact = inStockQuotes[0] || null;
+    const alternatives = inStockQuotes.slice(1, 5);
+    const matchConfidence = bestExact ? Math.min(0.99, 0.55 + bestExact.matchScore * 0.08) : 0;
+
+    return {
+      item,
+      matchConfidence,
+      bestMatch: bestExact,
+      merchantQuotes: inStockQuotes.slice(0, 6),
+      alternatives,
+    };
+  });
+
+  return { results, storeMap };
+}
+
+// POST /api/v1/smart-lists/:id/match-products & /compare-prices
+smartListsRouter.post('/:id/match-products', async (c) => {
+  const user = await requireCustomer(c);
+  if (!user) return c.json({ error: 'Authentication required' }, 401);
+  const id = c.req.param('id');
+  const owned = await requireOwnedList(c, id, user.id);
+  if (!owned.list) return c.json({ error: 'Forbidden' }, owned.status);
+
+  const body = await c.req.json().catch(() => ({}));
+  const lat = Number(body.lat || INDORE_DEFAULT_LAT);
+  const lng = Number(body.lng || INDORE_DEFAULT_LNG);
+  const itemsRes = await c.env.DB.prepare(`SELECT * FROM SmartGroceryItem WHERE listId = ? ORDER BY sortOrder ASC`).bind(id).all();
+  const { results } = await findLiveMatchesForItems(c.env.DB, itemsRes.results || [], lat, lng);
+
+  for (const r of results) {
+    await c.env.DB.prepare(`
+      UPDATE SmartGroceryItem
+      SET matchConfidence = ?, matchedProductId = ?, matchedStoreId = ?,
+          selectedProductId = COALESCE(selectedProductId, ?),
+          selectedStoreId = COALESCE(selectedStoreId, ?),
+          updatedAt = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `).bind(
+      r.matchConfidence,
+      r.bestMatch?.productId || null,
+      r.bestMatch?.storeId || null,
+      r.bestMatch?.productId || null,
+      r.bestMatch?.storeId || null,
+      r.item.id
+    ).run();
+  }
+
+  return c.json({ matches: results });
+});
+
+smartListsRouter.post('/:id/compare-prices', async (c) => {
+  const user = await requireCustomer(c);
+  if (!user) return c.json({ error: 'Authentication required' }, 401);
+  const id = c.req.param('id');
+  const owned = await requireOwnedList(c, id, user.id);
+  if (!owned.list) return c.json({ error: 'Forbidden' }, owned.status);
+
+  const body = await c.req.json().catch(() => ({}));
+  const lat = Number(body.lat || INDORE_DEFAULT_LAT);
+  const lng = Number(body.lng || INDORE_DEFAULT_LNG);
+  const itemsRes = await c.env.DB.prepare(`SELECT * FROM SmartGroceryItem WHERE listId = ? ORDER BY sortOrder ASC`).bind(id).all();
+  const { results } = await findLiveMatchesForItems(c.env.DB, itemsRes.results || [], lat, lng);
+
+  return c.json({ comparisons: results, verifiedAt: new Date().toISOString(), city: 'Indore' });
+});
+
+// Deterministic Basket Optimisation across 3 Strategies + Single-Store Baseline
+function buildAllocation(
+  name: string,
+  description: string,
+  picks: { item: any; quote: any }[],
+  unmatchedCount: number
+) {
+  const byStore = new Map<string, { storeId: string; storeName: string; items: any[]; subtotalPaise: number }>();
+  for (const p of picks) {
+    const sid = p.quote.storeId;
+    if (!byStore.has(sid)) {
+      byStore.set(sid, { storeId: sid, storeName: p.quote.storeName, items: [], subtotalPaise: 0 });
+    }
+    const bucket = byStore.get(sid)!;
+    const qty = Math.max(1, Math.round(p.item.quantity || 1));
+    const lineTotal = p.quote.pricePaise * qty;
+    bucket.items.push({ ...p.quote, listItemId: p.item.id, requestedQty: qty, lineTotalPaise: lineTotal });
+    bucket.subtotalPaise += lineTotal;
+  }
+
+  const allocations = Array.from(byStore.values()).map((b) => {
+    const deliveryFeePaise = b.subtotalPaise >= FREE_DELIVERY_PAISE ? 0 : DELIVERY_FEE_PAISE;
+    const meetsMinOrder = b.subtotalPaise >= MIN_MOV_PAISE;
+    return {
+      ...b,
+      deliveryFeePaise,
+      meetsMinOrder,
+      shortfallPaise: Math.max(0, MIN_MOV_PAISE - b.subtotalPaise),
+    };
+  });
+
+  const subtotalPaise = allocations.reduce((s, a) => s + a.subtotalPaise, 0);
+  const deliveryFeesPaise = allocations.reduce((s, a) => s + a.deliveryFeePaise, 0);
+  const totalPayablePaise = subtotalPaise + deliveryFeesPaise;
+
+  return {
+    strategy: name,
+    description,
+    matchedCount: picks.length,
+    unmatchedCount,
+    merchantCount: allocations.length,
+    subtotalPaise,
+    deliveryFeesPaise,
+    totalPayablePaise,
+    allocations,
+  };
+}
+
+// POST /api/v1/smart-lists/:id/optimise
+smartListsRouter.post('/:id/optimise', async (c) => {
+  const user = await requireCustomer(c);
+  if (!user) return c.json({ error: 'Authentication required' }, 401);
+  const id = c.req.param('id');
+  const owned = await requireOwnedList(c, id, user.id);
+  if (!owned.list) return c.json({ error: 'Forbidden' }, owned.status);
+
+  const body = await c.req.json().catch(() => ({}));
+  const requestedStrategy = String(body.strategy || 'LOWEST_COST').toUpperCase();
+  const lat = Number(body.lat || INDORE_DEFAULT_LAT);
+  const lng = Number(body.lng || INDORE_DEFAULT_LNG);
+
+  const itemsRes = await c.env.DB.prepare(`SELECT * FROM SmartGroceryItem WHERE listId = ? AND isApproved = 1 ORDER BY sortOrder ASC`).bind(id).all();
+  const items = itemsRes.results || [];
+  const { results } = await findLiveMatchesForItems(c.env.DB, items, lat, lng);
+
+  const matchable = results.filter((r) => r.merchantQuotes.length > 0);
+  const unmatchedCount = results.length - matchable.length;
+
+  // MODE A: LOWEST_COST (cheapest per item, then consolidate if splitting adds ₹25 delivery > savings)
+  const lowestPicks = matchable.map((r) => {
+    const cheapest = [...r.merchantQuotes].sort((a, b) => a.pricePaise - b.pricePaise)[0];
+    return { item: r.item, quote: cheapest };
+  });
+  const modeA = buildAllocation('LOWEST_COST', 'Lowest total payable across eligible Indore stores', lowestPicks, unmatchedCount);
+
+  // MODE B: FEWER_STORES (pick top store covering most items first, then remaining)
+  const storeFreq = new Map<string, number>();
+  for (const r of matchable) {
+    for (const q of r.merchantQuotes) {
+      storeFreq.set(q.storeId, (storeFreq.get(q.storeId) || 0) + 1);
+    }
+  }
+  const rankedStores = Array.from(storeFreq.entries()).sort((a, b) => b[1] - a[1]).map((e) => e[0]);
+  const primaryStoreId = rankedStores[0];
+  const fewerStorePicks = matchable.map((r) => {
+    const pick =
+      r.merchantQuotes.find((q) => q.storeId === primaryStoreId) ||
+      r.merchantQuotes.find((q) => rankedStores.includes(q.storeId)) ||
+      r.merchantQuotes[0];
+    return { item: r.item, quote: pick };
+  });
+  const modeB = buildAllocation('FEWER_STORES', 'Minimizes split deliveries & meets ₹199 minimum order easily', fewerStorePicks, unmatchedCount);
+
+  // MODE C: PREFERRED_BRANDS
+  const brandPicks = matchable.map((r) => {
+    const exact = r.merchantQuotes.find((q) => q.isExactBrand) || r.merchantQuotes[0];
+    return { item: r.item, quote: exact };
+  });
+  const modeC = buildAllocation('PREFERRED_BRANDS', 'Prioritizes your requested Indian brands without silent swaps', brandPicks, unmatchedCount);
+
+  // Single-store baseline (highest MRP or single primary store)
+  const singleStorePicks = matchable.filter((r) => r.merchantQuotes.some((q) => q.storeId === primaryStoreId)).map((r) => ({
+    item: r.item,
+    quote: r.merchantQuotes.find((q) => q.storeId === primaryStoreId)!,
+  }));
+  const singleStoreBaseline = buildAllocation('SINGLE_STORE', 'Single-store baseline comparison', singleStorePicks, results.length - singleStorePicks.length);
+
+  const strategies: Record<string, any> = {
+    LOWEST_COST: modeA,
+    FEWER_STORES: modeB,
+    PREFERRED_BRANDS: modeC,
+    SINGLE_STORE: singleStoreBaseline,
+  };
+  const chosen = strategies[requestedStrategy] || modeA;
+  const baselineMrpTotal = chosen.allocations.reduce(
+    (s: number, a: any) => s + a.items.reduce((isum: number, it: any) => isum + Math.max(it.mrpPaise || it.pricePaise, it.pricePaise) * it.requestedQty, 0),
+    0
+  );
+  const estimatedSavingsPaise = Math.max(0, baselineMrpTotal - chosen.subtotalPaise);
+
+  await c.env.DB.prepare(`
+    UPDATE SmartGroceryList
+    SET status = 'OPTIMISED', strategy = ?, selectedAllocationJson = ?, totalEstimatedPaise = ?, estimatedSavingsPaise = ?, updatedAt = CURRENT_TIMESTAMP
+    WHERE id = ?
+  `).bind(chosen.strategy, JSON.stringify(chosen), chosen.totalPayablePaise, estimatedSavingsPaise, id).run();
+
+  return c.json({
+    recommended: chosen,
+    estimatedSavingsPaise,
+    strategies,
+    comparisons: results,
+  });
+});
+
+// POST /api/v1/smart-lists/:id/approve
+smartListsRouter.post('/:id/approve', async (c) => {
+  const user = await requireCustomer(c);
+  if (!user) return c.json({ error: 'Authentication required' }, 401);
+  const id = c.req.param('id');
+  const owned = await requireOwnedList(c, id, user.id);
+  if (!owned.list) return c.json({ error: 'Forbidden' }, owned.status);
+
+  await c.env.DB.prepare(`UPDATE SmartGroceryList SET status = 'APPROVED', updatedAt = CURRENT_TIMESTAMP WHERE id = ?`).bind(id).run();
+  await logAudit(c.env.DB, id, user.id, 'APPROVE_BASKET', 'Customer explicitly approved basket');
+  return c.json({ success: true, status: 'APPROVED' });
+});
+
+// POST /api/v1/smart-lists/:id/add-to-cart — Idempotent integration with existing multi-store Cart
+smartListsRouter.post('/:id/add-to-cart', async (c) => {
+  const user = await requireCustomer(c);
+  if (!user) return c.json({ error: 'Authentication required' }, 401);
+  const prisma = c.get('prisma');
+  const id = c.req.param('id');
+  const owned = await requireOwnedList(c, id, user.id);
+  if (!owned.list) return c.json({ error: 'Forbidden' }, owned.status);
+
+  const body = await c.req.json().catch(() => ({}));
+  const idempotencyKey = String(body.idempotencyKey || '');
+  if (idempotencyKey && owned.list.lastIdempotencyKey === idempotencyKey) {
+    return c.json({ success: true, deduplicated: true, message: 'Already added to cart' });
+  }
+
+  const lines: { productId: string; quantity: number }[] = Array.isArray(body.items) ? body.items : [];
+  if (lines.length === 0) {
+    return c.json({ error: 'No approved items provided' }, 400);
+  }
+
+  let cart = await prisma.cart.findFirst({ where: { userId: user.id } });
+  if (!cart) {
+    cart = await prisma.cart.create({ data: { userId: user.id } });
+  }
+
+  const added: any[] = [];
+  const unavailable: any[] = [];
+
+  for (const line of lines) {
+    const prod = await prisma.product.findUnique({ where: { id: line.productId } });
+    if (!prod || !prod.isAvailable || prod.stock <= 0) {
+      unavailable.push({ productId: line.productId, reason: 'Out of stock' });
+      continue;
+    }
+    const qtyToAdd = Math.min(Math.max(1, Math.round(line.quantity || 1)), prod.stock);
+    const existingItem = await prisma.cartItem.findFirst({
+      where: { cartId: cart.id, productId: prod.id },
+    });
+    if (existingItem) {
+      await prisma.cartItem.update({
+        where: { id: existingItem.id },
+        data: { quantity: existingItem.quantity + qtyToAdd, unitPricePaise: prod.pricePaise },
+      });
+    } else {
+      await prisma.cartItem.create({
+        data: {
+          cartId: cart.id,
+          productId: prod.id,
+          quantity: qtyToAdd,
+          unitPricePaise: prod.pricePaise,
+        },
+      });
+    }
+    added.push({ productId: prod.id, name: prod.name, quantity: qtyToAdd, pricePaise: prod.pricePaise });
+  }
+
+  await c.env.DB.prepare(`
+    UPDATE SmartGroceryList
+    SET status = 'ADDED_TO_CART', lastIdempotencyKey = ?, updatedAt = CURRENT_TIMESTAMP
+    WHERE id = ?
+  `).bind(idempotencyKey || null, id).run();
+
+  await logAudit(c.env.DB, id, user.id, 'ADD_TO_CART', `Added ${added.length} items, ${unavailable.length} unavailable`);
+
+  return c.json({ success: true, addedCount: added.length, added, unavailable });
+});

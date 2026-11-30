@@ -134,6 +134,14 @@ fun CustomerApp(viewModel: CustomerViewModel) {
                 HomeScreen(
                     viewModel = viewModel,
                     onNavigateToSearch = { navController.navigate("search") },
+                    onNavigateToCart = { navController.navigate("cart") },
+                    onNavigateToSmartList = { navController.navigate("smart-list") }
+                )
+            }
+            composable("smart-list") {
+                SmartGroceryScreen(
+                    viewModel = viewModel,
+                    onBack = { navController.popBackStack() },
                     onNavigateToCart = { navController.navigate("cart") }
                 )
             }

@@ -12,6 +12,7 @@ import { CartCheckoutDrawer } from './views/customer/CartCheckoutDrawer';
 import { CustomerCheckoutView } from './views/customer/CustomerCheckoutView';
 import { CustomerOrdersView } from './views/customer/CustomerOrdersView';
 import { OrderTrackingView } from './views/customer/OrderTrackingView';
+import { SmartGroceryListView } from './views/customer/SmartGroceryListView';
 import { AuthModal } from './views/auth/AuthModal';
 
 const MerchantDashboard = lazy(() => import('./views/merchant/MerchantDashboard').then((m) => ({ default: m.MerchantDashboard })));
@@ -77,7 +78,8 @@ function MainLayout() {
     }
     return 'marketplace';
   });
-  const [customerSubView, setCustomerSubView] = useState<'home' | 'household' | 'community'>('home');
+  const [customerSubView, setCustomerSubView] = useState<'home' | 'household' | 'community' | 'smart-list'>('home');
+  const [smartListInitialMode, setSmartListInitialMode] = useState<'upload' | 'camera' | 'pdf' | 'saved' | undefined>(undefined);
   const [isAIOpen, setIsAIOpen] = useState<boolean>(false);
 
   // Shop navigation
@@ -331,6 +333,12 @@ function MainLayout() {
           setCurrentTab('customer');
           setCustomerSubView('community');
         }}
+        openSmartList={() => {
+          setDiscoveryMode('shop');
+          setCurrentTab('customer');
+          setSmartListInitialMode('saved');
+          setCustomerSubView('smart-list');
+        }}
         onNavigateHome={() => navigateTo('/')}
         onNavigateAbout={() => navigateTo('/about-us')}
         onNavigateApps={() => navigateTo('/apps')}
@@ -400,6 +408,12 @@ function MainLayout() {
                     onBack={() => setCustomerSubView('home')}
                     openAuth={() => setIsAuthOpen(true)}
                   />
+                ) : customerSubView === 'smart-list' ? (
+                  <SmartGroceryListView
+                    onBack={() => setCustomerSubView('home')}
+                    openAuth={() => setIsAuthOpen(true)}
+                    initialMode={smartListInitialMode}
+                  />
                 ) : selectedStoreId ? (
                   <StorefrontView
                     storeId={selectedStoreId}
@@ -421,6 +435,10 @@ function MainLayout() {
                     onOpenPrescriptionUpload={() => {
                       setDiscoveryMode('pharmacy');
                       setPharmacyTab('upload');
+                    }}
+                    onOpenSmartList={(mode) => {
+                      setSmartListInitialMode(mode);
+                      setCustomerSubView('smart-list');
                     }}
                   />
                 )}

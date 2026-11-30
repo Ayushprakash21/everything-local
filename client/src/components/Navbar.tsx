@@ -67,6 +67,7 @@ interface NavbarProps {
   openAI?: () => void;
   openHousehold?: () => void;
   openCommunity?: () => void;
+  openSmartList?: () => void;
   onNavigateHome?: () => void;
   onNavigateAbout?: () => void;
   onNavigateApps?: () => void;
@@ -94,6 +95,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   openAI,
   openHousehold,
   openCommunity,
+  openSmartList,
   onNavigateHome,
   onNavigateAbout,
   onNavigateApps,
@@ -330,6 +332,14 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               <Clock className="w-3.5 h-3.5 text-slate-400" /><span>My Orders</span>
             </button>
+            {openSmartList && (
+              <button
+                onClick={() => navigate(() => openSmartList())}
+                className="w-full text-left px-3 py-2 hover:bg-emerald-50 rounded-xl flex items-center gap-2 text-emerald-800 font-semibold cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-emerald-600" /><span>Smart Grocery Lists</span>
+              </button>
+            )}
             <button
               onClick={() => navigate(() => { if (onNavigateAbout) onNavigateAbout(); })}
               className="w-full text-left px-3 py-2 hover:bg-slate-50 rounded-xl flex items-center gap-2 text-slate-700 cursor-pointer"

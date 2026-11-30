@@ -31,7 +31,8 @@ import com.ayushp0021.everythinglocal.core.models.Store
 fun HomeScreen(
     viewModel: CustomerViewModel,
     onNavigateToSearch: () -> Unit,
-    onNavigateToCart: () -> Unit
+    onNavigateToCart: () -> Unit,
+    onNavigateToSmartList: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
     var showLocationDialog by remember { mutableStateOf(false) }
@@ -235,6 +236,60 @@ fun HomeScreen(
                                 color = TextMuted,
                                 lineHeight = 15.sp
                             )
+                        }
+                    }
+                }
+            }
+            // Monthly Grocery List — AI Smart Basket Entry Point
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF064E3B)),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                        .clickable { onNavigateToSmartList() }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFF047857),
+                            modifier = Modifier.size(44.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = AmberPrimary, modifier = Modifier.size(22.dp))
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                "Monthly Grocery List",
+                                fontWeight = FontWeight.Black,
+                                fontSize = 14.sp,
+                                color = Color.White
+                            )
+                            Text(
+                                "Upload your grocery list. Compare local prices. Shop smarter.",
+                                fontSize = 11.sp,
+                                color = Color(0xFFA7F3D0),
+                                lineHeight = 14.sp
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = AmberPrimary
+                            ) {
+                                Text(
+                                    "Scan My Grocery List",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = TextDark,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
                         }
                     }
                 }

@@ -68,6 +68,7 @@ interface CustomerHomeProps {
   onNavigateToPharmacy?: () => void;
   onNavigateToFood?: () => void;
   onOpenPrescriptionUpload?: () => void;
+  onOpenSmartList?: (mode?: 'upload' | 'camera' | 'pdf' | 'saved') => void;
 }
 
 // 12 Exact Categories from User Specification
@@ -202,7 +203,8 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
   onOpenCategories,
   onNavigateToPharmacy,
   onNavigateToFood,
-  onOpenPrescriptionUpload
+  onOpenPrescriptionUpload,
+  onOpenSmartList
 }) => {
   const { coords, selectedLocation, serviceability, setIsLocationModalOpen } = useLocation();
 
@@ -638,6 +640,65 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
             >
               <span>Explore Pharmacy</span>
               <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* Monthly Grocery List — AI Smart Basket Entry Point */}
+      {onOpenSmartList && (
+        <section className="bg-gradient-to-r from-emerald-950 via-emerald-900 to-slate-900 rounded-3xl p-6 sm:p-7 text-white border border-emerald-700/80 shadow-md flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+          <div className="flex items-start gap-4">
+            <div className="w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center shrink-0 text-amber-300">
+              <Sparkles className="w-6 h-6" />
+            </div>
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-black uppercase tracking-wider bg-amber-400 text-slate-950 px-2.5 py-0.5 rounded-full">
+                  AI Smart Basket
+                </span>
+                <span className="text-xs text-emerald-200 font-bold">English &amp; Hindi Lists</span>
+              </div>
+              <h3 className="text-base sm:text-xl font-black text-white">
+                Monthly Grocery List
+              </h3>
+              <p className="text-xs text-emerald-100 max-w-xl">
+                Upload your grocery list. Compare local prices. Shop smarter.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto shrink-0">
+            <button
+              onClick={() => onOpenSmartList('upload')}
+              className="px-4 py-2.5 bg-amber-400 hover:bg-amber-300 active:scale-95 text-slate-950 font-black text-xs rounded-xl shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span>Scan My Grocery List</span>
+            </button>
+            <button
+              onClick={() => onOpenSmartList('camera')}
+              className="px-3.5 py-2.5 bg-white/10 hover:bg-white/20 text-white font-bold text-xs rounded-xl border border-white/20 transition cursor-pointer"
+            >
+              Take a Photo
+            </button>
+            <button
+              onClick={() => onOpenSmartList('gallery' as any)}
+              className="px-3.5 py-2.5 bg-white/10 hover:bg-white/20 text-white font-bold text-xs rounded-xl border border-white/20 transition cursor-pointer"
+            >
+              Gallery
+            </button>
+            <button
+              onClick={() => onOpenSmartList('pdf')}
+              className="px-3.5 py-2.5 bg-white/10 hover:bg-white/20 text-white font-bold text-xs rounded-xl border border-white/20 transition cursor-pointer"
+            >
+              Upload PDF
+            </button>
+            <button
+              onClick={() => onOpenSmartList('saved')}
+              className="px-3.5 py-2.5 bg-white/10 hover:bg-white/20 text-white font-bold text-xs rounded-xl border border-white/20 transition cursor-pointer"
+            >
+              View Previous Lists
             </button>
           </div>
         </section>

@@ -1,0 +1,188 @@
+import { test, expect } from '@playwright/test';
+
+const API_BASE = 'https://everything-local-api.everything-local.workers.dev/api';
+const WEB_BASE = 'https://everybazar.everything-local.workers.dev';
+
+test.describe('EveryBazaar AI Smart Grocery List', () => {
+  test('API: auth, upload validation, Hindi/mixed OCR extraction, unit normalization, matching, 3-mode optimisation & idempotent cart merge', async ({
+    request,
+  }) => {
+    // 1. Unauthenticated access must fail with 401
+    const unauth = await request.get(`${API_BASE}/v1/smart-lists`);
+    expect(unauth.status()).toBe(401);
+
+    // 2. Register a fresh customer for isolated test
+    const uniqueSuffix = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
+    const regRes = await request.post(`${API_BASE}/auth/register`, {
+      data: {
+        name: 'SmartList Tester',
+        email: `smartlist_${uniqueSuffix}@example.com`,
+        phone: `98${uniqueSuffix.slice(-8)}`,
+        password: 'TestPassword123!',
+      },
+    });
+    expect(regRes.status()).toBe(201);
+    const regJson = await regRes.json();
+    const token = regJson.token as string;
+    expect(token).toBeTruthy();
+
+    const headers = { Authorization: `Bearer ${token}` };
+
+    // 3. Create Smart Grocery List
+    const createRes = await request.post(`${API_BASE}/v1/smart-lists`, {
+      headers,
+      data: { title: 'Test Monthly List', monthlyBudgetPaise: 800000 },
+    });
+    expect(createRes.status()).toBe(201);
+    const { list } = await createRes.json();
+    expect(list.id).toBeTruthy();
+
+    // 4. Reject unsupported file upload (e.g. text/plain)
+    const badUpload = await request.post(`${API_BASE}/v1/smart-lists/${list.id}/uploads`, {
+      headers,
+      multipart: {
+        file: {
+          name: 'bad.txt',
+          mimeType: 'text/plain',
+          buffer: Buffer.from('not an image'),
+        },
+      },
+    });
+    expect(badUpload.status()).toBe(400);
+
+    // 5. Accept valid PNG upload (>= 512 bytes so blurry/empty check passes)
+    const pngHeader = Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]),
+      Buffer.alloc(600, 0x41),
+    ]);
+    const goodUpload = await request.post(`${API_BASE}/v1/smart-lists/${list.id}/uploads`, {
+      headers,
+      multipart: {
+        file: {
+          name: 'grocery-list.png',
+          mimeType: 'image/png',
+          buffer: pngHeader,
+        },
+      },
+    });
+    expect(goodUpload.status()).toBe(201);
+    const { upload } = await goodUpload.json();
+
+    // 6. Process printed + Hindi/mixed + ambiguous + duplicate lines
+    const procRes = await request.post(`${API_BASE}/v1/smart-lists/${list.id}/process`, {
+      headers,
+      data: {
+        uploadId: upload.id,
+        rawText: [
+          'Aashirvaad Atta 5 kg',
+          'Toor Dal 2kg',
+          'doodh 1 l',
+          'doodh 1 l', // duplicate should merge/deduplicate
+          'Amul Butter 500 g',
+          '1 dozen eggs',
+          '??? unreadable item',
+        ].join('\n'),
+      },
+    });
+    expect(procRes.status()).toBe(200);
+    const { items } = await procRes.json();
+    expect(items.length).toBeGreaterThanOrEqual(5);
+
+    const milkItems = items.filter((i: any) => i.productName.toLowerCase().includes('milk'));
+    expect(milkItems.length).toBe(1); // duplicate 'doodh 1 l' lines deduplicated
+    expect(milkItems[0].quantity).toBe(1);
+
+    const ambiguousItem = items.find((i: any) => Boolean(i.isAmbiguous));
+    expect(ambiguousItem).toBeTruthy();
+
+    // 7. Match products & compare live Indore prices
+    const matchRes = await request.post(`${API_BASE}/v1/smart-lists/${list.id}/match-products`, {
+      headers,
+      data: { lat: 22.7196, lng: 75.8577 },
+    });
+    expect(matchRes.status()).toBe(200);
+    const { matches } = await matchRes.json();
+    expect(matches.length).toBe(items.length);
+
+    const compRes = await request.post(`${API_BASE}/v1/smart-lists/${list.id}/compare-prices`, {
+      headers,
+      data: { lat: 22.7196, lng: 75.8577 },
+    });
+    expect(compRes.status()).toBe(200);
+    const compJson = await compRes.json();
+    expect(compJson.city).toBe('Indore');
+    expect(compJson.verifiedAt).toBeTruthy();
+
+    // 8. 3-mode basket optimisation
+    const optRes = await request.post(`${API_BASE}/v1/smart-lists/${list.id}/optimise`, {
+      headers,
+      data: { strategy: 'LOWEST_COST', lat: 22.7196, lng: 75.8577 },
+    });
+    expect(optRes.status()).toBe(200);
+    const optJson = await optRes.json();
+    expect(optJson.strategies.LOWEST_COST).toBeTruthy();
+    expect(optJson.strategies.FEWER_STORES).toBeTruthy();
+    expect(optJson.strategies.PREFERRED_BRANDS).toBeTruthy();
+    expect(optJson.strategies.SINGLE_STORE).toBeTruthy();
+
+    // Verify delivery fee rules (0 if >= 29900 paise, 2500 paise if < 29900)
+    for (const st of optJson.recommended.allocations) {
+      if (st.subtotalPaise >= 29900) {
+        expect(st.deliveryFeePaise).toBe(0);
+      } else {
+        expect(st.deliveryFeePaise).toBe(2500);
+      }
+      if (st.subtotalPaise < 19900) {
+        expect(st.meetsMinOrder).toBe(false);
+      }
+    }
+
+    // 9. Approve & Idempotent add-to-cart
+    const approveRes = await request.post(`${API_BASE}/v1/smart-lists/${list.id}/approve`, {
+      headers,
+    });
+    expect(approveRes.status()).toBe(200);
+
+    const cartItemsPayload = optJson.recommended.allocations.flatMap((st: any) =>
+      st.items.map((it: any) => ({ productId: it.productId, quantity: it.requestedQty || 1 }))
+    );
+
+    if (cartItemsPayload.length > 0) {
+      const idempotencyKey = `test-idem-${uniqueSuffix}`;
+      const add1 = await request.post(`${API_BASE}/v1/smart-lists/${list.id}/add-to-cart`, {
+        headers,
+        data: { idempotencyKey, items: cartItemsPayload },
+      });
+      expect(add1.status()).toBe(200);
+      const add1Json = await add1.json();
+      expect(add1Json.success).toBe(true);
+
+      // Repeat with same idempotencyKey -> deduplicated
+      const add2 = await request.post(`${API_BASE}/v1/smart-lists/${list.id}/add-to-cart`, {
+        headers,
+        data: { idempotencyKey, items: cartItemsPayload },
+      });
+      expect(add2.status()).toBe(200);
+      const add2Json = await add2.json();
+      expect(add2Json.deduplicated).toBe(true);
+    }
+  });
+
+  test('UI: Home Monthly Grocery List entry point navigates cleanly with zero console errors', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text());
+    });
+
+    await page.goto(WEB_BASE, { waitUntil: 'networkidle' });
+    await expect(page.getByText('Monthly Grocery List')).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole('button', { name: /Scan My Grocery List/i })).toBeVisible();
+
+    await page.getByRole('button', { name: /Scan My Grocery List/i }).click();
+    await expect(page.getByText('AI Smart Grocery List')).toBeVisible({ timeout: 10000 });
+    expect(errors).toEqual([]);
+  });
+});

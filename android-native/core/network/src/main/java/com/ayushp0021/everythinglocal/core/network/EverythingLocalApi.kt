@@ -236,4 +236,41 @@ interface EverythingLocalApi {
 
     @POST("wholesale/warehouses")
     suspend fun createWholesaleWarehouse(@Body body: Map<String, String>): WholesaleActionResponse
+
+    // --- AI Smart Grocery List Endpoints ---
+    @GET("v1/smart-lists")
+    suspend fun getSmartLists(): SmartListsResponse
+
+    @POST("v1/smart-lists")
+    suspend fun createSmartList(@Body body: SmartListCreateRequest): SmartListCreateResponse
+
+    @GET("v1/smart-lists/{id}")
+    suspend fun getSmartListDetail(@Path("id") id: String): SmartListDetailResponse
+
+    @POST("v1/smart-lists/{id}/process")
+    suspend fun processSmartList(
+        @Path("id") id: String,
+        @Body body: SmartListProcessRequest
+    ): SmartListProcessResponse
+
+    @POST("v1/smart-lists/{id}/match-products")
+    suspend fun matchSmartListProducts(
+        @Path("id") id: String,
+        @Body body: Map<String, Double>
+    ): SmartListMatchResponse
+
+    @POST("v1/smart-lists/{id}/optimise")
+    suspend fun optimiseSmartList(
+        @Path("id") id: String,
+        @Body body: Map<String, String>
+    ): SmartListOptimiseResponse
+
+    @POST("v1/smart-lists/{id}/approve")
+    suspend fun approveSmartList(@Path("id") id: String): Map<String, String>
+
+    @POST("v1/smart-lists/{id}/add-to-cart")
+    suspend fun addSmartListToCart(
+        @Path("id") id: String,
+        @Body body: SmartListAddToCartRequest
+    ): SmartListAddToCartResponse
 }
