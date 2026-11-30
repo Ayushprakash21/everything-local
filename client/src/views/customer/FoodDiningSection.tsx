@@ -18,6 +18,8 @@ import {
   Filter
 } from 'lucide-react';
 
+const R2_FOOD_BASE = 'https://everything-local-api.everything-local.workers.dev/media/public/demo-products/food-delivery-restaurants';
+
 interface FoodDiningSectionProps {
   lat?: number;
   lng?: number;

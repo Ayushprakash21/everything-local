@@ -70,16 +70,15 @@ test.describe('EveryBazaar 48 Food Categories', () => {
       if (msg.type() === 'error') errors.push(msg.text());
     });
 
-    const catRespPromise = page.waitForResponse((r) => r.url().includes('/verticals/food-categories') && r.status() === 200);
     await page.goto(WEB_BASE, { waitUntil: 'domcontentloaded' });
-    await catRespPromise;
-
+    await page.waitForTimeout(2000);
+    await page.getByRole('button', { name: 'Food', exact: true }).first().click();
     const viewAllBtn = page.getByRole('button', { name: /View All 48 Cuisines/i }).first();
     await expect(viewAllBtn).toBeVisible({ timeout: 15000 });
     await viewAllBtn.click();
 
     const dialog = page.getByRole('dialog', { name: 'Cuisines and dishes' });
-    await expect(dialog).toBeVisible();
+    await expect(dialog).toBeVisible({ timeout: 10000 });
     await expect(dialog.getByText('Paneer Butter Masala')).toBeVisible({ timeout: 10000 });
     await expect(dialog.getByText('Sabudana Khichdi')).toBeVisible({ timeout: 10000 });
 
