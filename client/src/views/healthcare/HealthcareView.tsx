@@ -21,6 +21,8 @@ import {
 
 interface HealthcareViewProps {
   onOpenAuth: () => void;
+  activeTab?: 'discover' | 'appointments' | 'provider';
+  onTabChange?: (tab: 'discover' | 'appointments' | 'provider') => void;
 }
 
 interface Speciality {
@@ -58,11 +60,16 @@ interface Doctor {
   distanceKm?: number;
 }
 
-export const HealthcareView: React.FC<HealthcareViewProps> = ({ onOpenAuth }) => {
+export const HealthcareView: React.FC<HealthcareViewProps> = ({ onOpenAuth, activeTab, onTabChange }) => {
   const { user } = useAuth();
   const { location } = useLocation();
 
-  const [tab, setTab] = useState<'discover' | 'appointments' | 'provider'>('discover');
+  const [internalTab, setInternalTab] = useState<'discover' | 'appointments' | 'provider'>('discover');
+  const tab = activeTab ?? internalTab;
+  const setTab = (t: 'discover' | 'appointments' | 'provider') => {
+    setInternalTab(t);
+    onTabChange?.(t);
+  };
   const [specialities, setSpecialities] = useState<Speciality[]>([]);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [selectedSpeciality, setSelectedSpeciality] = useState('');

@@ -76,6 +76,7 @@ export default function CustomerTabsLayout() {
         }}
       />
       {/* Hidden detail screens */}
+      <Tabs.Screen name="healthcare" options={{ href: null }} />
       <Tabs.Screen name="store/[id]" options={{ href: null }} />
       <Tabs.Screen name="checkout" options={{ href: null }} />
       <Tabs.Screen name="orders/index" options={{ href: null }} />

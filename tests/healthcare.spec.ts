@@ -98,8 +98,8 @@ test.describe('Healthcare API', () => {
 test.describe('Healthcare UI', () => {
   test('Website loads Healthcare section with Doctors nav button', async ({ page }) => {
     await page.goto('https://everybazar.everything-local.workers.dev');
-    // Doctors is a <button>, not a <link>
-    const doctorsBtn = page.getByRole('button', { name: /Doctors/i });
+    // Select the navbar button exactly
+    const doctorsBtn = page.getByRole('button', { name: 'Doctors', exact: true });
     await expect(doctorsBtn).toBeVisible({ timeout: 10000 });
     await doctorsBtn.click();
 
@@ -109,10 +109,43 @@ test.describe('Healthcare UI', () => {
 
   test('Healthcare section shows emergency guidance (108 / 112)', async ({ page }) => {
     await page.goto('https://everybazar.everything-local.workers.dev');
-    const doctorsBtn = page.getByRole('button', { name: /Doctors/i });
+    const doctorsBtn = page.getByRole('button', { name: 'Doctors', exact: true });
     await doctorsBtn.click();
     // Look for emergency numbers
     await expect(page.getByText(/108/).first()).toBeVisible({ timeout: 10000 });
     await expect(page.getByText(/112/).first()).toBeVisible({ timeout: 10000 });
+  });
+
+  test('Customer home displays Healthcare discovery card and navigates to Doctors', async ({ page }) => {
+    await page.goto('https://everybazar.everything-local.workers.dev');
+    // Ensure home view has the Healthcare feature card
+    const healthcareCard = page.getByText(/Book Verified Doctors & Clinics in Indore/i);
+    await expect(healthcareCard).toBeVisible({ timeout: 10000 });
+
+    const findDocsBtn = page.getByRole('button', { name: /Find Doctors/i }).first();
+    await expect(findDocsBtn).toBeVisible({ timeout: 10000 });
+    await findDocsBtn.click();
+
+    // Verify Healthcare view is displayed
+    await expect(page.getByText('Healthcare — Healthcare, closer to home.')).toBeVisible({ timeout: 10000 });
+  });
+
+  test('Mobile viewport shows Doctors in hamburger menu', async ({ page }) => {
+    // Set viewport to mobile size
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.goto('https://everybazar.everything-local.workers.dev');
+
+    // Open hamburger menu
+    const menuBtn = page.getByLabel('Open navigation menu');
+    await expect(menuBtn).toBeVisible({ timeout: 10000 });
+    await menuBtn.click();
+
+    // Verify Doctors button is present in menu
+    const doctorsMenuItem = page.getByRole('button', { name: /Doctors/i }).last();
+    await expect(doctorsMenuItem).toBeVisible({ timeout: 10000 });
+    await doctorsMenuItem.click();
+
+    // Verify Healthcare view is opened
+    await expect(page.getByText('Healthcare — Healthcare, closer to home.')).toBeVisible({ timeout: 10000 });
   });
 });

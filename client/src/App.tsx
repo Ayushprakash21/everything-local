@@ -101,6 +101,9 @@ function MainLayout() {
   // Pharmacy navigation
   const [pharmacyTab, setPharmacyTab] = useState<'explore' | 'upload' | 'prescriptions' | 'pharmacist'>('explore');
 
+  // Healthcare navigation
+  const [healthcareTab, setHealthcareTab] = useState<'discover' | 'appointments' | 'provider'>('discover');
+
   const {
     cart,
     itemCount: cartCount,
@@ -320,6 +323,8 @@ function MainLayout() {
         }}
         pharmacyTab={pharmacyTab}
         setPharmacyTab={(tab) => setPharmacyTab(tab)}
+        healthcareTab={healthcareTab}
+        setHealthcareTab={(tab) => setHealthcareTab(tab)}
         cartCount={cartCount}
         openCart={() => setIsCartOpen(true)}
         openAuth={() => setIsAuthOpen(true)}
@@ -396,7 +401,11 @@ function MainLayout() {
             {/* 1C. HEALTHCARE VERTICAL (DOCTOR APPOINTMENTS)        */}
             {/* ==================================================== */}
             {discoveryMode === 'healthcare' && (
-              <HealthcareView onOpenAuth={() => setIsAuthOpen(true)} />
+              <HealthcareView
+                onOpenAuth={() => setIsAuthOpen(true)}
+                activeTab={healthcareTab}
+                onTabChange={setHealthcareTab}
+              />
             )}
 
             {/* ==================================================== */}
@@ -438,6 +447,10 @@ function MainLayout() {
                     onNavigateToPharmacy={() => {
                       setDiscoveryMode('pharmacy');
                       setPharmacyTab('explore');
+                    }}
+                    onNavigateToHealthcare={() => {
+                      setDiscoveryMode('healthcare');
+                      setHealthcareTab('discover');
                     }}
                     onNavigateToFood={() => setDiscoveryMode('food')}
                     onOpenPrescriptionUpload={() => {

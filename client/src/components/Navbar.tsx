@@ -46,6 +46,7 @@ import {
   FileText,
   Info,
   UtensilsCrossed,
+  Stethoscope,
 } from 'lucide-react';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -59,6 +60,8 @@ interface NavbarProps {
   setServicesTab: (tab: 'explore' | 'bookings' | 'provider') => void;
   pharmacyTab?: 'explore' | 'upload' | 'prescriptions' | 'pharmacist';
   setPharmacyTab?: (tab: 'explore' | 'upload' | 'prescriptions' | 'pharmacist') => void;
+  healthcareTab?: 'discover' | 'appointments' | 'provider';
+  setHealthcareTab?: (tab: 'discover' | 'appointments' | 'provider') => void;
   cartCount: number;
   openCart: () => void;
   openAuth: () => void;
@@ -87,6 +90,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   setServicesTab,
   pharmacyTab = 'explore',
   setPharmacyTab,
+  healthcareTab = 'discover',
+  setHealthcareTab,
   cartCount,
   openCart,
   openAuth,
@@ -440,7 +445,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 { id: 'shop', label: 'Shop', icon: <ShoppingBag className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateHome) onNavigateHome(); setDiscoveryMode('shop'); setCurrentTab('customer'); } },
                 { id: 'food', label: 'Food', icon: <UtensilsCrossed className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateHome) onNavigateHome(); setDiscoveryMode('food'); } },
                 { id: 'pharmacy', label: 'Pharmacy', icon: <HeartPulse className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateHome) onNavigateHome(); setDiscoveryMode('pharmacy'); if (setPharmacyTab) setPharmacyTab('explore'); } },
-                { id: 'healthcare', label: 'Doctors', icon: <HeartPulse className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateHome) onNavigateHome(); setDiscoveryMode('healthcare'); } },
+                { id: 'healthcare', label: 'Doctors', icon: <Stethoscope className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateHome) onNavigateHome(); setDiscoveryMode('healthcare'); } },
                 { id: 'services', label: 'Services', icon: <Wrench className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateHome) onNavigateHome(); setDiscoveryMode('services'); setServicesTab('explore'); } },
                 { id: 'wholesale', label: 'Wholesale', icon: <Briefcase className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateWholesale) onNavigateWholesale(); else setDiscoveryMode('wholesale'); } },
               ] as const
@@ -546,6 +551,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       { id: 'shop' as const, label: 'Shop', icon: <ShoppingBag className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateHome) onNavigateHome(); setDiscoveryMode('shop'); setCurrentTab('customer'); } },
                       { id: 'food' as const, label: 'Food', icon: <UtensilsCrossed className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateHome) onNavigateHome(); setDiscoveryMode('food'); } },
                       { id: 'pharmacy' as const, label: 'Pharmacy', icon: <HeartPulse className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateHome) onNavigateHome(); setDiscoveryMode('pharmacy'); if (setPharmacyTab) setPharmacyTab('explore'); } },
+                      { id: 'healthcare' as const, label: 'Doctors', icon: <Stethoscope className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateHome) onNavigateHome(); setDiscoveryMode('healthcare'); } },
                       { id: 'services' as const, label: 'Services', icon: <Wrench className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateHome) onNavigateHome(); setDiscoveryMode('services'); setServicesTab('explore'); } },
                       { id: 'rider' as const, label: 'Delivery Partner', icon: <Bike className="w-4 h-4 shrink-0" />, action: () => { if (onNavigateHome) onNavigateHome(); setDiscoveryMode('rider'); } },
                     ].map(({ id, label, icon, action }) => (
@@ -715,6 +721,34 @@ export const Navbar: React.FC<NavbarProps> = ({
                     Pharmacist Console
                   </button>
                 )}
+              </div>
+            )}
+
+            {discoveryMode === 'healthcare' && (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setHealthcareTab && setHealthcareTab('discover')}
+                  className={`flex items-center gap-1 px-3 py-1 rounded-xl font-bold transition cursor-pointer ${
+                    healthcareTab === 'discover'
+                      ? 'bg-sky-700 text-white shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900 bg-white border border-slate-200'
+                  }`}
+                >
+                  <Stethoscope className="w-3 h-3" />
+                  <span>Find Doctors</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHealthcareTab && setHealthcareTab('appointments')}
+                  className={`flex items-center gap-1 px-3 py-1 rounded-xl font-bold transition cursor-pointer ${
+                    healthcareTab === 'appointments'
+                      ? 'bg-amber-400 text-slate-950 shadow-2xs'
+                      : 'text-slate-700 bg-white hover:bg-slate-100 border border-slate-200'
+                  }`}
+                >
+                  <span>My Appointments</span>
+                </button>
               </div>
             )}
 

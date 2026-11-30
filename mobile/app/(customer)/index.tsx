@@ -257,6 +257,60 @@ export default function CustomerHomeScreen() {
           ))}
         </ScrollView>
 
+        {/* Healthcare & Doctor Appointments Discovery Card */}
+        <TouchableOpacity
+          onPress={() => router.push('/(customer)/healthcare')}
+          style={{
+            marginHorizontal: 16,
+            marginTop: 14,
+            marginBottom: 6,
+            backgroundColor: '#0c2340',
+            borderRadius: 16,
+            padding: 14,
+            flexDirection: 'row',
+            alignItems: 'center',
+            borderWidth: 1,
+            borderColor: '#1e3a5f',
+          }}
+        >
+          <View
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: 12,
+              backgroundColor: 'rgba(2, 132, 199, 0.25)',
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginRight: 12,
+            }}
+          >
+            <Text style={{ fontSize: 22 }}>🩺</Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Text
+                style={{
+                  fontSize: 10,
+                  fontWeight: '900',
+                  color: '#38bdf8',
+                  textTransform: 'uppercase',
+                  letterSpacing: 0.5,
+                }}
+              >
+                Healthcare
+              </Text>
+              <Text style={{ fontSize: 10, color: '#94a3b8' }}>• Closer to home</Text>
+            </View>
+            <Text style={{ fontSize: 13, fontWeight: '800', color: '#ffffff', marginTop: 2 }}>
+              Book Verified Doctors in Indore
+            </Text>
+            <Text style={{ fontSize: 11, color: '#94a3b8', marginTop: 1 }}>
+              16 medical specialities • In-clinic & video consultations
+            </Text>
+          </View>
+          <Text style={{ fontSize: 16, color: '#38bdf8', marginLeft: 8 }}>➔</Text>
+        </TouchableOpacity>
+
         {/* Promo Indicators */}
         <View style={styles.indicatorRow}>
           {promoBanners.map((_, i) => (

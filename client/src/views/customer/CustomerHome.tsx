@@ -38,6 +38,7 @@ import {
   Milk,
   Coffee,
   HeartPulse,
+  Stethoscope,
   Upload,
   Sparkle,
   Home,
@@ -66,6 +67,7 @@ interface CustomerHomeProps {
   setSearchQuery?: (q: string) => void;
   onOpenCategories?: () => void;
   onNavigateToPharmacy?: () => void;
+  onNavigateToHealthcare?: () => void;
   onNavigateToFood?: () => void;
   onOpenPrescriptionUpload?: () => void;
   onOpenSmartList?: (mode?: 'upload' | 'camera' | 'pdf' | 'saved') => void;
@@ -202,6 +204,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
   setSearchQuery,
   onOpenCategories,
   onNavigateToPharmacy,
+  onNavigateToHealthcare,
   onNavigateToFood,
   onOpenPrescriptionUpload,
   onOpenSmartList
@@ -600,6 +603,42 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
         onSelectCategory={(cat) => setActiveCategory(cat)}
         selectedCategorySlug={activeCategory?.slug}
       />
+
+      {/* Healthcare & Doctor Appointments Feature Card */}
+      {onNavigateToHealthcare && (
+        <section className="bg-gradient-to-r from-sky-950 via-slate-900 to-indigo-950 rounded-3xl p-6 sm:p-7 text-white border border-sky-700/80 shadow-md flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+          <div className="flex items-start gap-4">
+            <div className="w-12 h-12 rounded-2xl bg-sky-500/20 border border-sky-400/30 flex items-center justify-center shrink-0 text-sky-300">
+              <Stethoscope className="w-6 h-6" />
+            </div>
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-black uppercase tracking-wider bg-sky-400 text-slate-950 px-2.5 py-0.5 rounded-full">
+                  Healthcare
+                </span>
+                <span className="text-xs text-sky-200 font-bold">Healthcare, closer to home</span>
+              </div>
+              <h3 className="text-base sm:text-xl font-black text-white">
+                Book Verified Doctors & Clinics in Indore
+              </h3>
+              <p className="text-xs text-sky-100 max-w-xl">
+                Discover verified specialists across 16 medical domains in Vijay Nagar, Palasia, Old Palasia & Bhanwarkuan. In-clinic and online consultations with real-time slot booking.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 w-full md:w-auto shrink-0">
+            <button
+              onClick={onNavigateToHealthcare}
+              className="flex-1 md:flex-none px-4 py-2.5 bg-sky-400 hover:bg-sky-300 active:scale-95 text-slate-950 font-black text-xs rounded-xl shadow-xs transition flex items-center justify-center gap-1.5"
+            >
+              <Stethoscope className="w-3.5 h-3.5" />
+              <span>Find Doctors</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </section>
+      )}
 
       {/* Prominent Pharmacy & Medical Prescription Feature Card */}
       {onNavigateToPharmacy && (
