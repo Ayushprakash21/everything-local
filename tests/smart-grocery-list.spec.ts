@@ -127,6 +127,17 @@ test.describe('EveryBazaar AI Smart Grocery List', () => {
     expect(matchRes.status()).toBe(200);
     const { matches } = await matchRes.json();
     expect(matches.length).toBe(items.length);
+    for (const m of matches) {
+      expect(['HIGH', 'MEDIUM', 'LOW']).toContain(m.confidenceTier);
+      expect(['IN_STOCK', 'OUT_OF_STOCK', 'NOT_FOUND']).toContain(m.availability);
+      expect(m.matchReason).toBeTruthy();
+      if (m.bestMatch && m.item.brand) {
+        expect(
+          m.bestMatch.brand.toLowerCase().includes(m.item.brand.toLowerCase()) ||
+            m.bestMatch.productName.toLowerCase().includes(m.item.brand.toLowerCase())
+        ).toBe(true);
+      }
+    }
 
     const compRes = await request.post(`${API_BASE}/v1/smart-lists/${list.id}/compare-prices`, {
       headers,
@@ -201,7 +212,7 @@ test.describe('EveryBazaar AI Smart Grocery List', () => {
       if (msg.type() === 'error') errors.push(msg.text());
     });
 
-    await page.goto(WEB_BASE, { waitUntil: 'networkidle' });
+    await page.goto(WEB_BASE, { waitUntil: 'domcontentloaded' });
     await expect(page.getByText('Monthly Grocery List')).toBeVisible({ timeout: 15000 });
     await expect(page.getByRole('button', { name: /Scan My Grocery List/i })).toBeVisible();
 

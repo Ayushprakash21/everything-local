@@ -597,25 +597,46 @@ async function findLiveMatchesForItems(db: any, items: any[], lat: number, lng: 
   const results = items.map((item: any) => {
     const terms = String(item.productName || '').toLowerCase().split(/\s+/).filter((t: string) => t.length > 2);
     const prefBrand = (item.brand || '').toLowerCase();
+    const itemNorm = normalizeUnit(Number(item.quantity || 1), String(item.unit || 'pack'));
 
     const scored = allProducts.map((p: any) => {
       const pName = String(p.name || '').toLowerCase();
       const pBrand = String(p.brand || '').toLowerCase();
-      let score = 0;
+      let termHits = 0;
       for (const t of terms) {
-        if (pName.includes(t)) score += 3;
+        if (pName.includes(t)) termHits += 1;
       }
-      if (prefBrand && (pBrand.includes(prefBrand) || pName.includes(prefBrand))) score += 4;
-      if (score === 0) return null;
+      const isExactBrand = Boolean(prefBrand && (pBrand.includes(prefBrand) || pName.includes(prefBrand)));
+      if (termHits === 0 && !isExactBrand) return null;
 
       const store: any = storeMap.get(p.storeId);
-      const packMatch = String(p.packageSize || p.name).match(/(\d+(?:\.\d+)?)\s*(kg|g|gm|l|ltr|ml|dozen|pcs|pack)/i);
+      const packMatch = String(p.packageSize || p.name).match(/(\d+(?:\.\d+)?)\s*(kg|g|gm|l|ltr|ml|dozen|pcs|pack|box|boxes)/i);
       let prodNormQty = 1;
+      let prodNormUnit = 'pack';
       if (packMatch) {
-        prodNormQty = normalizeUnit(parseFloat(packMatch[1]), packMatch[2]).normalizedQty;
+        const pn = normalizeUnit(parseFloat(packMatch[1]), packMatch[2]);
+        prodNormQty = pn.normalizedQty;
+        prodNormUnit = pn.normalizedUnit;
       }
+      const isExactPackSize = Math.abs(prodNormQty - itemNorm.normalizedQty) < 0.01 && prodNormUnit === itemNorm.normalizedUnit;
+      const isEquivalentUnit = prodNormUnit === itemNorm.normalizedUnit;
+      const isExactPhrase = pName.includes(String(item.productName || '').toLowerCase());
+
+      // Priority scoring: 1. Exact brand+product, 2. Variant/phrase, 3. Exact pack size, 4. Equivalent unit
+      let score = termHits * 3;
+      if (isExactBrand) score += 8;
+      if (isExactPhrase) score += 4;
+      if (isExactPackSize) score += 5;
+      else if (isEquivalentUnit) score += 2;
+
       const unitPricePaisePer100 = prodNormQty > 0 ? Math.round((p.pricePaise / prodNormQty) * 100) : p.pricePaise;
       const discountPct = p.mrpPaise > p.pricePaise ? Math.round(((p.mrpPaise - p.pricePaise) / p.mrpPaise) * 100) : 0;
+
+      const reasonParts: string[] = [];
+      if (isExactBrand) reasonParts.push('Exact brand');
+      if (termHits > 0) reasonParts.push('Product match');
+      if (isExactPackSize) reasonParts.push('Exact pack size');
+      else if (isEquivalentUnit) reasonParts.push('Equivalent unit');
 
       return {
         productId: p.id,
@@ -623,6 +644,7 @@ async function findLiveMatchesForItems(db: any, items: any[], lat: number, lng: 
         storeName: store?.name || 'Indore Store',
         productName: p.name,
         brand: p.brand || 'Local',
+        variant: p.packageSize || 'Standard',
         packageSize: p.packageSize || 'Standard',
         imageUrl: p.imageUrl,
         pricePaise: p.pricePaise,
@@ -634,7 +656,9 @@ async function findLiveMatchesForItems(db: any, items: any[], lat: number, lng: 
         deliveryEta: '15–20 min',
         verifiedAt: p.updatedAt || new Date().toISOString(),
         matchScore: score,
-        isExactBrand: Boolean(prefBrand && (pBrand.includes(prefBrand) || pName.includes(prefBrand))),
+        matchReason: reasonParts.join(' + ') || 'Catalogue candidate',
+        isExactBrand,
+        isExactPackSize,
       };
     }).filter(Boolean) as any[];
 
@@ -645,15 +669,32 @@ async function findLiveMatchesForItems(db: any, items: any[], lat: number, lng: 
     });
 
     const inStockQuotes = scored.filter((s) => s.inStock);
-    const bestExact = inStockQuotes[0] || null;
-    const alternatives = inStockQuotes.slice(1, 5);
-    const matchConfidence = bestExact ? Math.min(0.99, 0.55 + bestExact.matchScore * 0.08) : 0;
+    // Never silently replace a requested brand with another brand as bestMatch
+    const brandFiltered = prefBrand ? inStockQuotes.filter((s) => s.isExactBrand) : inStockQuotes;
+    const bestExact = brandFiltered[0] || null;
+    const alternatives = bestExact
+      ? inStockQuotes.filter((s) => s.productId !== bestExact.productId).slice(0, 4)
+      : inStockQuotes.slice(0, 4);
+
+    const matchConfidence = bestExact ? Math.min(0.99, 0.50 + bestExact.matchScore * 0.04) : 0;
+    const confidenceTier = matchConfidence >= 0.85 ? 'HIGH' : matchConfidence >= 0.65 ? 'MEDIUM' : 'LOW';
+    const matchReason = bestExact
+      ? bestExact.matchReason
+      : prefBrand && inStockQuotes.length > 0
+      ? `Requested brand "${item.brand}" unavailable — customer approval required for alternatives`
+      : scored.length > 0
+      ? 'Out of stock in eligible Indore stores'
+      : 'No matching catalogue product found';
+    const availability = bestExact ? 'IN_STOCK' : scored.length > 0 ? 'OUT_OF_STOCK' : 'NOT_FOUND';
 
     return {
       item,
       matchConfidence,
+      confidenceTier,
+      matchReason,
+      availability,
       bestMatch: bestExact,
-      merchantQuotes: inStockQuotes.slice(0, 6),
+      merchantQuotes: brandFiltered.slice(0, 6),
       alternatives,
     };
   });
