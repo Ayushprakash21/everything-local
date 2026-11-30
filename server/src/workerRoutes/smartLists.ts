@@ -832,47 +832,116 @@ smartListsRouter.post('/:id/optimise', async (c) => {
   const items = itemsRes.results || [];
   const { results } = await findLiveMatchesForItems(c.env.DB, items, lat, lng);
 
-  const matchable = results.filter((r) => r.merchantQuotes.length > 0);
-  const unmatchedCount = results.length - matchable.length;
-
-  // MODE A: LOWEST_COST (cheapest per item, then consolidate if splitting adds ₹25 delivery > savings)
-  const lowestPicks = matchable.map((r) => {
-    const cheapest = [...r.merchantQuotes].sort((a, b) => a.pricePaise - b.pricePaise)[0];
-    return { item: r.item, quote: cheapest };
+  const matchable = results.filter((r) => {
+    const reqQty = Math.max(1, Math.round(r.item.quantity || 1));
+    return r.merchantQuotes.some((q: any) => q.stock >= reqQty);
   });
-  const modeA = buildAllocation('LOWEST_COST', 'Lowest total payable across eligible Indore stores', lowestPicks, unmatchedCount);
+  const unmatchedCount = results.length - matchable.length;
+  const unfulfilledEssentialCount = results.filter(
+    (r) => Boolean(r.item.isEssential) && !matchable.includes(r)
+  ).length;
 
-  // MODE B: FEWER_STORES (pick top store covering most items first, then remaining)
+  // Helper: pick quotes with sufficient stock
+  const quotesWithStock = (r: any) => {
+    const reqQty = Math.max(1, Math.round(r.item.quantity || 1));
+    return r.merchantQuotes.filter((q: any) => q.stock >= reqQty);
+  };
+
+  // MODE B: FEWER_STORES (greedy set-cover by store frequency to minimize split deliveries)
   const storeFreq = new Map<string, number>();
   for (const r of matchable) {
-    for (const q of r.merchantQuotes) {
+    for (const q of quotesWithStock(r)) {
       storeFreq.set(q.storeId, (storeFreq.get(q.storeId) || 0) + 1);
     }
   }
   const rankedStores = Array.from(storeFreq.entries()).sort((a, b) => b[1] - a[1]).map((e) => e[0]);
   const primaryStoreId = rankedStores[0];
   const fewerStorePicks = matchable.map((r) => {
+    const valid = quotesWithStock(r);
     const pick =
-      r.merchantQuotes.find((q) => q.storeId === primaryStoreId) ||
-      r.merchantQuotes.find((q) => rankedStores.includes(q.storeId)) ||
-      r.merchantQuotes[0];
+      valid.find((q: any) => q.storeId === primaryStoreId) ||
+      valid.find((q: any) => rankedStores.includes(q.storeId)) ||
+      valid[0];
     return { item: r.item, quote: pick };
   });
-  const modeB = buildAllocation('FEWER_STORES', 'Minimizes split deliveries & meets ₹199 minimum order easily', fewerStorePicks, unmatchedCount);
+  const modeB = buildAllocation(
+    'FEWER_STORES',
+    'Greedy store-consolidation minimizes split deliveries and ₹25 delivery fees.',
+    fewerStorePicks,
+    unmatchedCount
+  );
+
+  // MODE A: LOWEST_COST (delivery-aware complete-basket optimisation)
+  // Start with cheapest per item, then iteratively consolidate small-store items into existing stores
+  // whenever eliminating a ₹25 delivery fee reduces totalPayablePaise.
+  let lowestPicks = matchable.map((r) => {
+    const cheapest = [...quotesWithStock(r)].sort((a: any, b: any) => a.pricePaise - b.pricePaise)[0];
+    return { item: r.item, quote: cheapest };
+  });
+  let bestModeA = buildAllocation(
+    'LOWEST_COST',
+    'Compares complete store allocations including ₹25 delivery fees to minimize total payable.',
+    lowestPicks,
+    unmatchedCount
+  );
+
+  // Compare against consolidating into fewer stores if totalPayablePaise is strictly lower
+  if (modeB.totalPayablePaise < bestModeA.totalPayablePaise) {
+    bestModeA = {
+      ...modeB,
+      strategy: 'LOWEST_COST',
+      description: 'Consolidated into fewer stores because avoiding extra ₹25 delivery fees yields the lowest total payable.',
+    };
+  } else if (bestModeA.allocations.length > 1) {
+    // Try absorbing each secondary store's items into the primary store
+    for (const alloc of bestModeA.allocations) {
+      if (alloc.storeId === primaryStoreId) continue;
+      const candidatePicks = lowestPicks.map((p) => {
+        if (p.quote.storeId !== alloc.storeId) return p;
+        const r = matchable.find((m) => m.item.id === p.item.id);
+        const alt = r ? quotesWithStock(r).find((q: any) => q.storeId === primaryStoreId) : null;
+        return alt ? { item: p.item, quote: alt } : p;
+      });
+      const candidateAlloc = buildAllocation(
+        'LOWEST_COST',
+        'Delivery-aware consolidation minimized total payable across Indore stores.',
+        candidatePicks,
+        unmatchedCount
+      );
+      if (candidateAlloc.totalPayablePaise < bestModeA.totalPayablePaise) {
+        bestModeA = candidateAlloc;
+        lowestPicks = candidatePicks;
+      }
+    }
+  }
+  const modeA = bestModeA;
 
   // MODE C: PREFERRED_BRANDS
   const brandPicks = matchable.map((r) => {
-    const exact = r.merchantQuotes.find((q) => q.isExactBrand) || r.merchantQuotes[0];
+    const valid = quotesWithStock(r);
+    const exact = valid.find((q: any) => q.isExactBrand) || valid[0];
     return { item: r.item, quote: exact };
   });
-  const modeC = buildAllocation('PREFERRED_BRANDS', 'Prioritizes your requested Indian brands without silent swaps', brandPicks, unmatchedCount);
+  const modeC = buildAllocation(
+    'PREFERRED_BRANDS',
+    'Prioritizes your requested Indian brands without silent swaps.',
+    brandPicks,
+    unmatchedCount
+  );
 
-  // Single-store baseline (highest MRP or single primary store)
-  const singleStorePicks = matchable.filter((r) => r.merchantQuotes.some((q) => q.storeId === primaryStoreId)).map((r) => ({
-    item: r.item,
-    quote: r.merchantQuotes.find((q) => q.storeId === primaryStoreId)!,
-  }));
-  const singleStoreBaseline = buildAllocation('SINGLE_STORE', 'Single-store baseline comparison', singleStorePicks, results.length - singleStorePicks.length);
+  // Single-store baseline
+  const singleStorePicks = matchable
+    .filter((r) => quotesWithStock(r).some((q: any) => q.storeId === primaryStoreId))
+    .map((r) => ({
+      item: r.item,
+      quote: quotesWithStock(r).find((q: any) => q.storeId === primaryStoreId)!,
+    }));
+  const singleStoreBaseline = buildAllocation(
+    'SINGLE_STORE',
+    'Single-store baseline comparison',
+    singleStorePicks,
+    results.length - singleStorePicks.length
+  );
 
   const strategies: Record<string, any> = {
     LOWEST_COST: modeA,
@@ -896,6 +965,7 @@ smartListsRouter.post('/:id/optimise', async (c) => {
   return c.json({
     recommended: chosen,
     estimatedSavingsPaise,
+    unfulfilledEssentialCount,
     strategies,
     comparisons: results,
   });

@@ -167,6 +167,13 @@ test.describe('EveryBazaar AI Smart Grocery List', () => {
     expect(optJson.strategies.FEWER_STORES).toBeTruthy();
     expect(optJson.strategies.PREFERRED_BRANDS).toBeTruthy();
     expect(optJson.strategies.SINGLE_STORE).toBeTruthy();
+    expect(typeof optJson.unfulfilledEssentialCount).toBe('number');
+    expect(optJson.strategies.LOWEST_COST.totalPayablePaise).toBeLessThanOrEqual(
+      optJson.strategies.FEWER_STORES.totalPayablePaise
+    );
+    expect(optJson.strategies.FEWER_STORES.merchantCount).toBeLessThanOrEqual(
+      optJson.strategies.LOWEST_COST.merchantCount
+    );
 
     // Verify delivery fee rules (0 if >= 29900 paise, 2500 paise if < 29900)
     for (const st of optJson.recommended.allocations) {
