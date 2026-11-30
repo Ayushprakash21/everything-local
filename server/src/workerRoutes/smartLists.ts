@@ -162,36 +162,46 @@ function parseLineToStructuredItem(rawLine: string): {
 async function runGeminiOcrIfConfigured(env: any, bytes: Uint8Array, mimeType: string): Promise<string | null> {
   const apiKey = env.GEMINI_API_KEY;
   if (!apiKey) return null;
-  try {
-    let binary = '';
-    const chunk = 8192;
-    for (let i = 0; i < bytes.length; i += chunk) {
-      binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
-    }
-    const b64 = btoa(binary);
-    const resp = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{
-            parts: [
-              {
-                text: 'Transcribe this Indian grocery list (English, Hindi, or mixed). Output one item per line in the format: "Product Name - Quantity Unit". If a word is illegible, mark it with "[?]". Do not invent items.'
-              },
-              { inline_data: { mime_type: mimeType, data: b64 } }
-            ]
-          }]
-        })
-      }
-    );
-    if (!resp.ok) return null;
-    const data: any = await resp.json();
-    return data?.candidates?.[0]?.content?.parts?.[0]?.text || null;
-  } catch {
-    return null;
+  let binary = '';
+  const chunk = 8192;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
   }
+  const b64 = btoa(binary);
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const resp = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: AbortSignal.timeout(15000),
+          body: JSON.stringify({
+            contents: [{
+              parts: [
+                {
+                  text: 'Transcribe this Indian grocery list (English, Hindi, or mixed). Output one item per line in the format: "Product Name - Quantity Unit". If a word is illegible, mark it with "[?]". Do not invent items.'
+                },
+                { inline_data: { mime_type: mimeType, data: b64 } }
+              ]
+            }]
+          })
+        }
+      );
+      if (resp.ok) {
+        const data: any = await resp.json();
+        return data?.candidates?.[0]?.content?.parts?.[0]?.text || null;
+      }
+      if (resp.status < 500) return null;
+    } catch (err) {
+      if (attempt === 1) {
+        console.warn('Gemini OCR failed after retry:', err);
+        return null;
+      }
+    }
+  }
+  return null;
 }
 
 // GET /api/v1/smart-lists — List saved lists + Budget Guardian stats
@@ -370,6 +380,25 @@ smartListsRouter.get('/:id/uploads/:uploadId/file', async (c) => {
   return new Response(obj.body, { headers });
 });
 
+// DELETE /api/v1/smart-lists/:id/uploads/:uploadId — Delete individual uploaded file
+smartListsRouter.delete('/:id/uploads/:uploadId', async (c) => {
+  const user = await requireCustomer(c);
+  if (!user) return c.json({ error: 'Authentication required' }, 401);
+  const id = c.req.param('id');
+  const uploadId = c.req.param('uploadId');
+  const owned = await requireOwnedList(c, id, user.id);
+  if (!owned.list) return c.json({ error: 'Forbidden' }, owned.status);
+
+  const up = await c.env.DB.prepare(`SELECT r2Key FROM SmartGroceryUpload WHERE id = ? AND listId = ?`).bind(uploadId, id).first();
+  if (!up) return c.json({ error: 'Upload not found' }, 404);
+  if (c.env.MEDIA_BUCKET && up.r2Key) {
+    await c.env.MEDIA_BUCKET.delete(up.r2Key).catch(() => {});
+  }
+  await c.env.DB.prepare(`DELETE FROM SmartGroceryUpload WHERE id = ? AND listId = ?`).bind(uploadId, id).run();
+  await logAudit(c.env.DB, id, user.id, 'DELETE_UPLOAD', uploadId);
+  return c.json({ success: true });
+});
+
 // POST /api/v1/smart-lists/:id/process — OCR + Structured Extraction
 smartListsRouter.post('/:id/process', async (c) => {
   const user = await requireCustomer(c);
@@ -405,9 +434,10 @@ smartListsRouter.post('/:id/process', async (c) => {
   }
 
   const lines = rawText.split(/\r?\n|;/).map((l) => l.trim()).filter((l) => l.length > 0);
-  // Deduplicate identical normalized product lines
+  // Deduplicate identical normalized product lines while counting duplicates
   const seenKeys = new Set<string>();
   const insertedItems: any[] = [];
+  let duplicatesRemoved = 0;
 
   await c.env.DB.prepare(`DELETE FROM SmartGroceryItem WHERE listId = ?`).bind(id).run();
 
@@ -415,7 +445,10 @@ smartListsRouter.post('/:id/process', async (c) => {
   for (const line of lines) {
     const parsed = parseLineToStructuredItem(line);
     const dedupKey = `${parsed.productName.toLowerCase()}|${parsed.normalizedUnit}`;
-    if (seenKeys.has(dedupKey)) continue;
+    if (seenKeys.has(dedupKey)) {
+      duplicatesRemoved += 1;
+      continue;
+    }
     seenKeys.add(dedupKey);
     orderIdx += 1;
     const itemId = `sgi-${Date.now()}-${orderIdx}-${Math.random().toString(36).slice(2, 5)}`;
@@ -435,8 +468,21 @@ smartListsRouter.post('/:id/process', async (c) => {
   }
 
   await c.env.DB.prepare(`UPDATE SmartGroceryList SET status = 'EXTRACTED', updatedAt = CURRENT_TIMESTAMP WHERE id = ?`).bind(id).run();
-  await logAudit(c.env.DB, id, user.id, 'EXTRACT_ITEMS', `${insertedItems.length} items extracted`);
-  return c.json({ items: insertedItems });
+  await logAudit(c.env.DB, id, user.id, 'EXTRACT_ITEMS', `${insertedItems.length} items extracted (${duplicatesRemoved} duplicates merged)`);
+  return c.json({
+    items: insertedItems,
+    duplicatesRemoved,
+    structuredSchema: {
+      items: insertedItems.map((it) => ({
+        product_name: it.productName,
+        brand: it.brand ?? null,
+        quantity: it.quantity,
+        unit: it.unit,
+        confidence: it.ocrConfidence,
+        needs_confirmation: Boolean(it.isAmbiguous),
+      })),
+    },
+  });
 });
 
 // GET /api/v1/smart-lists/:id/extraction

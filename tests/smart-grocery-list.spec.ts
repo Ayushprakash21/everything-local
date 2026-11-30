@@ -50,7 +50,7 @@ test.describe('EveryBazaar AI Smart Grocery List', () => {
     });
     expect(badUpload.status()).toBe(400);
 
-    // 5. Accept valid PNG upload (>= 512 bytes so blurry/empty check passes)
+    // 5. Accept valid PNG upload (>= 512 bytes) and verify LOW_RESOLUTION flagging (<8KB) + multi-page PDF + deletion
     const pngHeader = Buffer.concat([
       Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]),
       Buffer.alloc(600, 0x41),
@@ -67,17 +67,34 @@ test.describe('EveryBazaar AI Smart Grocery List', () => {
     });
     expect(goodUpload.status()).toBe(201);
     const { upload } = await goodUpload.json();
+    expect(upload.qualityStatus).toBe('LOW_RESOLUTION');
 
-    // 6. Process printed + Hindi/mixed + ambiguous + duplicate lines
+    const pdfUpload = await request.post(`${API_BASE}/v1/smart-lists/${list.id}/uploads`, {
+      headers,
+      multipart: {
+        pageCount: '3',
+        file: {
+          name: 'monthly-list.pdf',
+          mimeType: 'application/pdf',
+          buffer: Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(1024, 0x20)]),
+        },
+      },
+    });
+    expect(pdfUpload.status()).toBe(201);
+    const { upload: pdfUp } = await pdfUpload.json();
+    const delUpload = await request.delete(`${API_BASE}/v1/smart-lists/${list.id}/uploads/${pdfUp.id}`, { headers });
+    expect(delUpload.status()).toBe(200);
+
+    // 6. Process printed + Hindi/mixed + written price + ambiguous + duplicate lines
     const procRes = await request.post(`${API_BASE}/v1/smart-lists/${list.id}/process`, {
       headers,
       data: {
         uploadId: upload.id,
         rawText: [
-          'Aashirvaad Atta 5 kg',
+          'Aashirvaad Atta 5 kg ₹240',
           'Toor Dal 2kg',
           'doodh 1 l',
-          'doodh 1 l', // duplicate should merge/deduplicate
+          'doodh 1 l', // duplicate should deduplicate
           'Amul Butter 500 g',
           '1 dozen eggs',
           '??? unreadable item',
@@ -85,8 +102,15 @@ test.describe('EveryBazaar AI Smart Grocery List', () => {
       },
     });
     expect(procRes.status()).toBe(200);
-    const { items } = await procRes.json();
+    const { items, duplicatesRemoved, structuredSchema } = await procRes.json();
     expect(items.length).toBeGreaterThanOrEqual(5);
+    expect(duplicatesRemoved).toBeGreaterThanOrEqual(1);
+    expect(structuredSchema.items.length).toBe(items.length);
+    expect(structuredSchema.items[0]).toHaveProperty('product_name');
+    expect(structuredSchema.items[0]).toHaveProperty('needs_confirmation');
+
+    const attaItem = items.find((i: any) => i.productName.toLowerCase().includes('atta'));
+    expect(attaItem?.writtenPricePaise).toBe(24000);
 
     const milkItems = items.filter((i: any) => i.productName.toLowerCase().includes('milk'));
     expect(milkItems.length).toBe(1); // duplicate 'doodh 1 l' lines deduplicated
