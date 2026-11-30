@@ -258,3 +258,106 @@ adminConsoleRouter.get('/audit-logs', async (c) => {
   const res = await c.env.DB.prepare(`SELECT * FROM AdminAuditLog ORDER BY createdAt DESC LIMIT 100`).all();
   return c.json({ logs: res.results || [] });
 });
+
+// ==============================================================================
+// FOOD CATEGORIES MANAGEMENT (48 CUISINES & DISHES)
+// ==============================================================================
+adminConsoleRouter.get('/food-categories', async (c) => {
+  const user = await requireRole(c, 'CATALOG_ADMIN') || await requireRole(c, 'OPERATIONS_ADMIN') || await requireRole(c, 'SUPER_ADMIN');
+  if (!user) return c.json({ error: 'Admin access required' }, 403);
+  const res = await c.env.DB.prepare(`SELECT * FROM FoodCategory ORDER BY displayOrder ASC, name ASC`).all();
+  return c.json({ categories: res.results || [] });
+});
+
+adminConsoleRouter.post('/food-categories', async (c) => {
+  const user = await requireRole(c, 'CATALOG_ADMIN') || await requireRole(c, 'OPERATIONS_ADMIN') || await requireRole(c, 'SUPER_ADMIN');
+  if (!user) return c.json({ error: 'Admin access required' }, 403);
+  const body = await c.req.json();
+  const name = String(body.name || '').trim();
+  if (!name) return c.json({ error: 'name is required' }, 400);
+  const slug = String(body.slug || name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''));
+  const id = `fc-${slug}`;
+  const imageUrl = String(body.imageUrl || `https://everything-local-api.everything-local.workers.dev/media/public/food-categories/${slug}.png`);
+  const keywords = String(body.keywords || name.toLowerCase());
+  const isVeg = body.isVeg === false ? 0 : 1;
+  const displayOrder = Number(body.displayOrder || 99);
+  const isActive = body.isActive === false ? 0 : 1;
+
+  await c.env.DB.prepare(`
+    INSERT INTO FoodCategory (id, name, slug, imageUrl, keywords, isVeg, displayOrder, isActive)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `).bind(id, name, slug, imageUrl, keywords, isVeg, displayOrder, isActive).run();
+  await logAdminAction(c.env.DB, user, 'CREATE_FOOD_CATEGORY', 'FoodCategory', id, name);
+  const created = await c.env.DB.prepare(`SELECT * FROM FoodCategory WHERE id = ?`).bind(id).first();
+  return c.json({ category: created }, 201);
+});
+
+adminConsoleRouter.patch('/food-categories/:id', async (c) => {
+  const user = await requireRole(c, 'CATALOG_ADMIN') || await requireRole(c, 'OPERATIONS_ADMIN') || await requireRole(c, 'SUPER_ADMIN');
+  if (!user) return c.json({ error: 'Admin access required' }, 403);
+  const id = c.req.param('id');
+  const existing: any = await c.env.DB.prepare(`SELECT * FROM FoodCategory WHERE id = ?`).bind(id).first();
+  if (!existing) return c.json({ error: 'Food category not found' }, 404);
+
+  const body = await c.req.json();
+  const name = body.name !== undefined ? String(body.name).trim() : existing.name;
+  const imageUrl = body.imageUrl !== undefined ? String(body.imageUrl).trim() : existing.imageUrl;
+  const keywords = body.keywords !== undefined ? String(body.keywords).trim() : existing.keywords;
+  const isVeg = body.isVeg !== undefined ? (body.isVeg ? 1 : 0) : existing.isVeg;
+  const displayOrder = body.displayOrder !== undefined ? Number(body.displayOrder) : existing.displayOrder;
+  const isActive = body.isActive !== undefined ? (body.isActive ? 1 : 0) : existing.isActive;
+
+  await c.env.DB.prepare(`
+    UPDATE FoodCategory
+    SET name = ?, imageUrl = ?, keywords = ?, isVeg = ?, displayOrder = ?, isActive = ?, updatedAt = CURRENT_TIMESTAMP
+    WHERE id = ?
+  `).bind(name, imageUrl, keywords, isVeg, displayOrder, isActive, id).run();
+  await logAdminAction(c.env.DB, user, 'UPDATE_FOOD_CATEGORY', 'FoodCategory', id, `name=${name},active=${isActive}`);
+  const updated = await c.env.DB.prepare(`SELECT * FROM FoodCategory WHERE id = ?`).bind(id).first();
+  return c.json({ category: updated });
+});
+
+adminConsoleRouter.delete('/food-categories/:id', async (c) => {
+  const user = await requireRole(c, 'CATALOG_ADMIN') || await requireRole(c, 'OPERATIONS_ADMIN') || await requireRole(c, 'SUPER_ADMIN');
+  if (!user) return c.json({ error: 'Admin access required' }, 403);
+  const id = c.req.param('id');
+  await c.env.DB.prepare(`DELETE FROM FoodCategoryDish WHERE categoryId = ?`).bind(id).run();
+  await c.env.DB.prepare(`DELETE FROM FoodCategory WHERE id = ?`).bind(id).run();
+  await logAdminAction(c.env.DB, user, 'DELETE_FOOD_CATEGORY', 'FoodCategory', id, '');
+  return c.json({ success: true });
+});
+
+adminConsoleRouter.post('/food-categories/:id/image', async (c) => {
+  const user = await requireRole(c, 'CATALOG_ADMIN') || await requireRole(c, 'OPERATIONS_ADMIN') || await requireRole(c, 'SUPER_ADMIN');
+  if (!user) return c.json({ error: 'Admin access required' }, 403);
+  const id = c.req.param('id');
+  const existing: any = await c.env.DB.prepare(`SELECT * FROM FoodCategory WHERE id = ?`).bind(id).first();
+  if (!existing) return c.json({ error: 'Food category not found' }, 404);
+
+  const formData = await c.req.formData();
+  const file = formData.get('file');
+  if (!file || typeof file === 'string') return c.json({ error: 'Image file is required' }, 400);
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const ext = file.type === 'image/webp' ? 'webp' : file.type === 'image/jpeg' ? 'jpg' : 'png';
+  const r2Key = `public/food-categories/${existing.slug}.${ext}`;
+  await c.env.MEDIA_BUCKET?.put(r2Key, bytes, { httpMetadata: { contentType: file.type } });
+  const imageUrl = `https://everything-local-api.everything-local.workers.dev/media/${r2Key}?v=${Date.now()}`;
+  await c.env.DB.prepare(`UPDATE FoodCategory SET imageUrl = ?, updatedAt = CURRENT_TIMESTAMP WHERE id = ?`)
+    .bind(imageUrl, id).run();
+  await logAdminAction(c.env.DB, user, 'UPLOAD_FOOD_CATEGORY_IMAGE', 'FoodCategory', id, r2Key);
+  return c.json({ imageUrl });
+});
+
+adminConsoleRouter.post('/food-categories/:id/dishes', async (c) => {
+  const user = await requireRole(c, 'CATALOG_ADMIN') || await requireRole(c, 'OPERATIONS_ADMIN') || await requireRole(c, 'SUPER_ADMIN');
+  if (!user) return c.json({ error: 'Admin access required' }, 403);
+  const id = c.req.param('id');
+  const body = await c.req.json();
+  const menuItemIds: string[] = Array.isArray(body.menuItemIds) ? body.menuItemIds : [];
+  await c.env.DB.prepare(`DELETE FROM FoodCategoryDish WHERE categoryId = ?`).bind(id).run();
+  for (const mid of menuItemIds) {
+    await c.env.DB.prepare(`INSERT OR IGNORE INTO FoodCategoryDish (id, categoryId, menuItemId) VALUES (?, ?, ?)`)
+      .bind(`fcd-${id}-${mid}`, id, mid).run();
+  }
+  return c.json({ success: true, count: menuItemIds.length });
+});

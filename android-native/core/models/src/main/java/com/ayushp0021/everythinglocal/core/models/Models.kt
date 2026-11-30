@@ -859,3 +859,74 @@ data class SmartListAddToCartResponse(
     val addedCount: Int = 0,
     val deduplicated: Boolean = false
 )
+
+// --- Food Categories & Dishes Models ---
+@Serializable
+data class FoodCategoryDto(
+    val id: String,
+    val name: String,
+    val slug: String,
+    val imageUrl: String,
+    val keywords: String = "",
+    val isVeg: Int = 1,
+    val displayOrder: Int = 0,
+    val isActive: Int = 1
+)
+
+@Serializable
+data class FoodCategoriesResponse(
+    val categories: List<FoodCategoryDto> = emptyList(),
+    val total: Int = 0,
+    val city: String = "Indore"
+)
+
+@Serializable
+data class FoodDishItemDto(
+    val id: String,
+    val restaurantId: String,
+    val storeId: String = "",
+    val storeName: String = "",
+    val name: String,
+    val description: String? = null,
+    val pricePaise: Int = 0,
+    val isVeg: Boolean = true,
+    val isJain: Boolean = false,
+    val prepMinutes: Int = 20,
+    val rating: Double = 4.5,
+    val imageUrl: String? = null
+)
+
+@Serializable
+data class FoodCategoryItemsResponse(
+    val category: FoodCategoryDto? = null,
+    val items: List<FoodDishItemDto> = emptyList(),
+    val city: String = "Indore"
+)
+
+// --- Smart Grocery Remembering, Autocomplete & Preferences Memory ---
+@Serializable
+data class SmartListAutocompleteDto(
+    val productId: String,
+    val name: String,
+    val brand: String? = null,
+    val packageSize: String? = null,
+    val pricePaise: Int = 0,
+    val storeName: String = ""
+)
+
+@Serializable
+data class SmartListAutocompleteResponse(
+    val suggestions: List<SmartListAutocompleteDto> = emptyList()
+)
+
+@Serializable
+data class SmartListPreferencesDto(
+    val preferredBrands: List<String> = emptyList(),
+    val vegOnly: Boolean = false,
+    val suggestionsEnabled: Boolean = true
+)
+
+@Serializable
+data class SmartListPreferencesResponse(
+    val preferences: SmartListPreferencesDto = SmartListPreferencesDto()
+)

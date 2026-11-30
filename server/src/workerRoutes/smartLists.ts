@@ -204,7 +204,93 @@ async function runGeminiOcrIfConfigured(env: any, bytes: Uint8Array, mimeType: s
   return null;
 }
 
-// GET /api/v1/smart-lists — List saved lists + Budget Guardian stats
+// GET /api/v1/smart-lists/autocomplete — Live catalogue suggestions (never invents products)
+smartListsRouter.get('/autocomplete', async (c) => {
+  const user = await requireCustomer(c);
+  if (!user) return c.json({ error: 'Authentication required' }, 401);
+  const q = String(c.req.query('q') || '').trim().toLowerCase();
+  if (q.length < 2) return c.json({ suggestions: [] });
+
+  const like = `%${q}%`;
+  const res = await c.env.DB.prepare(`
+    SELECT p.id as productId, p.name, p.brand, p.packageSize, p.pricePaise, p.stock, p.imageUrl,
+           s.id as storeId, s.name as storeName
+    FROM Product p
+    JOIN Store s ON p.storeId = s.id
+    WHERE p.isAvailable = 1 AND p.stock > 0 AND s.isOpen = 1 AND LOWER(s.city) = 'indore'
+      AND (LOWER(p.name) LIKE ? OR LOWER(COALESCE(p.brand, '')) LIKE ?)
+    ORDER BY p.pricePaise ASC
+    LIMIT 12
+  `).bind(like, like).all();
+
+  return c.json({ suggestions: res.results || [] });
+});
+
+// GET/PUT/DELETE /api/v1/smart-lists/preferences — Customer-approved Preferences Memory
+smartListsRouter.get('/preferences', async (c) => {
+  const user = await requireCustomer(c);
+  if (!user) return c.json({ error: 'Authentication required' }, 401);
+  const row: any = await c.env.DB.prepare(`SELECT * FROM SmartGroceryPreference WHERE userId = ?`).bind(user.id).first();
+  if (!row) {
+    return c.json({
+      preferences: {
+        preferredBrands: [],
+        preferredSizes: {},
+        regularQuantities: {},
+        preferredMerchants: [],
+        vegOnly: false,
+        suggestionsEnabled: true,
+      },
+    });
+  }
+  return c.json({
+    preferences: {
+      preferredBrands: JSON.parse(row.preferredBrandsJson || '[]'),
+      preferredSizes: JSON.parse(row.preferredSizesJson || '{}'),
+      regularQuantities: JSON.parse(row.regularQuantitiesJson || '{}'),
+      preferredMerchants: JSON.parse(row.preferredMerchantsJson || '[]'),
+      vegOnly: Boolean(row.vegOnly),
+      suggestionsEnabled: Boolean(row.suggestionsEnabled),
+      updatedAt: row.updatedAt,
+    },
+  });
+});
+
+smartListsRouter.put('/preferences', async (c) => {
+  const user = await requireCustomer(c);
+  if (!user) return c.json({ error: 'Authentication required' }, 401);
+  const body = await c.req.json().catch(() => ({}));
+  const preferredBrands = JSON.stringify(Array.isArray(body.preferredBrands) ? body.preferredBrands.slice(0, 20) : []);
+  const preferredSizes = JSON.stringify(body.preferredSizes && typeof body.preferredSizes === 'object' ? body.preferredSizes : {});
+  const regularQuantities = JSON.stringify(body.regularQuantities && typeof body.regularQuantities === 'object' ? body.regularQuantities : {});
+  const preferredMerchants = JSON.stringify(Array.isArray(body.preferredMerchants) ? body.preferredMerchants.slice(0, 15) : []);
+  const vegOnly = body.vegOnly ? 1 : 0;
+  const suggestionsEnabled = body.suggestionsEnabled === false ? 0 : 1;
+
+  await c.env.DB.prepare(`
+    INSERT INTO SmartGroceryPreference (userId, preferredBrandsJson, preferredSizesJson, regularQuantitiesJson, preferredMerchantsJson, vegOnly, suggestionsEnabled, updatedAt)
+    VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+    ON CONFLICT(userId) DO UPDATE SET
+      preferredBrandsJson = excluded.preferredBrandsJson,
+      preferredSizesJson = excluded.preferredSizesJson,
+      regularQuantitiesJson = excluded.regularQuantitiesJson,
+      preferredMerchantsJson = excluded.preferredMerchantsJson,
+      vegOnly = excluded.vegOnly,
+      suggestionsEnabled = excluded.suggestionsEnabled,
+      updatedAt = CURRENT_TIMESTAMP
+  `).bind(user.id, preferredBrands, preferredSizes, regularQuantities, preferredMerchants, vegOnly, suggestionsEnabled).run();
+
+  return c.json({ success: true });
+});
+
+smartListsRouter.delete('/preferences', async (c) => {
+  const user = await requireCustomer(c);
+  if (!user) return c.json({ error: 'Authentication required' }, 401);
+  await c.env.DB.prepare(`DELETE FROM SmartGroceryPreference WHERE userId = ?`).bind(user.id).run();
+  return c.json({ success: true });
+});
+
+// GET /api/v1/smart-lists — List saved lists + Budget Guardian + Reorder Suggestions
 smartListsRouter.get('/', async (c) => {
   const user = await requireCustomer(c);
   if (!user) return c.json({ error: 'Authentication required' }, 401);
@@ -276,8 +362,43 @@ smartListsRouter.get('/', async (c) => {
     }
   }
 
+  const prefRow: any = await db.prepare(`SELECT suggestionsEnabled FROM SmartGroceryPreference WHERE userId = ?`).bind(user.id).first();
+  const suggestionsEnabled = prefRow ? Boolean(prefRow.suggestionsEnabled) : true;
+
+  const reorderSuggestions: Array<{ type: string; message: string; sourceListId?: string }> = [];
+  if (suggestionsEnabled) {
+    if (lists.length > 0) {
+      reorderSuggestions.push({
+        type: 'MONTHLY_READY',
+        message: 'Your monthly grocery list is ready.',
+        sourceListId: lists[0].id,
+      });
+      reorderSuggestions.push({
+        type: 'REORDER_PREVIOUS',
+        message: `Reorder your previous shopping list (${lists[0].title}).`,
+        sourceListId: lists[0].id,
+      });
+    }
+    if (replenishmentRecommendations.length > 0) {
+      reorderSuggestions.push({
+        type: 'FREQUENT_ITEMS',
+        message: `Based on your purchase history, you may want to restock ${replenishmentRecommendations
+          .slice(0, 3)
+          .map((r) => r.productName)
+          .join(', ')}.`,
+      });
+    }
+    if (increases.length > 0 || decreases.length > 0) {
+      reorderSuggestions.push({
+        type: 'PRICE_MOVEMENT',
+        message: 'Some items from your previous list have changed in price.',
+      });
+    }
+  }
+
   return c.json({
     lists,
+    reorderSuggestions,
     budgetGuardian: {
       currentMonthSpendPaise: Number(spendRes?.currentMonthPaise || 0),
       previousMonthSpendPaise: Number(spendRes?.prevMonthPaise || 0),
@@ -291,6 +412,39 @@ smartListsRouter.get('/', async (c) => {
       },
     },
   });
+});
+
+// POST /api/v1/smart-lists/:id/duplicate — Server-side duplicate for cross-device sync
+smartListsRouter.post('/:id/duplicate', async (c) => {
+  const user = await requireCustomer(c);
+  if (!user) return c.json({ error: 'Authentication required' }, 401);
+  const id = c.req.param('id');
+  const owned = await requireOwnedList(c, id, user.id);
+  if (!owned.list) return c.json({ error: 'Forbidden or not found' }, owned.status);
+
+  const newId = `sgl-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const newTitle = `${owned.list.title} (Copy)`.slice(0, 80);
+  await c.env.DB.prepare(`
+    INSERT INTO SmartGroceryList (id, userId, title, status, monthlyBudgetPaise)
+    VALUES (?, ?, ?, 'EXTRACTED', ?)
+  `).bind(newId, user.id, newTitle, owned.list.monthlyBudgetPaise || 800000).run();
+
+  const srcItems = await c.env.DB.prepare(`SELECT * FROM SmartGroceryItem WHERE listId = ? ORDER BY sortOrder ASC`).bind(id).all();
+  for (const it of (srcItems.results || []) as any[]) {
+    const itemId = `sgi-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    await c.env.DB.prepare(`
+      INSERT INTO SmartGroceryItem (
+        id, listId, rawText, productName, brand, quantity, unit, normalizedQty, normalizedUnit,
+        packSize, isEssential, isApproved, sortOrder
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+    `).bind(
+      itemId, newId, it.rawText, it.productName, it.brand, it.quantity, it.unit,
+      it.normalizedQty, it.normalizedUnit, it.packSize, it.isEssential, it.sortOrder
+    ).run();
+  }
+  await logAudit(c.env.DB, newId, user.id, 'DUPLICATE_LIST', `Duplicated from ${id}`);
+  const created = await c.env.DB.prepare(`SELECT * FROM SmartGroceryList WHERE id = ?`).bind(newId).first();
+  return c.json({ list: created }, 201);
 });
 
 // POST /api/v1/smart-lists — Create a Smart Grocery List

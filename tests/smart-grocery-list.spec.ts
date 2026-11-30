@@ -345,6 +345,38 @@ test.describe('EveryBazaar AI Smart Grocery List', () => {
       data: { strategy: 'LOWEST_COST', lat: 22.7196, lng: 75.8577 },
     });
     expect(opt20.status()).toBe(200);
+
+    // 13. Remembering + Autocomplete + Preferences Memory + Server Duplicate
+    const acRes = await request.get(`${API_BASE}/v1/smart-lists/autocomplete?q=atta`, { headers });
+    expect(acRes.status()).toBe(200);
+    const acJson = await acRes.json();
+    expect(Array.isArray(acJson.suggestions)).toBe(true);
+
+    const putPref = await request.put(`${API_BASE}/v1/smart-lists/preferences`, {
+      headers,
+      data: { preferredBrands: ['Aashirvaad', 'Amul'], vegOnly: true, suggestionsEnabled: true },
+    });
+    expect(putPref.status()).toBe(200);
+
+    const getPref = await request.get(`${API_BASE}/v1/smart-lists/preferences`, { headers });
+    expect(getPref.status()).toBe(200);
+    const prefJson = await getPref.json();
+    expect(prefJson.preferences.preferredBrands).toContain('Aashirvaad');
+    expect(prefJson.preferences.vegOnly).toBe(true);
+
+    const dupRes = await request.post(`${API_BASE}/v1/smart-lists/${list20.id}/duplicate`, { headers });
+    expect(dupRes.status()).toBe(201);
+    const dupJson = await dupRes.json();
+    expect(dupJson.list.title).toContain('(Copy)');
+
+    const renameRes = await request.patch(`${API_BASE}/v1/smart-lists/${dupJson.list.id}`, {
+      headers,
+      data: { title: 'Monthly Grocery' },
+    });
+    expect(renameRes.status()).toBe(200);
+
+    const delPref = await request.delete(`${API_BASE}/v1/smart-lists/preferences`, { headers });
+    expect(delPref.status()).toBe(200);
   });
 
   test('UI: Home Monthly Grocery List entry point navigates cleanly with zero console errors', async ({

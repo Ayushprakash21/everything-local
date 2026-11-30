@@ -26,26 +26,15 @@ interface FoodDiningSectionProps {
   onOpenFullFoodPage?: () => void;
 }
 
-const R2_FOOD_BASE = 'https://everything-local-api.everything-local.workers.dev/media/public/demo-products/food-delivery-restaurants';
-const R2_BAKERY_BASE = 'https://everything-local-api.everything-local.workers.dev/media/public/demo-products/bakery-desserts';
-
-export const CUISINE_CARDS = [
-  { id: 'North Indian', label: 'North Indian', img: `${R2_FOOD_BASE}/food-delivery-restaurants-016-paneer-butter-masala.webp` },
-  { id: 'South Indian', label: 'South Indian', img: `${R2_FOOD_BASE}/food-delivery-restaurants-061-masala-dosa-sambar-edition-61.webp` },
-  { id: 'Chinese', label: 'Chinese', img: `${R2_FOOD_BASE}/food-delivery-restaurants-002-indori-poha-jalebi-combo.webp` },
-  { id: 'Italian', label: 'Italian', img: `${R2_FOOD_BASE}/food-delivery-restaurants-017-paneer-butter-masala.webp` },
-  { id: 'Pizza', label: 'Pizza', img: `${R2_FOOD_BASE}/food-delivery-restaurants-018-paneer-butter-masala.webp` },
-  { id: 'Burgers', label: 'Burgers', img: `${R2_FOOD_BASE}/food-delivery-restaurants-076-chole-bhature-plate-edition-76.webp` },
-  { id: 'Biryani', label: 'Biryani', img: `${R2_FOOD_BASE}/food-delivery-restaurants-046-hyderabadi-veg-biryani-edition-46.webp` },
-  { id: 'Street Food', label: 'Street Food', img: `${R2_FOOD_BASE}/food-delivery-restaurants-001-indori-poha-jalebi-combo.webp` },
-  { id: 'Chaat', label: 'Chaat', img: `${R2_FOOD_BASE}/food-delivery-restaurants-077-chole-bhature-plate-edition-77.webp` },
-  { id: 'Fast Food', label: 'Fast Food', img: `${R2_FOOD_BASE}/food-delivery-restaurants-003-indori-poha-jalebi-combo.webp` },
-  { id: 'Healthy Food', label: 'Healthy Food', img: `${R2_FOOD_BASE}/food-delivery-restaurants-031-dal-bafla-thali-edition-31.webp` },
-  { id: 'Pure Vegetarian', label: 'Pure Vegetarian', img: `${R2_FOOD_BASE}/food-delivery-restaurants-032-dal-bafla-thali-edition-32.webp` },
-  { id: 'Jain Food', label: 'Jain Food', img: `${R2_FOOD_BASE}/food-delivery-restaurants-033-dal-bafla-thali-edition-33.webp` },
-  { id: 'Non-Vegetarian', label: 'Non-Vegetarian', img: `${R2_FOOD_BASE}/food-delivery-restaurants-047-hyderabadi-veg-biryani-edition-47.webp` },
-  { id: 'Cafe & Coffee', label: 'Cafe & Coffee', img: `${R2_BAKERY_BASE}/bakery-desserts-010-butter-croissants-fresh-baked.webp` },
-];
+interface FoodCategory {
+  id: string;
+  name: string;
+  slug: string;
+  imageUrl: string;
+  keywords: string;
+  isVeg: number | boolean;
+  displayOrder: number;
+}
 
 const ADDON_OPTIONS = [
   { id: 'extra-butter', label: 'Extra Butter / Ghee', pricePaise: 2000 },
@@ -62,7 +51,13 @@ export const FoodDiningSection: React.FC<FoodDiningSectionProps> = ({
 }) => {
   const { user } = useAuth();
   const [restaurants, setRestaurants] = useState<any[]>([]);
+  const [foodCategories, setFoodCategories] = useState<FoodCategory[]>([]);
+  const [categoryItems, setCategoryItems] = useState<any[]>([]);
+  const [loadingCategoryItems, setLoadingCategoryItems] = useState(false);
+  const [isCategorySheetOpen, setIsCategorySheetOpen] = useState(false);
+  const [vegMode, setVegMode] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [selectedCategory, setSelectedCategory] = useState<FoodCategory | null>(null);
   const [selectedCuisine, setSelectedCuisine] = useState<string>('ALL');
   const [activeFilter, setActiveFilter] = useState<string>('Nearby');
   const [searchQuery, setSearchQuery] = useState('');
@@ -92,6 +87,49 @@ export const FoodDiningSection: React.FC<FoodDiningSectionProps> = ({
       mounted = false;
     };
   }, [lat, lng]);
+
+  useEffect(() => {
+    let mounted = true;
+    const params = new URLSearchParams();
+    if (vegMode) params.set('vegOnly', 'true');
+    request<{ categories: FoodCategory[] }>(`/verticals/food-categories?${params.toString()}`)
+      .then((res) => {
+        if (mounted) setFoodCategories(res.categories || []);
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, [vegMode]);
+
+  const handleSelectFoodCategory = async (cat: FoodCategory) => {
+    setSelectedCategory(cat);
+    setSelectedCuisine(cat.name);
+    setIsCategorySheetOpen(false);
+    setLoadingCategoryItems(true);
+    try {
+      const params = new URLSearchParams();
+      if (vegMode) params.set('vegOnly', 'true');
+      if (lat && lng) {
+        params.set('lat', String(lat));
+        params.set('lng', String(lng));
+      }
+      const res = await request<{ items: any[] }>(`/verticals/food-categories/${cat.slug}/items?${params.toString()}`);
+      setCategoryItems(res.items || []);
+    } catch {
+      setCategoryItems([]);
+    } finally {
+      setLoadingCategoryItems(false);
+    }
+  };
+
+  const visibleCategories = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return foodCategories;
+    return foodCategories.filter(
+      (c) => c.name.toLowerCase().includes(q) || c.keywords.toLowerCase().includes(q)
+    );
+  }, [foodCategories, searchQuery]);
 
   useEffect(() => {
     if (!user) return;
@@ -246,52 +284,238 @@ export const FoodDiningSection: React.FC<FoodDiningSectionProps> = ({
         </div>
       </div>
 
-      {/* Cuisine Discovery Cards (15 cuisines) */}
-      <div className="space-y-2.5">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-black uppercase tracking-wider text-slate-500">
-            Browse by Cuisine &amp; Cravings
-          </span>
-          {selectedCuisine !== 'ALL' && (
+      {/* Cuisines and Dishes Discovery + Veg Mode + 48-Category Dark Overlay Trigger */}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-3">
+            <span className="text-xs font-black uppercase tracking-wider text-slate-500">
+              Cuisines and Dishes ({visibleCategories.length})
+            </span>
             <button
               type="button"
-              onClick={() => setSelectedCuisine('ALL')}
-              className="text-xs font-bold text-orange-700 hover:underline cursor-pointer"
+              onClick={() => setVegMode((v) => !v)}
+              className={`px-3 py-1 rounded-full text-[11px] font-black border transition cursor-pointer inline-flex items-center gap-1.5 ${
+                vegMode
+                  ? 'bg-emerald-700 text-white border-emerald-700'
+                  : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-400'
+              }`}
+              aria-pressed={vegMode}
             >
-              Clear Cuisine ({selectedCuisine})
+              <Leaf className="w-3 h-3" />
+              <span>VEG MODE {vegMode ? 'ON' : 'OFF'}</span>
             </button>
-          )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            {selectedCategory && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedCategory(null);
+                  setSelectedCuisine('ALL');
+                  setCategoryItems([]);
+                }}
+                className="text-xs font-bold text-orange-700 hover:underline cursor-pointer"
+              >
+                Clear ({selectedCategory.name})
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setIsCategorySheetOpen(true)}
+              className="px-3.5 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-black cursor-pointer transition"
+            >
+              View All {foodCategories.length || 48} Cuisines &amp; Dishes
+            </button>
+          </div>
         </div>
-        <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-8 lg:grid-cols-15 gap-2.5">
-          {CUISINE_CARDS.map((c) => {
-            const active = selectedCuisine === c.id;
+
+        {/* Quick 12-item preview strip */}
+        <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-12 gap-2.5">
+          {visibleCategories.slice(0, 12).map((c) => {
+            const active = selectedCategory?.id === c.id;
             return (
               <button
                 key={c.id}
                 type="button"
-                onClick={() => setSelectedCuisine(active ? 'ALL' : c.id)}
+                onClick={() => handleSelectFoodCategory(c)}
                 className={`group flex flex-col items-center text-center p-1.5 rounded-2xl border transition cursor-pointer ${
                   active
                     ? 'bg-orange-50 border-orange-500 ring-2 ring-orange-300/60'
                     : 'bg-white border-slate-200/80 hover:border-orange-300'
                 }`}
               >
-                <div className="w-full aspect-square rounded-xl overflow-hidden bg-slate-100">
+                <div className="w-full aspect-square rounded-full overflow-hidden bg-zinc-900">
                   <img
-                    src={c.img}
-                    alt={c.label}
+                    src={c.imageUrl}
+                    alt={c.name}
                     loading="lazy"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                   />
                 </div>
                 <span className="mt-1.5 text-[10px] sm:text-[11px] font-bold text-slate-800 line-clamp-1">
-                  {c.label}
+                  {c.name}
                 </span>
               </button>
             );
           })}
         </div>
       </div>
+
+      {/* Selected Food Category Dish Listing */}
+      {selectedCategory && (
+        <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-4 shadow-xs">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <img
+                src={selectedCategory.imageUrl}
+                alt={selectedCategory.name}
+                className="w-11 h-11 rounded-full object-cover bg-zinc-900"
+              />
+              <div>
+                <h3 className="text-base font-black text-slate-900">{selectedCategory.name} in Indore</h3>
+                <p className="text-xs text-slate-500">
+                  {loadingCategoryItems ? 'Loading live restaurant dishes...' : `${categoryItems.length} dish${categoryItems.length === 1 ? '' : 'es'} from open Indore restaurants`}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedCategory(null);
+                setSelectedCuisine('ALL');
+                setCategoryItems([]);
+              }}
+              className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          {loadingCategoryItems ? (
+            <div className="py-6 text-center text-xs text-slate-500">Loading available dishes...</div>
+          ) : categoryItems.length === 0 ? (
+            <div className="py-8 text-center space-y-2 bg-slate-50 rounded-2xl border border-slate-200/70">
+              <p className="text-sm font-black text-slate-800">
+                No Indore restaurants currently serve {selectedCategory.name}{vegMode ? ' in Veg Mode' : ''}.
+              </p>
+              <p className="text-xs text-slate-500">
+                Try another dish category or explore nearby open restaurants below.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {categoryItems.map((dish) => (
+                <div
+                  key={dish.id}
+                  className="rounded-2xl border border-slate-200 p-3.5 flex items-center justify-between gap-3 bg-slate-50/70"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={`w-2.5 h-2.5 rounded-xs border ${
+                          dish.isVeg ? 'border-emerald-600 bg-emerald-600' : 'border-red-600 bg-red-600'
+                        }`}
+                      />
+                      <span className="text-sm font-black text-slate-900 truncate">{dish.name}</span>
+                    </div>
+                    <p className="text-[11px] font-semibold text-slate-600 truncate">
+                      {dish.storeName} • {dish.prepMinutes || 20} min • ★ {Number(dish.rating || 4.5).toFixed(1)}
+                    </p>
+                    <p className="text-xs font-black text-emerald-700">{formatPaise(dish.pricePaise)}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const rest = restaurants.find((r) => r.id === dish.restaurantId);
+                      if (rest) handleOpenRestaurant(rest);
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-black shrink-0 cursor-pointer"
+                  >
+                    Order
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Dark Charcoal "Cuisines and dishes" Bottom Sheet Overlay */}
+      {isCategorySheetOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-[2px] flex flex-col justify-end items-center animate-in fade-in duration-200"
+          onClick={() => setIsCategorySheetOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Cuisines and dishes"
+        >
+          {/* Floating circular X close button above the dark panel */}
+          <button
+            type="button"
+            onClick={() => setIsCategorySheetOpen(false)}
+            aria-label="Close cuisines and dishes"
+            className="mb-3 w-11 h-11 rounded-full bg-zinc-800/95 hover:bg-zinc-700 text-white border border-zinc-600 flex items-center justify-center shadow-lg cursor-pointer transition"
+          >
+            <X className="w-5 h-5" />
+          </button>
+
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-4xl max-h-[80vh] bg-[#161618] text-white rounded-t-3xl border-t border-zinc-800 flex flex-col overflow-hidden shadow-2xl"
+          >
+            <div className="px-5 pt-5 pb-3 flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800/80">
+              <h3 className="text-lg font-black tracking-tight text-white">Cuisines and dishes</h3>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search 48 dishes..."
+                  className="px-3 py-1.5 rounded-xl bg-zinc-900 border border-zinc-700 text-xs text-white placeholder:text-zinc-400 focus:outline-none focus:border-orange-400"
+                />
+                <button
+                  type="button"
+                  onClick={() => setVegMode((v) => !v)}
+                  className={`px-2.5 py-1.5 rounded-xl text-[11px] font-black border cursor-pointer ${
+                    vegMode ? 'bg-emerald-600 text-white border-emerald-500' : 'bg-zinc-900 text-zinc-300 border-zinc-700'
+                  }`}
+                >
+                  VEG
+                </button>
+              </div>
+            </div>
+
+            <div className="p-4 sm:p-5 overflow-y-auto grid grid-cols-4 sm:grid-cols-6 gap-x-3 gap-y-5">
+              {visibleCategories.map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => handleSelectFoodCategory(cat)}
+                  className="group flex flex-col items-center text-center cursor-pointer focus:outline-none"
+                >
+                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full overflow-hidden bg-zinc-800 ring-1 ring-zinc-700/70 group-hover:ring-orange-400 transition">
+                    <img
+                      src={cat.imageUrl}
+                      alt={cat.name}
+                      loading="lazy"
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                    />
+                  </div>
+                  <span className="mt-2 text-[11px] sm:text-xs font-semibold text-zinc-100 leading-tight line-clamp-2">
+                    {cat.name}
+                  </span>
+                </button>
+              ))}
+              {visibleCategories.length === 0 && (
+                <div className="col-span-full py-10 text-center text-xs text-zinc-400">
+                  No matching cuisines or dishes found.
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Restaurant Filters */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">

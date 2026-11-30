@@ -8,6 +8,7 @@ import { AdminMerchantOnboardingView } from './AdminMerchantOnboardingView';
 import { AdminDeliveryOperationsView } from './delivery/AdminDeliveryOperationsView';
 import { AdminProductImageryView } from './AdminProductImageryView';
 import { AdminCategoryManagementView } from './AdminCategoryManagementView';
+import { AdminFoodCategoriesView } from './AdminFoodCategoriesView';
 import { AdminCatalogueEnvironmentView } from './CatalogueEnvironmentView';
 import { AdminWholesaleView } from './AdminWholesaleView';
 import { AdminAppReleaseManagerView } from './AdminAppReleaseManagerView';
@@ -327,6 +328,7 @@ export const AdminDashboard: React.FC<{ openAuth: () => void }> = ({ openAuth })
 
       {/* SECTION: CATEGORY & AISLES SYSTEM */}
       {activeSection === 'categories' && <AdminCategoryManagementView />}
+      {activeSection === 'food_categories' && <AdminFoodCategoriesView />}
 
       {/* SECTION: DISPATCH CONTROL TOWER */}
       {(['control_tower', 'delivery_partners', 'delivery_assignments'].includes(activeSection)) && (

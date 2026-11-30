@@ -89,6 +89,17 @@ fun CustomerApp(viewModel: CustomerViewModel) {
                         )
                     )
                     NavigationBarItem(
+                        icon = { Icon(Icons.Default.Restaurant, contentDescription = "Food") },
+                        label = { Text("Food") },
+                        selected = currentRoute == "food",
+                        onClick = { navController.navigate("food") },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = ForestGreen,
+                            selectedTextColor = ForestGreen,
+                            indicatorColor = ForestGreenLight
+                        )
+                    )
+                    NavigationBarItem(
                         icon = { Icon(Icons.Default.Storefront, contentDescription = "Wholesale") },
                         label = { Text("Wholesale") },
                         selected = currentRoute == "wholesale",
@@ -144,6 +155,9 @@ fun CustomerApp(viewModel: CustomerViewModel) {
                     onBack = { navController.popBackStack() },
                     onNavigateToCart = { navController.navigate("cart") }
                 )
+            }
+            composable("food") {
+                FoodScreen(onBack = { navController.popBackStack() })
             }
             composable("search") {
                 SearchScreen(

@@ -134,6 +134,13 @@ fun SmartGroceryScreen(
         }
     }
 
+    val voiceLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val spoken = result.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (!spoken.isNullOrBlank()) {
+            rawText = if (rawText.isBlank()) spoken else "$rawText\n$spoken"
+        }
+    }
+
     fun loadList(id: String) {
         scope.launch {
             isLoading = true
@@ -405,6 +412,22 @@ fun SmartGroceryScreen(
                                 shape = RoundedCornerShape(12.dp)
                             ) {
                                 Text("PDF", fontSize = 11.sp)
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    val intent = android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                        putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                        putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
+                                        putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Speak grocery items & quantities")
+                                    }
+                                    try { voiceLauncher.launch(intent) } catch (_: Exception) {
+                                        errorMessage = "Voice recognition unavailable on this device."
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text("Voice", fontSize = 11.sp)
                             }
                         }
                         stagedFiles.forEach { sf ->

@@ -29,6 +29,9 @@ import {
   Image as ImageIcon,
   FolderOpen,
   RefreshCw,
+  Mic,
+  MicOff,
+  Settings,
 } from 'lucide-react';
 
 interface SmartGroceryListViewProps {
@@ -155,10 +158,23 @@ export const SmartGroceryListView: React.FC<SmartGroceryListViewProps> = ({
   const { refreshCart, setIsCartOpen } = useCart();
   const { location } = useLocation();
 
-  const [activeTab, setActiveTab] = useState<'workspace' | 'saved'>(
+  const [activeTab, setActiveTab] = useState<'workspace' | 'saved' | 'preferences'>(
     initialMode === 'saved' ? 'saved' : 'workspace'
   );
   const [lists, setLists] = useState<SmartListSummary[]>([]);
+  const [reorderSuggestions, setReorderSuggestions] = useState<Array<{ type: string; message: string; sourceListId?: string }>>([]);
+  const [preferences, setPreferences] = useState<{
+    preferredBrands: string[];
+    vegOnly: boolean;
+    suggestionsEnabled: boolean;
+  }>({ preferredBrands: [], vegOnly: false, suggestionsEnabled: true });
+  const [prefBrandInput, setPrefBrandInput] = useState('');
+  const [isListening, setIsListening] = useState(false);
+  const [autocompleteSuggestions, setAutocompleteSuggestions] = useState<
+    Array<{ productId: string; name: string; brand?: string | null; packageSize?: string | null; pricePaise: number; storeName: string }>
+  >([]);
+  const [renamingListId, setRenamingListId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState('');
   const [budgetStats, setBudgetStats] = useState<{
     currentMonthSpendPaise: number;
     previousMonthSpendPaise: number;
@@ -219,10 +235,16 @@ export const SmartGroceryListView: React.FC<SmartGroceryListViewProps> = ({
     try {
       const res = await request<{
         lists: SmartListSummary[];
+        reorderSuggestions?: Array<{ type: string; message: string; sourceListId?: string }>;
         budgetGuardian: typeof budgetStats;
       }>('/v1/smart-lists');
       setLists(res.lists || []);
+      setReorderSuggestions(res.reorderSuggestions || []);
       if (res.budgetGuardian) setBudgetStats(res.budgetGuardian);
+      try {
+        const prefRes = await request<{ preferences: typeof preferences }>('/v1/smart-lists/preferences');
+        if (prefRes.preferences) setPreferences(prefRes.preferences);
+      } catch {}
       if (res.lists?.length && !activeListId) {
         setActiveListId(res.lists[0].id);
       }
@@ -302,6 +324,48 @@ export const SmartGroceryListView: React.FC<SmartGroceryListViewProps> = ({
   useEffect(() => {
     if (activeListId) loadListDetail(activeListId);
   }, [activeListId, loadListDetail]);
+
+  useEffect(() => {
+    if (!user || newItemName.trim().length < 2) {
+      setAutocompleteSuggestions([]);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      try {
+        const res = await request<{ suggestions: typeof autocompleteSuggestions }>(
+          `/v1/smart-lists/autocomplete?q=${encodeURIComponent(newItemName.trim())}`
+        );
+        setAutocompleteSuggestions(res.suggestions || []);
+      } catch {
+        setAutocompleteSuggestions([]);
+      }
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [user, newItemName]);
+
+  const toggleVoiceInput = () => {
+    const SpeechRec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRec) {
+      setErrorMsg('Voice input is not supported in this browser. You can type or upload your grocery list.');
+      return;
+    }
+    const rec = new SpeechRec();
+    rec.lang = 'en-IN';
+    rec.interimResults = false;
+    setIsListening(true);
+    rec.onresult = (event: any) => {
+      const transcript = Array.from(event.results || [])
+        .map((r: any) => r[0]?.transcript || '')
+        .join('\n')
+        .trim();
+      if (transcript) {
+        setRawText((prev) => (prev ? `${prev}\n${transcript}` : transcript));
+      }
+    };
+    rec.onerror = () => setIsListening(false);
+    rec.onend = () => setIsListening(false);
+    rec.start();
+  };
 
   const ensureListCreated = async (): Promise<string> => {
     if (activeListId) return activeListId;
@@ -504,29 +568,23 @@ export const SmartGroceryListView: React.FC<SmartGroceryListViewProps> = ({
   };
 
   const handleDuplicateSavedList = async (sourceId: string) => {
-    const detail = await request<{ list: SmartListSummary; items: SmartListItem[] }>(`/v1/smart-lists/${sourceId}`);
-    const created = await request<{ list: SmartListSummary }>('/v1/smart-lists', {
+    const res = await request<{ list: SmartListSummary }>(`/v1/smart-lists/${sourceId}/duplicate`, {
       method: 'POST',
-      body: JSON.stringify({
-        title: `${detail.list.title} (Copy)`,
-        monthlyBudgetPaise: detail.list.monthlyBudgetPaise ?? 800000,
-      }),
     });
-    for (const it of detail.items || []) {
-      await request(`/v1/smart-lists/${created.list.id}/items`, {
-        method: 'POST',
-        body: JSON.stringify({
-          productName: it.productName,
-          brand: it.brand || undefined,
-          quantity: it.quantity,
-          unit: it.unit,
-          isEssential: Boolean(it.isEssential),
-        }),
-      });
-    }
     await loadLists();
-    setActiveListId(created.list.id);
+    setActiveListId(res.list.id);
     setActiveTab('workspace');
+  };
+
+  const handleRenameSavedList = async (id: string) => {
+    if (!renameDraft.trim()) return;
+    await request(`/v1/smart-lists/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ title: renameDraft.trim() }),
+    });
+    setRenamingListId(null);
+    setRenameDraft('');
+    await loadLists();
   };
 
   const handleDeleteSavedList = async (id: string) => {
@@ -636,12 +694,12 @@ export const SmartGroceryListView: React.FC<SmartGroceryListViewProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setActiveTab('workspace')}
             className={`px-3.5 py-2 rounded-xl text-xs font-black cursor-pointer ${
-              activeTab === 'workspace' ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-700'
+              activeTab === 'workspace' ? 'bg-[#0B1F3B] text-white' : 'bg-white border border-slate-200 text-slate-700'
             }`}
           >
             Current List
@@ -650,11 +708,21 @@ export const SmartGroceryListView: React.FC<SmartGroceryListViewProps> = ({
             type="button"
             onClick={() => setActiveTab('saved')}
             className={`px-3.5 py-2 rounded-xl text-xs font-black inline-flex items-center gap-1.5 cursor-pointer ${
-              activeTab === 'saved' ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-700'
+              activeTab === 'saved' ? 'bg-[#0B1F3B] text-white' : 'bg-white border border-slate-200 text-slate-700'
             }`}
           >
             <FolderOpen className="w-3.5 h-3.5" />
             <span>Saved Lists ({lists.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('preferences')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-black inline-flex items-center gap-1.5 cursor-pointer ${
+              activeTab === 'preferences' ? 'bg-[#0B1F3B] text-white' : 'bg-white border border-slate-200 text-slate-700'
+            }`}
+          >
+            <Settings className="w-3.5 h-3.5" />
+            <span>Memory</span>
           </button>
         </div>
       </div>
@@ -671,8 +739,110 @@ export const SmartGroceryListView: React.FC<SmartGroceryListViewProps> = ({
         </div>
       )}
 
-      {/* SCREEN 9 — SAVED LISTS */}
-      {activeTab === 'saved' ? (
+      {/* PREFERENCES MEMORY TAB */}
+      {activeTab === 'preferences' ? (
+        <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-4 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-black text-[#0B1F3B]">Customer Preferences Memory</h2>
+              <p className="text-xs text-slate-500">
+                Inspect, edit, disable, or delete your remembered brands and reorder suggestions.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={async () => {
+                await request('/v1/smart-lists/preferences', { method: 'DELETE' });
+                setPreferences({ preferredBrands: [], vegOnly: false, suggestionsEnabled: true });
+              }}
+              className="px-3 py-1.5 rounded-xl bg-red-50 text-red-700 border border-red-200 text-xs font-bold cursor-pointer"
+            >
+              Reset Memory
+            </button>
+          </div>
+
+          <div className="flex flex-wrap gap-4 text-xs">
+            <label className="flex items-center gap-2 font-bold text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={preferences.suggestionsEnabled}
+                onChange={async (e) => {
+                  const next = { ...preferences, suggestionsEnabled: e.target.checked };
+                  setPreferences(next);
+                  await request('/v1/smart-lists/preferences', { method: 'PUT', body: JSON.stringify(next) });
+                  await loadLists();
+                }}
+              />
+              <span>Enable Intelligent Reorder Suggestions</span>
+            </label>
+            <label className="flex items-center gap-2 font-bold text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={preferences.vegOnly}
+                onChange={async (e) => {
+                  const next = { ...preferences, vegOnly: e.target.checked };
+                  setPreferences(next);
+                  await request('/v1/smart-lists/preferences', { method: 'PUT', body: JSON.stringify(next) });
+                }}
+              />
+              <span>Vegetarian Preference</span>
+            </label>
+          </div>
+
+          <div className="space-y-2">
+            <p className="text-xs font-black text-slate-800">Preferred Brands</p>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                placeholder="Add preferred brand (e.g. Aashirvaad)"
+                value={prefBrandInput}
+                onChange={(e) => setPrefBrandInput(e.target.value)}
+                className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              />
+              <button
+                type="button"
+                onClick={async () => {
+                  if (!prefBrandInput.trim()) return;
+                  const next = {
+                    ...preferences,
+                    preferredBrands: Array.from(new Set([...preferences.preferredBrands, prefBrandInput.trim()])),
+                  };
+                  setPreferences(next);
+                  setPrefBrandInput('');
+                  await request('/v1/smart-lists/preferences', { method: 'PUT', body: JSON.stringify(next) });
+                }}
+                className="px-4 py-2 rounded-xl bg-[#10B981] text-white text-xs font-black cursor-pointer"
+              >
+                Save Brand
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {preferences.preferredBrands.map((b) => (
+                <span
+                  key={b}
+                  className="px-2.5 py-1 rounded-xl bg-[#F3F4F6] text-slate-800 text-xs font-bold inline-flex items-center gap-1.5"
+                >
+                  <span>{b}</span>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const next = {
+                        ...preferences,
+                        preferredBrands: preferences.preferredBrands.filter((x) => x !== b),
+                      };
+                      setPreferences(next);
+                      await request('/v1/smart-lists/preferences', { method: 'PUT', body: JSON.stringify(next) });
+                    }}
+                    className="text-slate-500 hover:text-red-600 cursor-pointer"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : activeTab === 'saved' ? (
         <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-4 shadow-xs">
           <div className="flex items-center justify-between">
             <div>
@@ -701,8 +871,25 @@ export const SmartGroceryListView: React.FC<SmartGroceryListViewProps> = ({
               {lists.map((l) => (
                 <div key={l.id} className="rounded-2xl border border-slate-200 p-4 bg-slate-50/70 space-y-3">
                   <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h3 className="text-sm font-black text-slate-900">{l.title}</h3>
+                    <div className="flex-1">
+                      {renamingListId === l.id ? (
+                        <div className="flex gap-1.5 mb-1">
+                          <input
+                            value={renameDraft}
+                            onChange={(e) => setRenameDraft(e.target.value)}
+                            className="flex-1 rounded-lg border border-slate-300 px-2 py-1 text-xs"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleRenameSavedList(l.id)}
+                            className="px-2.5 py-1 rounded-lg bg-[#10B981] text-white text-[11px] font-black cursor-pointer"
+                          >
+                            Save
+                          </button>
+                        </div>
+                      ) : (
+                        <h3 className="text-sm font-black text-[#0B1F3B]">{l.title}</h3>
+                      )}
                       <p className="text-[11px] text-slate-500">
                         Uploaded {new Date(l.createdAt).toLocaleDateString('en-IN')} • {l.itemCount ?? 0} products • Status: {l.status}
                       </p>
@@ -712,6 +899,17 @@ export const SmartGroceryListView: React.FC<SmartGroceryListViewProps> = ({
                         </p>
                       ) : null}
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRenamingListId(l.id);
+                        setRenameDraft(l.title);
+                      }}
+                      className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200 cursor-pointer"
+                      title="Rename List"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <button
@@ -749,6 +947,27 @@ export const SmartGroceryListView: React.FC<SmartGroceryListViewProps> = ({
         </div>
       ) : (
         <>
+          {/* INTELLIGENT REORDER SUGGESTIONS */}
+          {reorderSuggestions.length > 0 && (
+            <div className="bg-[#0B1F3B] text-white rounded-3xl p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <span className="text-[10px] font-black uppercase tracking-wider text-[#F5B82E]">
+                  Smart Reorder Memory
+                </span>
+                <p className="text-xs font-semibold text-slate-100">{reorderSuggestions[0].message}</p>
+              </div>
+              {reorderSuggestions[0].sourceListId && (
+                <button
+                  type="button"
+                  onClick={() => setActiveListId(reorderSuggestions[0].sourceListId!)}
+                  className="px-3.5 py-2 rounded-xl bg-[#F5B82E] text-slate-950 text-xs font-black cursor-pointer"
+                >
+                  Load Monthly List
+                </button>
+              )}
+            </div>
+          )}
+
           {/* SCREEN 2 — UPLOAD + BUDGET GUARDIAN */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
             <div
@@ -798,7 +1017,7 @@ export const SmartGroceryListView: React.FC<SmartGroceryListViewProps> = ({
                 onChange={(e) => e.target.files && addFilesToQueue(e.target.files)}
               />
 
-              <div className="grid grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-4 gap-2">
                 <button
                   type="button"
                   onClick={() => cameraInputRef.current?.click()}
@@ -813,7 +1032,7 @@ export const SmartGroceryListView: React.FC<SmartGroceryListViewProps> = ({
                   className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-bold cursor-pointer"
                 >
                   <ImageIcon className="w-4 h-4 text-slate-600" />
-                  <span>Gallery (Multi)</span>
+                  <span>Gallery</span>
                 </button>
                 <button
                   type="button"
@@ -821,7 +1040,19 @@ export const SmartGroceryListView: React.FC<SmartGroceryListViewProps> = ({
                   className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-bold cursor-pointer"
                 >
                   <FileText className="w-4 h-4 text-slate-600" />
-                  <span>PDF (Multi-page)</span>
+                  <span>PDF</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={toggleVoiceInput}
+                  className={`flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl border text-xs font-bold cursor-pointer ${
+                    isListening
+                      ? 'border-amber-400 bg-[#F5B82E]/20 text-amber-900'
+                      : 'border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800'
+                  }`}
+                >
+                  {isListening ? <MicOff className="w-4 h-4 text-amber-700" /> : <Mic className="w-4 h-4 text-[#0B1F3B]" />}
+                  <span>{isListening ? 'Listening...' : 'Voice Entry'}</span>
                 </button>
               </div>
 
@@ -1125,15 +1356,36 @@ export const SmartGroceryListView: React.FC<SmartGroceryListViewProps> = ({
 
             <form
               onSubmit={handleAddManualItem}
-              className="grid grid-cols-2 sm:grid-cols-6 gap-2 bg-slate-50 p-3 rounded-2xl border border-slate-200/80"
+              className="relative grid grid-cols-2 sm:grid-cols-6 gap-2 bg-[#F3F4F6] p-3 rounded-2xl border border-slate-200/80"
             >
-              <input
-                type="text"
-                placeholder="Product name (e.g. Besan)"
-                value={newItemName}
-                onChange={(e) => setNewItemName(e.target.value)}
-                className="col-span-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
-              />
+              <div className="col-span-2 relative">
+                <input
+                  type="text"
+                  placeholder="Type product (e.g. Aashirvaad Atta)"
+                  value={newItemName}
+                  onChange={(e) => setNewItemName(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+                />
+                {autocompleteSuggestions.length > 0 && (
+                  <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-2xl shadow-lg z-20 max-h-48 overflow-y-auto divide-y divide-slate-100">
+                    {autocompleteSuggestions.map((s) => (
+                      <button
+                        key={s.productId}
+                        type="button"
+                        onClick={() => {
+                          setNewItemName(s.name);
+                          if (s.brand) setNewItemBrand(s.brand);
+                          setAutocompleteSuggestions([]);
+                        }}
+                        className="w-full text-left px-3 py-2 hover:bg-emerald-50 text-xs flex justify-between gap-2 cursor-pointer"
+                      >
+                        <span className="font-bold text-slate-900 truncate">{s.name}</span>
+                        <span className="text-[11px] text-emerald-700 font-bold shrink-0">{formatPaise(s.pricePaise)}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
               <input
                 type="text"
                 placeholder="Brand (optional)"

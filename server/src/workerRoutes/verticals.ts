@@ -480,3 +480,93 @@ verticalsRouter.patch('/admin/categories/:id/toggle', async (c) => {
     return c.json({ error: 'Failed to toggle category', message: err.message }, 500);
   }
 });
+
+// 5. Food Categories & Dishes (48 Cuisines & Dishes)
+verticalsRouter.get('/food-categories', async (c) => {
+  try {
+    const q = (c.req.query('q') || '').toLowerCase().trim();
+    const vegOnly = c.req.query('vegOnly') === 'true';
+    const includeInactive = c.req.query('includeInactive') === 'true';
+
+    let sql = `SELECT * FROM FoodCategory WHERE 1=1`;
+    if (!includeInactive) sql += ` AND isActive = 1`;
+    if (vegOnly) sql += ` AND isVeg = 1`;
+    sql += ` ORDER BY displayOrder ASC, name ASC`;
+
+    const res = await c.env.DB.prepare(sql).all();
+    let categories = (res.results || []) as any[];
+    if (q) {
+      categories = categories.filter(
+        (cat) =>
+          String(cat.name || '').toLowerCase().includes(q) ||
+          String(cat.keywords || '').toLowerCase().includes(q) ||
+          String(cat.slug || '').toLowerCase().includes(q)
+      );
+    }
+
+    return c.json({ categories, total: categories.length, city: 'Indore' });
+  } catch (err: any) {
+    return c.json({ error: 'Failed to load food categories', message: err.message }, 500);
+  }
+});
+
+verticalsRouter.get('/food-categories/:slug/items', async (c) => {
+  const slug = c.req.param('slug').toLowerCase();
+  const vegOnly = c.req.query('vegOnly') === 'true';
+  const jainOnly = c.req.query('jainOnly') === 'true';
+  const q = (c.req.query('q') || '').toLowerCase().trim();
+  const lat = parseFloat(c.req.query('lat') || '');
+  const lng = parseFloat(c.req.query('lng') || '');
+
+  try {
+    const category: any = await c.env.DB.prepare(`SELECT * FROM FoodCategory WHERE slug = ? OR id = ?`).bind(slug, slug).first();
+    if (!category) return c.json({ error: 'Food category not found' }, 404);
+
+    const [assocRes, menuRes] = await Promise.all([
+      c.env.DB.prepare(`SELECT menuItemId FROM FoodCategoryDish WHERE categoryId = ?`).bind(category.id).all(),
+      c.env.DB.prepare(`
+        SELECT m.*, r.cuisineTypes, r.rating, r.avgPrepMinutes as prepTimeMinutes, r.isPureVeg, r.supportsJain,
+               s.id as storeId, s.name as storeName, s.city, s.latitude, s.longitude, s.serviceRadiusKm, s.isOpen
+        FROM RestaurantMenuItem m
+        JOIN RestaurantProfile r ON m.restaurantId = r.id
+        JOIN Store s ON r.storeId = s.id
+        WHERE m.isAvailable = 1 AND s.isOpen = 1 AND LOWER(s.city) = 'indore'
+      `).all(),
+    ]);
+
+    const assocSet = new Set((assocRes.results || []).map((a: any) => a.menuItemId));
+    const keywords = [
+      String(category.name || '').toLowerCase(),
+      ...String(category.keywords || '')
+        .toLowerCase()
+        .split(',')
+        .map((k) => k.trim())
+        .filter(Boolean),
+    ];
+
+    const items = ((menuRes.results || []) as any[])
+      .map((row) => {
+        const geo = isWithinIndoreStoreRadius(row, isNaN(lat) ? undefined : lat, isNaN(lng) ? undefined : lng);
+        return { ...row, distanceKm: geo.distanceKm, serviceable: geo.serviceable };
+      })
+      .filter((row) => row.serviceable)
+      .filter((row) => {
+        if (vegOnly && !row.isVeg) return false;
+        if (jainOnly && !row.isJain) return false;
+        if (q) {
+          const hitQ =
+            String(row.name || '').toLowerCase().includes(q) ||
+            String(row.storeName || '').toLowerCase().includes(q) ||
+            String(row.cuisineTypes || '').toLowerCase().includes(q);
+          if (!hitQ) return false;
+        }
+        if (assocSet.has(row.id)) return true;
+        const hay = `${row.name || ''} ${row.categoryName || ''} ${row.description || ''} ${row.cuisineTypes || ''}`.toLowerCase();
+        return keywords.some((kw) => kw.length >= 2 && hay.includes(kw));
+      });
+
+    return c.json({ category, items, city: 'Indore' });
+  } catch (err: any) {
+    return c.json({ error: 'Failed to load dishes for category', message: err.message }, 500);
+  }
+});

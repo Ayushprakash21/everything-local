@@ -273,4 +273,34 @@ interface EverythingLocalApi {
         @Path("id") id: String,
         @Body body: SmartListAddToCartRequest
     ): SmartListAddToCartResponse
+
+    // --- Food Categories & Dishes Endpoints ---
+    @GET("verticals/food-categories")
+    suspend fun getFoodCategories(
+        @Query("q") q: String? = null,
+        @Query("vegOnly") vegOnly: Boolean? = null
+    ): FoodCategoriesResponse
+
+    @GET("verticals/food-categories/{slug}/items")
+    suspend fun getFoodCategoryItems(
+        @Path("slug") slug: String,
+        @Query("vegOnly") vegOnly: Boolean? = null,
+        @Query("q") q: String? = null
+    ): FoodCategoryItemsResponse
+
+    // --- Smart Grocery Remembering, Autocomplete & Preferences Memory ---
+    @GET("v1/smart-lists/autocomplete")
+    suspend fun autocompleteSmartListProducts(@Query("q") q: String): SmartListAutocompleteResponse
+
+    @GET("v1/smart-lists/preferences")
+    suspend fun getSmartListPreferences(): SmartListPreferencesResponse
+
+    @PUT("v1/smart-lists/preferences")
+    suspend fun updateSmartListPreferences(@Body body: SmartListPreferencesDto): Map<String, Boolean>
+
+    @DELETE("v1/smart-lists/preferences")
+    suspend fun deleteSmartListPreferences(): Map<String, Boolean>
+
+    @POST("v1/smart-lists/{id}/duplicate")
+    suspend fun duplicateSmartList(@Path("id") id: String): SmartListCreateResponse
 }
