@@ -6,7 +6,6 @@ import { useLocation } from '../../context/LocationContext';
 import {
   ArrowLeft,
   Camera,
-  Upload,
   FileText,
   Sparkles,
   CheckCircle2,
@@ -16,18 +15,20 @@ import {
   ShoppingCart,
   Store as StoreIcon,
   RotateCw,
-  RefreshCw,
+  Crop,
+  Pencil,
+  Copy,
   Check,
   X,
   Wallet,
   Clock,
-  ShieldCheck,
   TrendingDown,
   Layers,
   Award,
   Loader2,
-  ChevronRight,
   Image as ImageIcon,
+  FolderOpen,
+  RefreshCw,
 } from 'lucide-react';
 
 interface SmartGroceryListViewProps {
@@ -55,8 +56,6 @@ interface SmartListItem {
   quantity: number;
   unit: string;
   packSize?: string | null;
-  writtenPricePaise?: number | null;
-  notes?: string | null;
   ocrConfidence: number;
   matchConfidence: number;
   isAmbiguous: boolean | number;
@@ -74,6 +73,7 @@ interface MerchantQuote {
   locality: string;
   productName: string;
   brand?: string;
+  packageSize?: string | null;
   imageUrl?: string | null;
   pricePaise: number;
   mrpPaise?: number | null;
@@ -106,6 +106,7 @@ interface StoreAllocation {
     productName: string;
     requestedQty: number;
     pricePaise: number;
+    mrpPaise?: number | null;
     lineTotalPaise: number;
     imageUrl?: string | null;
   }>;
@@ -122,6 +123,23 @@ interface StrategyResult {
   unmatchedCount: number;
 }
 
+interface StagedFile {
+  id: string;
+  file: File;
+  previewUrl: string | null;
+  rotationDeg: number;
+  cropMode: 'full' | 'center';
+  uploadStatus: 'pending' | 'uploading' | 'done';
+}
+
+const PROCESSING_STEPS = [
+  'Uploading document',
+  'Reading text',
+  'Identifying products',
+  'Understanding quantities',
+  'Matching catalogue',
+] as const;
+
 const BUDGET_PRESETS = [
   { label: '₹5,000', paise: 500000 },
   { label: '₹8,000', paise: 800000 },
@@ -137,11 +155,14 @@ export const SmartGroceryListView: React.FC<SmartGroceryListViewProps> = ({
   const { refreshCart, setIsCartOpen } = useCart();
   const { location } = useLocation();
 
+  const [activeTab, setActiveTab] = useState<'workspace' | 'saved'>(
+    initialMode === 'saved' ? 'saved' : 'workspace'
+  );
   const [lists, setLists] = useState<SmartListSummary[]>([]);
-  const [budgetStats, setBudgetStats] = useState<{
-    currentMonthSpendPaise: number;
-    previousMonthSpendPaise: number;
-  }>({ currentMonthSpendPaise: 0, previousMonthSpendPaise: 0 });
+  const [budgetStats, setBudgetStats] = useState({
+    currentMonthSpendPaise: 0,
+    previousMonthSpendPaise: 0,
+  });
   const [activeListId, setActiveListId] = useState<string | null>(null);
   const [activeList, setActiveList] = useState<SmartListSummary | null>(null);
   const [items, setItems] = useState<SmartListItem[]>([]);
@@ -152,31 +173,28 @@ export const SmartGroceryListView: React.FC<SmartGroceryListViewProps> = ({
   const [optimisation, setOptimisation] = useState<{
     recommended: StrategyResult;
     estimatedSavingsPaise: number;
-    strategies: {
-      LOWEST_COST: StrategyResult;
-      FEWER_STORES: StrategyResult;
-      PREFERRED_BRANDS: StrategyResult;
-      SINGLE_STORE: StrategyResult;
-    };
+    strategies: Record<'LOWEST_COST' | 'FEWER_STORES' | 'PREFERRED_BRANDS' | 'SINGLE_STORE', StrategyResult>;
   } | null>(null);
 
   const [rawText, setRawText] = useState('');
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [rotationDeg, setRotationDeg] = useState(0);
-  const [customBudgetInput, setCustomBudgetInput] = useState('');
+  const [stagedFiles, setStagedFiles] = useState<StagedFile[]>([]);
+  const [isDragging, setIsDragging] = useState(false);
+  const [processingStepIdx, setProcessingStepIdx] = useState<number | null>(null);
+  const [addedToCartSuccess, setAddedToCartSuccess] = useState<{ addedCount: number } | null>(null);
 
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState({ productName: '', brand: '', quantity: '1', unit: 'kg' });
+
+  const [customBudgetInput, setCustomBudgetInput] = useState('');
   const [newItemName, setNewItemName] = useState('');
   const [newItemBrand, setNewItemBrand] = useState('');
   const [newItemQty, setNewItemQty] = useState('1');
   const [newItemUnit, setNewItemUnit] = useState('kg');
 
   const [loading, setLoading] = useState(false);
-  const [processing, setProcessing] = useState(false);
   const [optimising, setOptimising] = useState(false);
   const [addingToCart, setAddingToCart] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   const galleryInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
@@ -203,28 +221,67 @@ export const SmartGroceryListView: React.FC<SmartGroceryListViewProps> = ({
     }
   }, [user, activeListId]);
 
-  const loadListDetail = useCallback(async (id: string) => {
-    if (!user) return;
-    setLoading(true);
-    setErrorMsg(null);
-    try {
-      const res = await request<{
-        list: SmartListSummary;
-        items: SmartListItem[];
-      }>(`/v1/smart-lists/${id}`);
-      setActiveList(res.list);
-      setItems(res.items || []);
-      setMatches([]);
-      setOptimisation(null);
-      if ((res.items || []).length > 0) {
-        await runMatchAndCompare(id);
+  const runOptimise = useCallback(
+    async (listId: string, selectedStrategy: 'LOWEST_COST' | 'FEWER_STORES' | 'PREFERRED_BRANDS') => {
+      setOptimising(true);
+      try {
+        const lat = location?.lat ?? 22.7196;
+        const lng = location?.lng ?? 75.8577;
+        const res = await request<typeof optimisation>(`/v1/smart-lists/${listId}/optimise`, {
+          method: 'POST',
+          body: JSON.stringify({ strategy: selectedStrategy, lat, lng }),
+        });
+        setOptimisation(res);
+      } catch (err: any) {
+        setErrorMsg(err?.message || 'Basket optimisation failed');
+      } finally {
+        setOptimising(false);
       }
-    } catch (err: any) {
-      setErrorMsg(err?.message || 'Failed to load list details');
-    } finally {
-      setLoading(false);
-    }
-  }, [user]);
+    },
+    [location]
+  );
+
+  const runMatchAndCompare = useCallback(
+    async (listId: string, strat = strategy) => {
+      const lat = location?.lat ?? 22.7196;
+      const lng = location?.lng ?? 75.8577;
+      const matchRes = await request<{ matches: MatchEntry[] }>(`/v1/smart-lists/${listId}/match-products`, {
+        method: 'POST',
+        body: JSON.stringify({ lat, lng }),
+      });
+      setMatches(matchRes.matches || []);
+      const compRes = await request<{ verifiedAt: string }>(`/v1/smart-lists/${listId}/compare-prices`, {
+        method: 'POST',
+        body: JSON.stringify({ lat, lng }),
+      });
+      setVerifiedAt(compRes.verifiedAt);
+      await runOptimise(listId, strat);
+    },
+    [location, strategy, runOptimise]
+  );
+
+  const loadListDetail = useCallback(
+    async (id: string) => {
+      if (!user) return;
+      setLoading(true);
+      setErrorMsg(null);
+      try {
+        const res = await request<{ list: SmartListSummary; items: SmartListItem[] }>(`/v1/smart-lists/${id}`);
+        setActiveList(res.list);
+        setItems(res.items || []);
+        setMatches([]);
+        setOptimisation(null);
+        if ((res.items || []).length > 0) {
+          await runMatchAndCompare(id);
+        }
+      } catch (err: any) {
+        setErrorMsg(err?.message || 'Failed to load list details');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [user, runMatchAndCompare]
+  );
 
   useEffect(() => {
     if (user) loadLists();
@@ -249,69 +306,70 @@ export const SmartGroceryListView: React.FC<SmartGroceryListViewProps> = ({
     return res.list.id;
   };
 
-  const handleFileChosen = async (file: File | undefined) => {
+  const addFilesToQueue = (files: FileList | File[]) => {
     setErrorMsg(null);
-    setSuccessMsg(null);
-    if (!file) return;
-
     const allowed = ['image/jpeg', 'image/jpg', 'image/png', 'application/pdf'];
-    if (!allowed.includes(file.type)) {
-      setErrorMsg('Unsupported file type. Please upload JPG, JPEG, PNG, or PDF.');
-      return;
-    }
-    if (file.size > 10 * 1024 * 1024) {
-      setErrorMsg('File exceeds 10 MB limit. Please choose a smaller file.');
-      return;
-    }
-
-    if (file.type.startsWith('image/')) {
-      const url = URL.createObjectURL(file);
-      const img = new Image();
-      img.onload = () => {
-        if (img.width < 240 || img.height < 240) {
-          setErrorMsg('Image resolution is too low/blurry (<240px). Please retake a clearer photo.');
-          URL.revokeObjectURL(url);
-          return;
-        }
-        setPreviewUrl(url);
-        setSelectedFile(file);
-        setRotationDeg(0);
-      };
-      img.onerror = () => {
-        setErrorMsg('Could not read image file. Please try another photo.');
-        URL.revokeObjectURL(url);
-      };
-      img.src = url;
-    } else {
-      setPreviewUrl(null);
-      setSelectedFile(file);
-      setRotationDeg(0);
-    }
+    Array.from(files).forEach((file) => {
+      if (!allowed.includes(file.type)) {
+        setErrorMsg(`Unsupported file "${file.name}". Allowed: JPG, JPEG, PNG, PDF.`);
+        return;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        setErrorMsg(`"${file.name}" exceeds 10 MB limit.`);
+        return;
+      }
+      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      if (file.type.startsWith('image/')) {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          if (img.width < 240 || img.height < 240) {
+            setErrorMsg(`"${file.name}" is too blurry/low-res (<240px). Please retake.`);
+            URL.revokeObjectURL(url);
+            return;
+          }
+          setStagedFiles((prev) => [
+            ...prev,
+            { id, file, previewUrl: url, rotationDeg: 0, cropMode: 'full', uploadStatus: 'pending' },
+          ]);
+        };
+        img.src = url;
+      } else {
+        setStagedFiles((prev) => [
+          ...prev,
+          { id, file, previewUrl: null, rotationDeg: 0, cropMode: 'full', uploadStatus: 'pending' },
+        ]);
+      }
+    });
   };
 
-  const buildCompressedImageBlob = async (file: File, deg: number): Promise<File> => {
-    if (!file.type.startsWith('image/')) return file;
-    const bitmap = await createImageBitmap(file);
-    const maxDim = 1600;
-    const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
-    const w = Math.round(bitmap.width * scale);
-    const h = Math.round(bitmap.height * scale);
-    const swap = deg % 180 !== 0;
+  const prepareImageFile = async (staged: StagedFile): Promise<File> => {
+    if (!staged.file.type.startsWith('image/')) return staged.file;
+    const bitmap = await createImageBitmap(staged.file);
+    const cropFactor = staged.cropMode === 'center' ? 0.8 : 1;
+    const sx = Math.round((bitmap.width * (1 - cropFactor)) / 2);
+    const sy = Math.round((bitmap.height * (1 - cropFactor)) / 2);
+    const sw = Math.round(bitmap.width * cropFactor);
+    const sh = Math.round(bitmap.height * cropFactor);
+    const scale = Math.min(1, 1600 / Math.max(sw, sh));
+    const dw = Math.round(sw * scale);
+    const dh = Math.round(sh * scale);
+    const swap = staged.rotationDeg % 180 !== 0;
 
     const canvas = document.createElement('canvas');
-    canvas.width = swap ? h : w;
-    canvas.height = swap ? w : h;
+    canvas.width = swap ? dh : dw;
+    canvas.height = swap ? dw : dh;
     const ctx = canvas.getContext('2d');
-    if (!ctx) return file;
+    if (!ctx) return staged.file;
 
     ctx.translate(canvas.width / 2, canvas.height / 2);
-    ctx.rotate((deg * Math.PI) / 180);
-    ctx.drawImage(bitmap, -w / 2, -h / 2, w, h);
+    ctx.rotate((staged.rotationDeg * Math.PI) / 180);
+    ctx.drawImage(bitmap, sx, sy, sw, sh, -dw / 2, -dh / 2, dw, dh);
 
     const blob: Blob = await new Promise((resolve) =>
-      canvas.toBlob((b) => resolve(b || file), 'image/jpeg', 0.85)
+      canvas.toBlob((b) => resolve(b || staged.file), 'image/jpeg', 0.85)
     );
-    return new File([blob], file.name.replace(/\.[^.]+$/, '.jpg'), { type: 'image/jpeg' });
+    return new File([blob], staged.file.name.replace(/\.[^.]+$/, '.jpg'), { type: 'image/jpeg' });
   };
 
   const handleUploadAndExtract = async () => {
@@ -319,107 +377,52 @@ export const SmartGroceryListView: React.FC<SmartGroceryListViewProps> = ({
       openAuth();
       return;
     }
-    if (!selectedFile && !rawText.trim()) {
-      setErrorMsg('Upload a grocery list photo/PDF or type/paste your grocery list items.');
+    if (stagedFiles.length === 0 && !rawText.trim()) {
+      setErrorMsg('Upload at least one grocery list image/PDF or type your items below.');
       return;
     }
 
-    setProcessing(true);
     setErrorMsg(null);
-    setSuccessMsg(null);
+    setAddedToCartSuccess(null);
+    setProcessingStepIdx(0); // Uploading document
     try {
       const listId = await ensureListCreated();
-      let uploadId: string | undefined;
+      let lastUploadId: string | undefined;
 
-      if (selectedFile) {
-        const finalFile = await buildCompressedImageBlob(selectedFile, rotationDeg);
-        const formData = new FormData();
-        formData.append('file', finalFile);
+      for (const sf of stagedFiles) {
+        setStagedFiles((prev) => prev.map((x) => (x.id === sf.id ? { ...x, uploadStatus: 'uploading' } : x)));
+        const finalFile = await prepareImageFile(sf);
+        const fd = new FormData();
+        fd.append('file', finalFile);
         const upRes = await request<{ upload: { id: string } }>(`/v1/smart-lists/${listId}/uploads`, {
           method: 'POST',
-          body: formData,
+          body: fd,
         });
-        uploadId = upRes.upload.id;
+        lastUploadId = upRes.upload.id;
+        setStagedFiles((prev) => prev.map((x) => (x.id === sf.id ? { ...x, uploadStatus: 'done' } : x)));
       }
 
+      setProcessingStepIdx(1); // Reading text
       const procRes = await request<{ items: SmartListItem[] }>(`/v1/smart-lists/${listId}/process`, {
         method: 'POST',
-        body: JSON.stringify({
-          uploadId,
-          rawText: rawText.trim() || undefined,
-        }),
+        body: JSON.stringify({ uploadId: lastUploadId, rawText: rawText.trim() || undefined }),
       });
 
+      setProcessingStepIdx(2); // Identifying products
       setItems(procRes.items || []);
       idempotencyKeyRef.current = `sg-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+      setProcessingStepIdx(3); // Understanding quantities
+      await new Promise((r) => setTimeout(r, 150));
+
+      setProcessingStepIdx(4); // Matching catalogue
       await runMatchAndCompare(listId);
-      setSuccessMsg(`Extracted ${(procRes.items || []).length} grocery items and fetched live Indore prices.`);
+      await loadLists();
     } catch (err: any) {
       setErrorMsg(err?.message || 'Could not extract items. Try typing or pasting your list below.');
     } finally {
-      setProcessing(false);
+      setProcessingStepIdx(null);
     }
-  };
-
-  const runMatchAndCompare = async (listId: string) => {
-    const lat = location?.lat ?? 22.7196;
-    const lng = location?.lng ?? 75.8577;
-    const matchRes = await request<{ matches: MatchEntry[] }>(`/v1/smart-lists/${listId}/match-products`, {
-      method: 'POST',
-      body: JSON.stringify({ lat, lng }),
-    });
-    setMatches(matchRes.matches || []);
-    const compRes = await request<{ verifiedAt: string }>(`/v1/smart-lists/${listId}/compare-prices`, {
-      method: 'POST',
-      body: JSON.stringify({ lat, lng }),
-    });
-    setVerifiedAt(compRes.verifiedAt);
-    await runOptimise(listId, strategy);
-  };
-
-  const runOptimise = async (
-    listId: string,
-    selectedStrategy: 'LOWEST_COST' | 'FEWER_STORES' | 'PREFERRED_BRANDS'
-  ) => {
-    setOptimising(true);
-    try {
-      const lat = location?.lat ?? 22.7196;
-      const lng = location?.lng ?? 75.8577;
-      const res = await request<typeof optimisation>(`/v1/smart-lists/${listId}/optimise`, {
-        method: 'POST',
-        body: JSON.stringify({ strategy: selectedStrategy, lat, lng }),
-      });
-      setOptimisation(res);
-    } catch (err: any) {
-      setErrorMsg(err?.message || 'Basket optimisation failed');
-    } finally {
-      setOptimising(false);
-    }
-  };
-
-  const handleCreateNewList = async () => {
-    if (!user) {
-      openAuth();
-      return;
-    }
-    setActiveListId(null);
-    setActiveList(null);
-    setItems([]);
-    setMatches([]);
-    setOptimisation(null);
-    setRawText('');
-    setSelectedFile(null);
-    setPreviewUrl(null);
-    await ensureListCreated();
-  };
-
-  const handleUpdateBudget = async (budgetPaise: number) => {
-    if (!activeListId) return;
-    await request(`/v1/smart-lists/${activeListId}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ monthlyBudgetPaise: budgetPaise }),
-    });
-    setActiveList((prev) => (prev ? { ...prev, monthlyBudgetPaise: budgetPaise } : prev));
   };
 
   const handlePatchItem = async (itemId: string, patch: Record<string, unknown>) => {
@@ -429,6 +432,7 @@ export const SmartGroceryListView: React.FC<SmartGroceryListViewProps> = ({
       body: JSON.stringify(patch),
     });
     setItems((prev) => prev.map((it) => (it.id === itemId ? res.item : it)));
+    setEditingItemId(null);
     await runMatchAndCompare(activeListId);
   };
 
@@ -473,27 +477,53 @@ export const SmartGroceryListView: React.FC<SmartGroceryListViewProps> = ({
       const cartItems = optimisation.recommended.allocations.flatMap((st) =>
         st.items.map((it) => ({ productId: it.productId, quantity: it.requestedQty }))
       );
-      const res = await request<{
-        success: boolean;
-        addedCount: number;
-        unavailable: Array<{ productId: string; reason: string }>;
-      }>(`/v1/smart-lists/${activeListId}/add-to-cart`, {
+      const res = await request<{ addedCount: number }>(`/v1/smart-lists/${activeListId}/add-to-cart`, {
         method: 'POST',
-        body: JSON.stringify({
-          idempotencyKey: idempotencyKeyRef.current,
-          items: cartItems,
-        }),
+        body: JSON.stringify({ idempotencyKey: idempotencyKeyRef.current, items: cartItems }),
       });
       await refreshCart();
-      setIsCartOpen(true);
-      setSuccessMsg(
-        `Added ${res.addedCount} item${res.addedCount === 1 ? '' : 's'} to your multi-store cart!` +
-          (res.unavailable?.length ? ` (${res.unavailable.length} unavailable)` : '')
-      );
+      await loadLists();
+      setAddedToCartSuccess({ addedCount: res.addedCount });
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Failed to add items to cart');
+      setErrorMsg(err?.message || 'Failed to add items to basket');
     } finally {
       setAddingToCart(false);
+    }
+  };
+
+  const handleDuplicateSavedList = async (sourceId: string) => {
+    const detail = await request<{ list: SmartListSummary; items: SmartListItem[] }>(`/v1/smart-lists/${sourceId}`);
+    const created = await request<{ list: SmartListSummary }>('/v1/smart-lists', {
+      method: 'POST',
+      body: JSON.stringify({
+        title: `${detail.list.title} (Copy)`,
+        monthlyBudgetPaise: detail.list.monthlyBudgetPaise ?? 800000,
+      }),
+    });
+    for (const it of detail.items || []) {
+      await request(`/v1/smart-lists/${created.list.id}/items`, {
+        method: 'POST',
+        body: JSON.stringify({
+          productName: it.productName,
+          brand: it.brand || undefined,
+          quantity: it.quantity,
+          unit: it.unit,
+          isEssential: Boolean(it.isEssential),
+        }),
+      });
+    }
+    await loadLists();
+    setActiveListId(created.list.id);
+    setActiveTab('workspace');
+  };
+
+  const handleDeleteSavedList = async (id: string) => {
+    await request(`/v1/smart-lists/${id}`, { method: 'DELETE' });
+    setLists((prev) => prev.filter((l) => l.id !== id));
+    if (activeListId === id) {
+      setActiveListId(null);
+      setItems([]);
+      setOptimisation(null);
     }
   };
 
@@ -519,7 +549,7 @@ export const SmartGroceryListView: React.FC<SmartGroceryListViewProps> = ({
           </div>
           <h1 className="text-2xl font-black text-slate-900">AI Smart Grocery List</h1>
           <p className="text-sm text-slate-600 max-w-md mx-auto">
-            Sign in to upload your handwritten or printed monthly grocery list, compare live Indore merchant prices, and optimise your basket.
+            Sign in to upload your grocery list, compare local Indore merchant prices, and optimise your basket.
           </p>
           <button
             onClick={openAuth}
@@ -532,9 +562,51 @@ export const SmartGroceryListView: React.FC<SmartGroceryListViewProps> = ({
     );
   }
 
+  // SCREEN 8 — SUCCESS
+  if (addedToCartSuccess) {
+    return (
+      <div className="max-w-2xl mx-auto px-4 py-12">
+        <div className="bg-white rounded-3xl border border-emerald-200 p-8 text-center space-y-5 shadow-sm">
+          <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
+            <CheckCircle2 className="w-9 h-9" />
+          </div>
+          <h1 className="text-2xl font-black text-slate-900">
+            Your grocery list has been added to your basket.
+          </h1>
+          <p className="text-sm text-slate-600">
+            {addedToCartSuccess.addedCount} approved item{addedToCartSuccess.addedCount === 1 ? '' : 's'} merged into your multi-store EveryBazaar basket.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => {
+                setAddedToCartSuccess(null);
+                setIsCartOpen(true);
+              }}
+              className="px-6 py-3 bg-emerald-700 hover:bg-emerald-800 text-white font-black text-sm rounded-2xl inline-flex items-center gap-2 cursor-pointer"
+            >
+              <ShoppingCart className="w-4 h-4" />
+              <span>View Basket</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAddedToCartSuccess(null);
+                onBack();
+              }}
+              className="px-6 py-3 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm rounded-2xl cursor-pointer"
+            >
+              Continue Shopping
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-6xl mx-auto px-4 py-6 space-y-6">
-      {/* Header */}
+      {/* Header & View Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <button
@@ -545,41 +617,32 @@ export const SmartGroceryListView: React.FC<SmartGroceryListViewProps> = ({
             <ArrowLeft className="w-4 h-4" />
           </button>
           <div>
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full">
-                Indore Smart Basket
-              </span>
-              {initialMode && (
-                <span className="text-[10px] font-bold text-slate-500 uppercase">{initialMode}</span>
-              )}
-            </div>
-            <h1 className="text-xl sm:text-2xl font-black text-slate-900">
-              AI Smart Grocery List
-            </h1>
+            <span className="text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full">
+              Indore Smart Basket
+            </span>
+            <h1 className="text-xl sm:text-2xl font-black text-slate-900">AI Smart Grocery List</h1>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
-          {lists.length > 0 && (
-            <select
-              value={activeListId || ''}
-              onChange={(e) => setActiveListId(e.target.value)}
-              className="text-xs font-bold bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-800"
-              aria-label="Saved Grocery Lists"
-            >
-              {lists.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.title} ({l.itemCount ?? 0} items)
-                </option>
-              ))}
-            </select>
-          )}
           <button
-            onClick={handleCreateNewList}
-            className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-black rounded-xl inline-flex items-center gap-1.5 cursor-pointer"
+            type="button"
+            onClick={() => setActiveTab('workspace')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-black cursor-pointer ${
+              activeTab === 'workspace' ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-700'
+            }`}
           >
-            <Plus className="w-3.5 h-3.5" />
-            <span>New List</span>
+            Current List
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('saved')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-black inline-flex items-center gap-1.5 cursor-pointer ${
+              activeTab === 'saved' ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-700'
+            }`}
+          >
+            <FolderOpen className="w-3.5 h-3.5" />
+            <span>Saved Lists ({lists.length})</span>
           </button>
         </div>
       </div>
@@ -596,598 +659,718 @@ export const SmartGroceryListView: React.FC<SmartGroceryListViewProps> = ({
         </div>
       )}
 
-      {successMsg && (
-        <div className="bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-2xl px-4 py-3 text-xs font-semibold flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-700" />
-            <span>{successMsg}</span>
-          </div>
-          <button onClick={() => setSuccessMsg(null)} className="text-emerald-600 hover:text-emerald-800">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
-
-      {/* Step 1: Upload / Scan / Type List + Budget Guardian */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <div className="lg:col-span-2 bg-white rounded-3xl border border-slate-200 p-5 space-y-4 shadow-xs">
+      {/* SCREEN 9 — SAVED LISTS */}
+      {activeTab === 'saved' ? (
+        <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-4 shadow-xs">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-base font-black text-slate-900">1. Upload or Type Your Grocery List</h2>
-              <p className="text-xs text-slate-500">
-                Supports handwritten or printed English &amp; Hindi lists (JPG, PNG, PDF up to 10 MB).
-              </p>
+              <h2 className="text-base font-black text-slate-900">Saved Grocery Lists</h2>
+              <p className="text-xs text-slate-500">Reuse, duplicate, or delete your previous monthly lists.</p>
             </div>
-          </div>
-
-          <input
-            ref={galleryInputRef}
-            type="file"
-            accept="image/jpeg,image/png,image/jpg"
-            className="hidden"
-            onChange={(e) => handleFileChosen(e.target.files?.[0])}
-          />
-          <input
-            ref={cameraInputRef}
-            type="file"
-            accept="image/*"
-            capture="environment"
-            className="hidden"
-            onChange={(e) => handleFileChosen(e.target.files?.[0])}
-          />
-          <input
-            ref={pdfInputRef}
-            type="file"
-            accept="application/pdf"
-            className="hidden"
-            onChange={(e) => handleFileChosen(e.target.files?.[0])}
-          />
-
-          <div className="grid grid-cols-3 gap-2.5">
-            <button
-              type="button"
-              onClick={() => cameraInputRef.current?.click()}
-              className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-900 text-xs font-bold cursor-pointer"
-            >
-              <Camera className="w-4 h-4 text-emerald-700" />
-              <span>Take a Photo</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => galleryInputRef.current?.click()}
-              className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-bold cursor-pointer"
-            >
-              <ImageIcon className="w-4 h-4 text-slate-600" />
-              <span>Gallery</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => pdfInputRef.current?.click()}
-              className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-bold cursor-pointer"
-            >
-              <FileText className="w-4 h-4 text-slate-600" />
-              <span>Upload PDF</span>
-            </button>
-          </div>
-
-          {selectedFile && (
-            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                {previewUrl ? (
-                  <img
-                    src={previewUrl}
-                    alt="Grocery list preview"
-                    style={{ transform: `rotate(${rotationDeg}deg)` }}
-                    className="w-14 h-14 rounded-xl object-cover border border-slate-200 shrink-0 transition-transform"
-                  />
-                ) : (
-                  <div className="w-14 h-14 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
-                    <FileText className="w-6 h-6" />
-                  </div>
-                )}
-                <div className="min-w-0">
-                  <p className="text-xs font-bold text-slate-900 truncate">{selectedFile.name}</p>
-                  <p className="text-[11px] text-slate-500">
-                    {(selectedFile.size / 1024).toFixed(0)} KB
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                {previewUrl && (
-                  <button
-                    type="button"
-                    onClick={() => setRotationDeg((d) => (d + 90) % 360)}
-                    className="p-2 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer"
-                    title="Rotate 90°"
-                  >
-                    <RotateCw className="w-3.5 h-3.5" />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedFile(null);
-                    setPreviewUrl(null);
-                  }}
-                  className="p-2 rounded-xl bg-white border border-slate-200 text-red-600 hover:bg-red-50 cursor-pointer"
-                  title="Remove file"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-          )}
-
-          <div>
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">
-              Or paste / type your grocery list (English, Hindi, or mixed — one item per line)
-            </label>
-            <textarea
-              value={rawText}
-              onChange={(e) => setRawText(e.target.value)}
-              rows={4}
-              placeholder={'Example:\nAashirvaad Atta 5kg\nToor Dal 2 kg\nAmul Milk 2 L\nDoodh 1 l\nFortune Oil 1L'}
-              className="w-full rounded-2xl border border-slate-200 px-3.5 py-2.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-            />
-          </div>
-
-          <button
-            type="button"
-            disabled={processing}
-            onClick={handleUploadAndExtract}
-            className="w-full py-3 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white font-black text-xs rounded-2xl inline-flex items-center justify-center gap-2 cursor-pointer"
-          >
-            {processing ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Extracting &amp; Comparing Live Indore Prices...</span>
-              </>
-            ) : (
-              <>
-                <Sparkles className="w-4 h-4" />
-                <span>Extract &amp; Compare Local Prices</span>
-              </>
-            )}
-          </button>
-        </div>
-
-        {/* Monthly Budget Guardian */}
-        <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-4 shadow-xs">
-          <div className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center">
-              <Wallet className="w-4 h-4" />
-            </div>
-            <div>
-              <h2 className="text-sm font-black text-slate-900">Monthly Budget Guardian</h2>
-              <p className="text-[11px] text-slate-500">Live Indore order history check</p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap gap-1.5">
-            {BUDGET_PRESETS.map((p) => (
-              <button
-                key={p.paise}
-                type="button"
-                onClick={() => handleUpdateBudget(p.paise)}
-                className={`px-2.5 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ${
-                  monthlyBudget === p.paise
-                    ? 'bg-slate-900 text-white border-slate-900'
-                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                }`}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex gap-1.5">
-            <input
-              type="number"
-              min={500}
-              placeholder="Custom ₹"
-              value={customBudgetInput}
-              onChange={(e) => setCustomBudgetInput(e.target.value)}
-              className="flex-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs"
-            />
             <button
               type="button"
               onClick={() => {
-                const rupees = Number(customBudgetInput);
-                if (rupees >= 100) handleUpdateBudget(Math.round(rupees * 100));
+                setActiveListId(null);
+                setItems([]);
+                setOptimisation(null);
+                setActiveTab('workspace');
               }}
-              className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800 cursor-pointer"
+              className="px-3.5 py-2 bg-emerald-700 text-white text-xs font-black rounded-xl inline-flex items-center gap-1.5 cursor-pointer"
             >
-              Set
+              <Plus className="w-3.5 h-3.5" />
+              <span>New List</span>
             </button>
           </div>
 
-          <div className="space-y-2 bg-slate-50 rounded-2xl p-3.5 border border-slate-200/80 text-xs">
-            <div className="flex justify-between">
-              <span className="text-slate-500">This month spent:</span>
-              <span className="font-bold text-slate-900">{formatPaise(budgetStats.currentMonthSpendPaise)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-slate-500">Last month spent:</span>
-              <span className="font-bold text-slate-700">{formatPaise(budgetStats.previousMonthSpendPaise)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-slate-500">Current basket:</span>
-              <span className="font-bold text-emerald-700">{formatPaise(basketTotal)}</span>
-            </div>
-            <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
-              <div
-                className={`h-full transition-all ${overBudgetPaise > 0 ? 'bg-red-500' : 'bg-emerald-600'}`}
-                style={{ width: `${budgetRatio}%` }}
-              />
-            </div>
-            {overBudgetPaise > 0 ? (
-              <p className="text-[11px] font-bold text-red-600">
-                Exceeds monthly budget by {formatPaise(overBudgetPaise)}
-              </p>
-            ) : (
-              <p className="text-[11px] font-semibold text-emerald-700">
-                Within budget ({formatPaise(Math.max(0, monthlyBudget - projectedMonthSpend))} remaining)
-              </p>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Step 2: Editable Extraction Review Checklist */}
-      <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-4 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-base font-black text-slate-900">
-              2. Extraction Review Checklist ({items.length} items)
-            </h2>
-            <p className="text-xs text-slate-500">
-              Verify OCR items, confirm ambiguous entries, mark essential vs optional, or add more items.
-            </p>
-          </div>
-          {verifiedAt && (
-            <span className="text-[11px] font-semibold text-slate-500 inline-flex items-center gap-1">
-              <Clock className="w-3.5 h-3.5" />
-              Live prices verified {new Date(verifiedAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
-            </span>
-          )}
-        </div>
-
-        {/* Add item inline */}
-        <form onSubmit={handleAddManualItem} className="grid grid-cols-2 sm:grid-cols-6 gap-2 bg-slate-50 p-3 rounded-2xl border border-slate-200/80">
-          <input
-            type="text"
-            placeholder="Product name (e.g. Besan)"
-            value={newItemName}
-            onChange={(e) => setNewItemName(e.target.value)}
-            className="col-span-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
-          />
-          <input
-            type="text"
-            placeholder="Brand (optional)"
-            value={newItemBrand}
-            onChange={(e) => setNewItemBrand(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
-          />
-          <input
-            type="number"
-            min="0.1"
-            step="0.1"
-            value={newItemQty}
-            onChange={(e) => setNewItemQty(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
-          />
-          <select
-            value={newItemUnit}
-            onChange={(e) => setNewItemUnit(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
-          >
-            <option value="kg">kg</option>
-            <option value="g">g</option>
-            <option value="l">L</option>
-            <option value="ml">ml</option>
-            <option value="pcs">pcs</option>
-            <option value="dozen">dozen</option>
-            <option value="pack">pack</option>
-          </select>
-          <button
-            type="submit"
-            className="rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black px-3 py-2 inline-flex items-center justify-center gap-1 cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Add Item</span>
-          </button>
-        </form>
-
-        {loading ? (
-          <div className="py-8 text-center text-xs text-slate-500">Loading items...</div>
-        ) : items.length === 0 ? (
-          <div className="py-8 text-center text-xs text-slate-500">
-            No items yet. Upload a list photo/PDF or type items above to get started.
-          </div>
-        ) : (
-          <div className="divide-y divide-slate-100">
-            {items.map((item) => {
-              const match = matches.find((m) => m.item.id === item.id);
-              const best = match?.bestMatch;
-              const isAmbiguous = Boolean(item.isAmbiguous);
-              const isEssential = Boolean(item.isEssential);
-              return (
-                <div key={item.id} className="py-3.5 flex flex-col gap-3">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      {best?.imageUrl ? (
-                        <img
-                          src={best.imageUrl}
-                          alt={best.productName}
-                          className="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0"
-                        />
-                      ) : (
-                        <div className="w-12 h-12 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center shrink-0">
-                          <StoreIcon className="w-5 h-5" />
-                        </div>
-                      )}
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-black text-slate-900">{item.productName}</span>
-                          {item.brand && (
-                            <span className="text-[11px] font-bold text-slate-500">({item.brand})</span>
-                          )}
-                          <span className="text-xs font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-lg">
-                            {item.quantity} {item.unit}
-                          </span>
-                          <span className="text-[10px] font-bold text-slate-500">
-                            OCR {Math.round((item.ocrConfidence || 0) * 100)}% • Match {Math.round((match?.matchConfidence ?? item.matchConfidence ?? 0) * 100)}%
-                          </span>
-                          {isAmbiguous && (
-                            <span className="text-[10px] font-black uppercase bg-amber-100 text-amber-900 px-2 py-0.5 rounded-full">
-                              Needs Confirmation
-                            </span>
-                          )}
-                        </div>
-                        {best ? (
-                          <p className="text-xs text-slate-600 mt-0.5">
-                            Best match: <strong className="text-slate-900">{best.productName}</strong> at{' '}
-                            <strong className="text-emerald-700">{formatPaise(best.pricePaise)}</strong> ({best.storeName} • {best.etaMinutes} min • {best.stock} in stock)
-                          </p>
-                        ) : (
-                          <p className="text-xs text-amber-700 mt-0.5 font-semibold">
-                            No direct stock match in Indore stores — review alternatives or edit name.
-                          </p>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      {isAmbiguous && (
-                        <button
-                          type="button"
-                          onClick={() => handlePatchItem(item.id, { isAmbiguous: false, isApproved: true })}
-                          className="px-2.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-black cursor-pointer"
-                        >
-                          Confirm Item
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => handlePatchItem(item.id, { isEssential: !isEssential })}
-                        className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border cursor-pointer ${
-                          isEssential
-                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                            : 'bg-slate-50 text-slate-600 border-slate-200'
-                        }`}
-                      >
-                        {isEssential ? 'Essential' : 'Optional'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteItem(item.id)}
-                        className="p-1.5 rounded-xl text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
-                        title="Remove item"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+          {lists.length === 0 ? (
+            <p className="py-8 text-center text-xs text-slate-500">No saved lists yet.</p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {lists.map((l) => (
+                <div key={l.id} className="rounded-2xl border border-slate-200 p-4 bg-slate-50/70 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-black text-slate-900">{l.title}</h3>
+                      <p className="text-[11px] text-slate-500">
+                        Uploaded {new Date(l.createdAt).toLocaleDateString('en-IN')} • {l.itemCount ?? 0} products • Status: {l.status}
+                      </p>
+                      {l.totalEstimatedPaise ? (
+                        <p className="text-xs font-bold text-emerald-700 mt-1">
+                          Last basket: {formatPaise(l.totalEstimatedPaise)}
+                        </p>
+                      ) : null}
                     </div>
                   </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveListId(l.id);
+                        setActiveTab('workspace');
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-emerald-700 text-white text-xs font-black inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <RefreshCw className="w-3 h-3" />
+                      <span>Reuse List</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDuplicateSavedList(l.id)}
+                      className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Copy className="w-3 h-3" />
+                      <span>Duplicate List</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteSavedList(l.id)}
+                      className="px-3 py-1.5 rounded-xl bg-white border border-red-200 text-red-600 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      <span>Delete List</span>
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : (
+        <>
+          {/* SCREEN 2 — UPLOAD + BUDGET GUARDIAN */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDragging(true);
+              }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setIsDragging(false);
+                if (e.dataTransfer.files?.length) addFilesToQueue(e.dataTransfer.files);
+              }}
+              className={`lg:col-span-2 bg-white rounded-3xl border-2 p-5 space-y-4 shadow-xs transition ${
+                isDragging ? 'border-emerald-500 bg-emerald-50/40' : 'border-slate-200'
+              }`}
+            >
+              <div>
+                <h2 className="text-base font-black text-slate-900">1. Upload or Scan Your Grocery List</h2>
+                <p className="text-xs text-slate-500">
+                  Drag &amp; drop multiple photos or PDFs here, or capture with your camera (JPG, PNG, PDF up to 10 MB).
+                </p>
+              </div>
 
-                  {/* Merchant quotes comparison */}
-                  {match && match.merchantQuotes.length > 1 && (
-                    <div className="pl-0 sm:pl-15 flex flex-wrap gap-2">
-                      {match.merchantQuotes.slice(0, 4).map((q) => {
-                        const isSelected = item.selectedProductId === q.productId;
-                        return (
-                          <button
-                            key={q.productId}
-                            type="button"
-                            onClick={() =>
-                              handlePatchItem(item.id, {
-                                selectedProductId: q.productId,
-                                selectedStoreId: q.storeId,
-                              })
-                            }
-                            className={`text-left px-3 py-1.5 rounded-xl border text-[11px] transition cursor-pointer ${
-                              isSelected
-                                ? 'bg-emerald-700 text-white border-emerald-700 font-bold'
-                                : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+              <input
+                ref={galleryInputRef}
+                type="file"
+                multiple
+                accept="image/jpeg,image/png,image/jpg"
+                className="hidden"
+                onChange={(e) => e.target.files && addFilesToQueue(e.target.files)}
+              />
+              <input
+                ref={cameraInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                className="hidden"
+                onChange={(e) => e.target.files && addFilesToQueue(e.target.files)}
+              />
+              <input
+                ref={pdfInputRef}
+                type="file"
+                multiple
+                accept="application/pdf"
+                className="hidden"
+                onChange={(e) => e.target.files && addFilesToQueue(e.target.files)}
+              />
+
+              <div className="grid grid-cols-3 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => cameraInputRef.current?.click()}
+                  className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-900 text-xs font-bold cursor-pointer"
+                >
+                  <Camera className="w-4 h-4 text-emerald-700" />
+                  <span>Camera</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => galleryInputRef.current?.click()}
+                  className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-bold cursor-pointer"
+                >
+                  <ImageIcon className="w-4 h-4 text-slate-600" />
+                  <span>Gallery (Multi)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => pdfInputRef.current?.click()}
+                  className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-bold cursor-pointer"
+                >
+                  <FileText className="w-4 h-4 text-slate-600" />
+                  <span>PDF (Multi-page)</span>
+                </button>
+              </div>
+
+              {stagedFiles.length > 0 && (
+                <div className="space-y-2">
+                  {stagedFiles.map((sf) => (
+                    <div
+                      key={sf.id}
+                      className="bg-slate-50 border border-slate-200 rounded-2xl p-3 flex items-center justify-between gap-3"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        {sf.previewUrl ? (
+                          <img
+                            src={sf.previewUrl}
+                            alt={sf.file.name}
+                            style={{ transform: `rotate(${sf.rotationDeg}deg)` }}
+                            className={`w-14 h-14 rounded-xl object-cover border border-slate-200 shrink-0 transition-transform ${
+                              sf.cropMode === 'center' ? 'scale-90 ring-2 ring-emerald-500' : ''
                             }`}
-                          >
-                            <span>{q.storeName}: </span>
-                            <strong>{formatPaise(q.pricePaise)}</strong>
-                            <span className="opacity-80"> ({formatPaise(q.unitPricePaisePer100)}/100u)</span>
-                          </button>
-                        );
-                      })}
+                          />
+                        ) : (
+                          <div className="w-14 h-14 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
+                            <FileText className="w-6 h-6" />
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-slate-900 truncate">{sf.file.name}</p>
+                          <p className="text-[11px] text-slate-500">
+                            {(sf.file.size / 1024).toFixed(0)} KB • {sf.uploadStatus}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {sf.previewUrl && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setStagedFiles((prev) =>
+                                  prev.map((x) =>
+                                    x.id === sf.id ? { ...x, cropMode: x.cropMode === 'full' ? 'center' : 'full' } : x
+                                  )
+                                )
+                              }
+                              className="p-2 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer"
+                              title="Toggle Center Crop"
+                            >
+                              <Crop className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setStagedFiles((prev) =>
+                                  prev.map((x) => (x.id === sf.id ? { ...x, rotationDeg: (x.rotationDeg + 90) % 360 } : x))
+                                )
+                              }
+                              className="p-2 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 cursor-pointer"
+                              title="Rotate 90°"
+                            >
+                              <RotateCw className="w-3.5 h-3.5" />
+                            </button>
+                          </>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setStagedFiles((prev) => prev.filter((x) => x.id !== sf.id))}
+                          className="p-2 rounded-xl bg-white border border-slate-200 text-red-600 hover:bg-red-50 cursor-pointer"
+                          title="Remove"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
-                  )}
+                  ))}
+                </div>
+              )}
 
-                  {/* Explicit Customer-Approved Substitution Engine */}
-                  {match && !best && match.alternatives.length > 0 && (
-                    <div className="bg-amber-50/70 border border-amber-200 rounded-2xl p-3 space-y-2">
-                      <p className="text-[11px] font-black text-amber-900">
-                        Suggested Alternatives (Requires your approval — never substituted silently):
-                      </p>
-                      <div className="flex flex-wrap gap-2">
-                        {match.alternatives.slice(0, 3).map((alt) => (
-                          <div
-                            key={alt.productId}
-                            className="bg-white border border-amber-200 rounded-xl px-3 py-2 flex items-center gap-2 text-xs"
-                          >
-                            <span className="font-bold text-slate-900">
-                              {alt.productName} ({formatPaise(alt.pricePaise)} at {alt.storeName})
-                            </span>
+              <textarea
+                value={rawText}
+                onChange={(e) => setRawText(e.target.value)}
+                rows={3}
+                placeholder={'Or type/paste list (English or Hindi):\nAashirvaad Atta 5kg\nToor Dal 2kg\nDoodh 1L'}
+                className="w-full rounded-2xl border border-slate-200 px-3.5 py-2.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+
+              {/* SCREEN 3 — AI PROCESSING */}
+              {processingStepIdx !== null ? (
+                <div className="bg-emerald-950 text-white rounded-2xl p-4 space-y-2">
+                  {PROCESSING_STEPS.map((label, idx) => (
+                    <div key={label} className="flex items-center gap-2.5 text-xs">
+                      {idx < processingStepIdx ? (
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                      ) : idx === processingStepIdx ? (
+                        <Loader2 className="w-4 h-4 text-amber-300 animate-spin shrink-0" />
+                      ) : (
+                        <div className="w-4 h-4 rounded-full border border-emerald-700 shrink-0" />
+                      )}
+                      <span className={idx <= processingStepIdx ? 'font-bold text-white' : 'text-emerald-400'}>
+                        {label}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleUploadAndExtract}
+                  className="w-full py-3 bg-emerald-700 hover:bg-emerald-800 text-white font-black text-xs rounded-2xl inline-flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  <span>Extract &amp; Compare Local Prices</span>
+                </button>
+              )}
+            </div>
+
+            {/* Monthly Budget Guardian */}
+            <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-4 shadow-xs">
+              <div className="flex items-center gap-2">
+                <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center">
+                  <Wallet className="w-4 h-4" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-black text-slate-900">Monthly Budget Guardian</h2>
+                  <p className="text-[11px] text-slate-500">Live Indore order history check</p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {BUDGET_PRESETS.map((p) => (
+                  <button
+                    key={p.paise}
+                    type="button"
+                    onClick={async () => {
+                      if (!activeListId) return;
+                      await request(`/v1/smart-lists/${activeListId}`, {
+                        method: 'PATCH',
+                        body: JSON.stringify({ monthlyBudgetPaise: p.paise }),
+                      });
+                      setActiveList((prev) => (prev ? { ...prev, monthlyBudgetPaise: p.paise } : prev));
+                    }}
+                    className={`px-2.5 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ${
+                      monthlyBudget === p.paise
+                        ? 'bg-slate-900 text-white border-slate-900'
+                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex gap-1.5">
+                <input
+                  type="number"
+                  min={500}
+                  placeholder="Custom ₹"
+                  value={customBudgetInput}
+                  onChange={(e) => setCustomBudgetInput(e.target.value)}
+                  className="flex-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const rupees = Number(customBudgetInput);
+                    if (rupees >= 100 && activeListId) {
+                      const paise = Math.round(rupees * 100);
+                      await request(`/v1/smart-lists/${activeListId}`, {
+                        method: 'PATCH',
+                        body: JSON.stringify({ monthlyBudgetPaise: paise }),
+                      });
+                      setActiveList((prev) => (prev ? { ...prev, monthlyBudgetPaise: paise } : prev));
+                    }
+                  }}
+                  className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800 cursor-pointer"
+                >
+                  Set
+                </button>
+              </div>
+
+              <div className="space-y-2 bg-slate-50 rounded-2xl p-3.5 border border-slate-200/80 text-xs">
+                <div className="flex justify-between">
+                  <span className="text-slate-500">This month spent:</span>
+                  <span className="font-bold text-slate-900">{formatPaise(budgetStats.currentMonthSpendPaise)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Current basket:</span>
+                  <span className="font-bold text-emerald-700">{formatPaise(basketTotal)}</span>
+                </div>
+                <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                  <div
+                    className={`h-full transition-all ${overBudgetPaise > 0 ? 'bg-red-500' : 'bg-emerald-600'}`}
+                    style={{ width: `${budgetRatio}%` }}
+                  />
+                </div>
+                {overBudgetPaise > 0 ? (
+                  <p className="text-[11px] font-bold text-red-600">Exceeds budget by {formatPaise(overBudgetPaise)}</p>
+                ) : (
+                  <p className="text-[11px] font-semibold text-emerald-700">
+                    {formatPaise(Math.max(0, monthlyBudget - projectedMonthSpend))} remaining
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* SCREEN 4 & 5 — EXTRACTION REVIEW & PRICE COMPARISON */}
+          <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-4 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-black text-slate-900">
+                  2. Extraction Review &amp; Merchant Price Comparison ({items.length} items)
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Edit or remove extracted items and compare live Indore store prices, MRP, discounts, and ETAs.
+                </p>
+              </div>
+              {verifiedAt && (
+                <span className="text-[11px] font-semibold text-slate-500 inline-flex items-center gap-1">
+                  <Clock className="w-3.5 h-3.5" />
+                  Updated {new Date(verifiedAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
+                </span>
+              )}
+            </div>
+
+            <form
+              onSubmit={handleAddManualItem}
+              className="grid grid-cols-2 sm:grid-cols-6 gap-2 bg-slate-50 p-3 rounded-2xl border border-slate-200/80"
+            >
+              <input
+                type="text"
+                placeholder="Product name (e.g. Besan)"
+                value={newItemName}
+                onChange={(e) => setNewItemName(e.target.value)}
+                className="col-span-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+              />
+              <input
+                type="text"
+                placeholder="Brand (optional)"
+                value={newItemBrand}
+                onChange={(e) => setNewItemBrand(e.target.value)}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+              />
+              <input
+                type="number"
+                min="0.1"
+                step="0.1"
+                value={newItemQty}
+                onChange={(e) => setNewItemQty(e.target.value)}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+              />
+              <select
+                value={newItemUnit}
+                onChange={(e) => setNewItemUnit(e.target.value)}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+              >
+                <option value="kg">kg</option>
+                <option value="g">g</option>
+                <option value="l">L</option>
+                <option value="ml">ml</option>
+                <option value="pcs">pcs</option>
+                <option value="dozen">dozen</option>
+                <option value="pack">pack</option>
+              </select>
+              <button
+                type="submit"
+                className="rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black px-3 py-2 inline-flex items-center justify-center gap-1 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Item</span>
+              </button>
+            </form>
+
+            {loading ? (
+              <div className="py-8 text-center text-xs text-slate-500">Loading items...</div>
+            ) : items.length === 0 ? (
+              <div className="py-8 text-center text-xs text-slate-500">
+                No items yet. Upload a list photo/PDF or type items above.
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {items.map((item) => {
+                  const match = matches.find((m) => m.item.id === item.id);
+                  const best = match?.bestMatch;
+                  const isEditing = editingItemId === item.id;
+
+                  return (
+                    <div key={item.id} className="py-3.5 space-y-3">
+                      {isEditing ? (
+                        <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 bg-slate-50 p-3 rounded-2xl">
+                          <input
+                            value={editDraft.productName}
+                            onChange={(e) => setEditDraft((d) => ({ ...d, productName: e.target.value }))}
+                            className="col-span-2 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                          />
+                          <input
+                            value={editDraft.brand}
+                            placeholder="Brand"
+                            onChange={(e) => setEditDraft((d) => ({ ...d, brand: e.target.value }))}
+                            className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                          />
+                          <input
+                            type="number"
+                            value={editDraft.quantity}
+                            onChange={(e) => setEditDraft((d) => ({ ...d, quantity: e.target.value }))}
+                            className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                          />
+                          <input
+                            value={editDraft.unit}
+                            onChange={(e) => setEditDraft((d) => ({ ...d, unit: e.target.value }))}
+                            className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                          />
+                          <div className="flex gap-1.5">
                             <button
                               type="button"
                               onClick={() =>
                                 handlePatchItem(item.id, {
-                                  selectedProductId: alt.productId,
-                                  selectedStoreId: alt.storeId,
-                                  substitutionStatus: 'ACCEPTED',
-                                  isApproved: true,
+                                  productName: editDraft.productName,
+                                  brand: editDraft.brand || null,
+                                  quantity: Number(editDraft.quantity) || 1,
+                                  unit: editDraft.unit,
                                 })
                               }
-                              className="px-2 py-1 rounded-lg bg-emerald-700 text-white text-[10px] font-black cursor-pointer"
+                              className="px-3 py-1.5 rounded-xl bg-emerald-700 text-white text-xs font-black cursor-pointer"
                             >
-                              Accept
+                              Save
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingItemId(null)}
+                              className="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs cursor-pointer"
+                            >
+                              Cancel
                             </button>
                           </div>
-                        ))}
-                        <button
-                          type="button"
-                          onClick={() =>
-                            handlePatchItem(item.id, { substitutionStatus: 'SKIPPED', isApproved: false })
-                          }
-                          className="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-600 text-[11px] font-bold cursor-pointer"
-                        >
-                          Skip Item
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
+                        </div>
+                      ) : (
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            {best?.imageUrl ? (
+                              <img
+                                src={best.imageUrl}
+                                alt={best.productName}
+                                className="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0"
+                              />
+                            ) : (
+                              <div className="w-12 h-12 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center shrink-0">
+                                <StoreIcon className="w-5 h-5" />
+                              </div>
+                            )}
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-sm font-black text-slate-900">{item.productName}</span>
+                                {item.brand && <span className="text-[11px] font-bold text-slate-500">({item.brand})</span>}
+                                <span className="text-xs font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-lg">
+                                  {item.quantity} {item.unit}
+                                </span>
+                                <span className="text-[10px] font-bold text-slate-500">
+                                  OCR {Math.round((item.ocrConfidence || 0) * 100)}%
+                                </span>
+                              </div>
+                              {best ? (
+                                <p className="text-xs text-slate-600 mt-0.5">
+                                  Matched: <strong>{best.productName}</strong>
+                                </p>
+                              ) : (
+                                <p className="text-xs text-amber-700 mt-0.5 font-semibold">
+                                  No direct match — review alternatives or edit name.
+                                </p>
+                              )}
+                            </div>
+                          </div>
 
-      {/* Step 3: 3-Mode Basket Optimisation + Add Approved to Multi-Store Cart */}
-      {optimisation && (
-        <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-5 shadow-xs">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-base font-black text-slate-900">3. Basket Optimisation &amp; Checkout</h2>
-              <p className="text-xs text-slate-500">
-                Compare Lowest Cost, Fewer Stores, and Preferred Brands vs Single-Store baseline (₹199 min order, ₹25 delivery below ₹299).
-              </p>
-            </div>
-            {optimisation.estimatedSavingsPaise > 0 && (
-              <span className="px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-900 text-xs font-black">
-                Save {formatPaise(optimisation.estimatedSavingsPaise)} vs Single Store
-              </span>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingItemId(item.id);
+                                setEditDraft({
+                                  productName: item.productName,
+                                  brand: item.brand || '',
+                                  quantity: String(item.quantity),
+                                  unit: item.unit,
+                                });
+                              }}
+                              className="p-1.5 rounded-xl text-slate-500 hover:bg-slate-100 cursor-pointer"
+                              title="Edit item"
+                            >
+                              <Pencil className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteItem(item.id)}
+                              className="p-1.5 rounded-xl text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                              title="Delete item"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Merchant Price Comparison Grid */}
+                      {match && match.merchantQuotes.length > 0 && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                          {match.merchantQuotes.slice(0, 3).map((q) => {
+                            const selected = item.selectedProductId === q.productId;
+                            return (
+                              <button
+                                key={q.productId}
+                                type="button"
+                                onClick={() =>
+                                  handlePatchItem(item.id, {
+                                    selectedProductId: q.productId,
+                                    selectedStoreId: q.storeId,
+                                  })
+                                }
+                                className={`text-left p-2.5 rounded-2xl border flex items-center gap-2.5 transition cursor-pointer ${
+                                  selected
+                                    ? 'bg-emerald-950 text-white border-emerald-900'
+                                    : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200'
+                                }`}
+                              >
+                                {q.imageUrl && (
+                                  <img
+                                    src={q.imageUrl}
+                                    alt={q.productName}
+                                    className="w-10 h-10 rounded-lg object-cover shrink-0 bg-white"
+                                  />
+                                )}
+                                <div className="min-w-0 flex-1 text-[11px]">
+                                  <div className="font-black truncate">{q.storeName}</div>
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="font-black">{formatPaise(q.pricePaise)}</span>
+                                    {q.mrpPaise && q.mrpPaise > q.pricePaise && (
+                                      <span className="line-through opacity-60">{formatPaise(q.mrpPaise)}</span>
+                                    )}
+                                    {q.discountPct > 0 && (
+                                      <span className="text-[10px] font-black text-amber-400">{q.discountPct}% OFF</span>
+                                    )}
+                                  </div>
+                                  <div className="opacity-75 truncate">
+                                    {q.packageSize || 'Std'} • {q.stock} left • {formatPaise(q.unitPricePaisePer100)}/100u • ~{q.etaMinutes}m
+                                  </div>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             )}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            {(
-              [
-                { id: 'LOWEST_COST', icon: TrendingDown, title: 'Lowest Cost' },
-                { id: 'FEWER_STORES', icon: Layers, title: 'Fewer Stores' },
-                { id: 'PREFERRED_BRANDS', icon: Award, title: 'Preferred Brands' },
-              ] as const
-            ).map((opt) => {
-              const s = optimisation.strategies[opt.id];
-              const active = strategy === opt.id;
-              const Icon = opt.icon;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => {
-                    setStrategy(opt.id);
-                    if (activeListId) runOptimise(activeListId, opt.id);
-                  }}
-                  className={`text-left p-4 rounded-2xl border transition cursor-pointer ${
-                    active
-                      ? 'bg-emerald-950 text-white border-emerald-900 shadow-sm'
-                      : 'bg-slate-50 hover:bg-slate-100 text-slate-900 border-slate-200'
-                  }`}
-                >
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-black">
-                      <Icon className="w-4 h-4" />
-                      {opt.title}
-                    </span>
-                    <span className="text-sm font-black">{formatPaise(s.totalPayablePaise)}</span>
-                  </div>
-                  <p className={`text-[11px] ${active ? 'text-emerald-200' : 'text-slate-500'}`}>
-                    {s.merchantCount} store{s.merchantCount === 1 ? '' : 's'} • Delivery {formatPaise(s.deliveryFeesPaise)}
+          {/* SCREEN 6 & 7 — OPTIMISATION & BASKET APPROVAL */}
+          {optimisation && (
+            <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-5 shadow-xs">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-base font-black text-slate-900">3. Optimise &amp; Approve Basket</h2>
+                  <p className="text-xs text-slate-500">
+                    Choose your strategy and review store allocations, delivery charges, and savings.
                   </p>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Store breakdown */}
-          <div className="space-y-3">
-            {optimisation.recommended.allocations.map((st) => (
-              <div key={st.storeId} className="rounded-2xl border border-slate-200 p-4 bg-slate-50/70 space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <StoreIcon className="w-4 h-4 text-emerald-700" />
-                    <span className="text-sm font-black text-slate-900">{st.storeName}</span>
-                  </div>
-                  <div className="text-xs font-bold text-slate-800">
-                    Items {formatPaise(st.subtotalPaise)} + Delivery{' '}
-                    {st.deliveryFeePaise === 0 ? 'FREE' : formatPaise(st.deliveryFeePaise)}
-                  </div>
                 </div>
-                {!st.meetsMinOrder && (
-                  <p className="text-[11px] font-bold text-amber-800 bg-amber-100 px-3 py-1 rounded-xl inline-block">
-                    Add {formatPaise(st.shortfallPaise)} more to meet ₹199 minimum order for this store.
-                  </p>
+                {optimisation.estimatedSavingsPaise > 0 && (
+                  <span className="px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-900 text-xs font-black">
+                    Savings: {formatPaise(optimisation.estimatedSavingsPaise)}
+                  </span>
                 )}
-                <div className="flex flex-wrap gap-2">
-                  {st.items.map((it) => (
-                    <span
-                      key={it.listItemId}
-                      className="text-[11px] bg-white border border-slate-200 px-2.5 py-1 rounded-xl text-slate-700 font-semibold"
-                    >
-                      {it.productName} × {it.requestedQty} — {formatPaise(it.lineTotalPaise)}
-                    </span>
-                  ))}
-                </div>
               </div>
-            ))}
-          </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-slate-100">
-            <div>
-              <p className="text-xs text-slate-500">
-                Single-store baseline: {formatPaise(optimisation.strategies.SINGLE_STORE.totalPayablePaise)}
-              </p>
-              <p className="text-lg font-black text-slate-900">
-                Total Optimised Basket: {formatPaise(optimisation.recommended.totalPayablePaise)}
-              </p>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {(
+                  [
+                    { id: 'LOWEST_COST', icon: TrendingDown, title: 'Lowest Total Cost' },
+                    { id: 'FEWER_STORES', icon: Layers, title: 'Fewer Stores' },
+                    { id: 'PREFERRED_BRANDS', icon: Award, title: 'Preferred Brands' },
+                  ] as const
+                ).map((opt) => {
+                  const s = optimisation.strategies[opt.id];
+                  const active = strategy === opt.id;
+                  const Icon = opt.icon;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        setStrategy(opt.id);
+                        if (activeListId) runOptimise(activeListId, opt.id);
+                      }}
+                      className={`text-left p-4 rounded-2xl border transition cursor-pointer ${
+                        active
+                          ? 'bg-emerald-950 text-white border-emerald-900'
+                          : 'bg-slate-50 hover:bg-slate-100 text-slate-900 border-slate-200'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-black">
+                          <Icon className="w-4 h-4" />
+                          {opt.title}
+                        </span>
+                        <span className="text-sm font-black">{formatPaise(s.totalPayablePaise)}</span>
+                      </div>
+                      <p className={`text-[11px] ${active ? 'text-emerald-200' : 'text-slate-500'}`}>
+                        {s.merchantCount} store{s.merchantCount === 1 ? '' : 's'} • Delivery {formatPaise(s.deliveryFeesPaise)}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="space-y-2.5">
+                {optimisation.recommended.allocations.map((st) => (
+                  <div key={st.storeId} className="rounded-2xl border border-slate-200 p-4 bg-slate-50/70 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-sm font-black text-slate-900">{st.storeName}</span>
+                      <span className="text-xs font-bold text-slate-800">
+                        Subtotal {formatPaise(st.subtotalPaise)} + Delivery{' '}
+                        {st.deliveryFeePaise === 0 ? 'FREE' : formatPaise(st.deliveryFeePaise)}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {st.items.map((it) => (
+                        <span
+                          key={it.listItemId}
+                          className="text-[11px] bg-white border border-slate-200 px-2.5 py-1 rounded-xl text-slate-700 font-semibold"
+                        >
+                          {it.productName} × {it.requestedQty} — {formatPaise(it.lineTotalPaise)}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-slate-100">
+                <div className="text-xs space-y-0.5 text-slate-600">
+                  <div>
+                    Product Subtotal: <strong>{formatPaise(optimisation.recommended.subtotalPaise)}</strong> • Delivery:{' '}
+                    <strong>{formatPaise(optimisation.recommended.deliveryFeesPaise)}</strong> • Discounts/Savings:{' '}
+                    <strong className="text-emerald-700">{formatPaise(optimisation.estimatedSavingsPaise)}</strong>
+                  </div>
+                  <div className="text-lg font-black text-slate-900">
+                    Total Payable: {formatPaise(optimisation.recommended.totalPayablePaise)}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={addingToCart || optimising || optimisation.recommended.allocations.length === 0}
+                  onClick={handleAddApprovedToCart}
+                  className="px-6 py-3.5 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white font-black text-sm rounded-2xl inline-flex items-center gap-2 shadow-sm cursor-pointer"
+                >
+                  {addingToCart ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShoppingCart className="w-4 h-4" />}
+                  <span>{addingToCart ? 'Adding...' : 'Approve & Add to Basket'}</span>
+                </button>
+              </div>
             </div>
-            <button
-              type="button"
-              disabled={addingToCart || optimising || optimisation.recommended.allocations.length === 0}
-              onClick={handleAddApprovedToCart}
-              className="px-6 py-3.5 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white font-black text-sm rounded-2xl inline-flex items-center gap-2 shadow-sm cursor-pointer"
-            >
-              {addingToCart ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Adding to Cart...</span>
-                </>
-              ) : (
-                <>
-                  <ShoppingCart className="w-4 h-4" />
-                  <span>Add Approved Products to Cart</span>
-                </>
-              )}
-            </button>
-          </div>
-        </div>
+          )}
+        </>
       )}
     </div>
   );

@@ -663,30 +663,24 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                 Monthly Grocery List
               </h3>
               <p className="text-xs text-emerald-100 max-w-xl">
-                Upload your grocery list. Compare local prices. Shop smarter.
+                Upload your list. Compare local prices. Shop smarter.
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto shrink-0">
             <button
-              onClick={() => onOpenSmartList('upload')}
+              onClick={() => onOpenSmartList('camera')}
               className="px-4 py-2.5 bg-amber-400 hover:bg-amber-300 active:scale-95 text-slate-950 font-black text-xs rounded-xl shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Upload className="w-3.5 h-3.5" />
               <span>Scan My Grocery List</span>
             </button>
             <button
-              onClick={() => onOpenSmartList('camera')}
+              onClick={() => onOpenSmartList('upload')}
               className="px-3.5 py-2.5 bg-white/10 hover:bg-white/20 text-white font-bold text-xs rounded-xl border border-white/20 transition cursor-pointer"
             >
-              Take a Photo
-            </button>
-            <button
-              onClick={() => onOpenSmartList('gallery' as any)}
-              className="px-3.5 py-2.5 bg-white/10 hover:bg-white/20 text-white font-bold text-xs rounded-xl border border-white/20 transition cursor-pointer"
-            >
-              Gallery
+              Upload from Gallery
             </button>
             <button
               onClick={() => onOpenSmartList('pdf')}
@@ -698,7 +692,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               onClick={() => onOpenSmartList('saved')}
               className="px-3.5 py-2.5 bg-white/10 hover:bg-white/20 text-white font-bold text-xs rounded-xl border border-white/20 transition cursor-pointer"
             >
-              View Previous Lists
+              Previous Lists
             </button>
           </div>
         </section>

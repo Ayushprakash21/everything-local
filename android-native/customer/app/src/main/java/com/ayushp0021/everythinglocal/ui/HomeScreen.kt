@@ -272,7 +272,7 @@ fun HomeScreen(
                                 color = Color.White
                             )
                             Text(
-                                "Upload your grocery list. Compare local prices. Shop smarter.",
+                                "Upload your list. Compare local prices. Shop smarter.",
                                 fontSize = 11.sp,
                                 color = Color(0xFFA7F3D0),
                                 lineHeight = 14.sp
