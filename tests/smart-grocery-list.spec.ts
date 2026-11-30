@@ -261,6 +261,90 @@ test.describe('EveryBazaar AI Smart Grocery List', () => {
     expect(bgJson.budgetGuardian.priceMovements).toBeTruthy();
     expect(Array.isArray(bgJson.budgetGuardian.replenishmentRecommendations)).toBe(true);
     expect(bgJson.budgetGuardian.preferences.monthlyBudgetPaise).toBe(800000);
+
+    // 11. Security: Cross-customer isolation (Customer B cannot read/modify/approve/delete Customer A's list)
+    const regB = await request.post(`${API_BASE}/auth/register`, {
+      data: {
+        name: 'Customer B',
+        email: `smartlist_b_${uniqueSuffix}@example.com`,
+        phone: `97${uniqueSuffix.slice(-8)}`,
+        password: 'TestPassword123!',
+      },
+    });
+    expect(regB.status()).toBe(201);
+    const { token: tokenB } = await regB.json();
+    const headersB = { Authorization: `Bearer ${tokenB}` };
+
+    const getB = await request.get(`${API_BASE}/v1/smart-lists/${list.id}`, { headers: headersB });
+    expect(getB.status()).toBe(403);
+    const approveB = await request.post(`${API_BASE}/v1/smart-lists/${list.id}/approve`, { headers: headersB });
+    expect(approveB.status()).toBe(403);
+    const delB = await request.delete(`${API_BASE}/v1/smart-lists/${list.id}`, { headers: headersB });
+    expect(delB.status()).toBe(403);
+    const fileB = await request.get(`${API_BASE}/v1/smart-lists/${list.id}/uploads/${upload.id}/file`, {
+      headers: headersB,
+    });
+    expect(fileB.status()).toBe(403);
+
+    // 12. 20-item E2E correction + matching + optimisation scenario
+    const list20Res = await request.post(`${API_BASE}/v1/smart-lists`, {
+      headers,
+      data: { title: '20-Item Monthly List', monthlyBudgetPaise: 1000000 },
+    });
+    expect(list20Res.status()).toBe(201);
+    const { list: list20 } = await list20Res.json();
+
+    const twentyLines = [
+      'Aashirvaad Atta 5 kg',
+      'Toor Dal 2 kg',
+      'Amul Milk 1 l',
+      'Amul Butter 500 g',
+      'Fortune Oil 1 l',
+      'Tata Salt 1 kg',
+      'Basmati Rice 5 kg',
+      'Chini 2 kg',
+      'Moong Dal 1 kg',
+      'Chana Dal 1 kg',
+      'Haldi Powder 200 g',
+      'Mirchi Powder 200 g',
+      'Jeera 200 g',
+      'Tea 500 g',
+      'Coffee 200 g',
+      'Poha 1 kg',
+      'Besan 1 kg',
+      'Suji 1 kg',
+      '??? unclear item 1',
+      '??? unclear item 2',
+    ].join('\n');
+
+    const proc20 = await request.post(`${API_BASE}/v1/smart-lists/${list20.id}/process`, {
+      headers,
+      data: { rawText: twentyLines },
+    });
+    expect(proc20.status()).toBe(200);
+    const { items: items20 } = await proc20.json();
+    expect(items20.length).toBe(20);
+
+    const unclear20 = items20.filter((i: any) => Boolean(i.isAmbiguous));
+    expect(unclear20.length).toBe(2);
+    for (const u of unclear20) {
+      const fix = await request.patch(`${API_BASE}/v1/smart-lists/${list20.id}/items/${u.id}`, {
+        headers,
+        data: { productName: 'Paneer', quantity: 1, unit: 'pack', isAmbiguous: false, isApproved: true },
+      });
+      expect(fix.status()).toBe(200);
+    }
+
+    const match20 = await request.post(`${API_BASE}/v1/smart-lists/${list20.id}/match-products`, {
+      headers,
+      data: { lat: 22.7196, lng: 75.8577 },
+    });
+    expect(match20.status()).toBe(200);
+    const opt20 = await request.post(`${API_BASE}/v1/smart-lists/${list20.id}/optimise`, {
+      headers,
+      data: { strategy: 'LOWEST_COST', lat: 22.7196, lng: 75.8577 },
+    });
+    expect(opt20.status()).toBe(200);
   });
 
   test('UI: Home Monthly Grocery List entry point navigates cleanly with zero console errors', async ({
