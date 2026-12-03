@@ -789,11 +789,80 @@ deliveryPartnerRouter.post('/tasks/:taskId/deliver', authMiddleware, async (c) =
     if (!partner || task.riderId !== partner.id) {
       return c.json({ success: false, error: 'Forbidden: task is not assigned to this rider' }, 403);
     }
+    if (task.status === 'DELIVERED') {
+      return c.json({
+        success: false,
+        error: 'Delivery already completed',
+        code: 'DELIVERY_ALREADY_COMPLETED'
+      }, 409);
+    }
     if (task.status !== 'PICKED_UP') {
       return c.json({ success: false, error: `Invalid transition from ${task.status} to DELIVERED` }, 400);
     }
+    if (task.deliveryOtpExpiresAt && new Date(task.deliveryOtpExpiresAt).getTime() < Date.now()) {
+      return c.json({
+        success: false,
+        error: 'Delivery OTP has expired',
+        code: 'DELIVERY_OTP_EXPIRED'
+      }, 400);
+    }
+    const maxAttempts = task.deliveryOtpMaxAttempts || 5;
+    if ((task.deliveryOtpAttempts || 0) >= maxAttempts) {
+      return c.json({
+        success: false,
+        error: 'Delivery OTP locked due to maximum failed attempts exceeded',
+        code: 'DELIVERY_OTP_LOCKED'
+      }, 423);
+    }
     if (!otp || !task.deliveryOtp || otp !== task.deliveryOtp) {
-      return c.json({ success: false, error: 'Invalid customer delivery OTP' }, 400);
+      const inc = await prisma.deliveryTask.updateMany({
+        where: {
+          id: taskId,
+          riderId: partner.id,
+          status: 'PICKED_UP',
+          deliveryOtpAttempts: { lt: maxAttempts }
+        },
+        data: { deliveryOtpAttempts: { increment: 1 } }
+      });
+
+      if (inc.count === 0) {
+        const latest = await prisma.deliveryTask.findUnique({
+          where: { id: taskId },
+          select: { status: true, deliveryOtpAttempts: true }
+        }).catch(() => null);
+        if (latest?.status === 'DELIVERED') {
+          return c.json({
+            success: false,
+            error: 'Delivery already completed',
+            code: 'DELIVERY_ALREADY_COMPLETED'
+          }, 409);
+        }
+        return c.json({
+          success: false,
+          error: 'Delivery OTP locked due to maximum failed attempts exceeded',
+          code: 'DELIVERY_OTP_LOCKED'
+        }, 423);
+      }
+
+      const updatedAttempt = await prisma.deliveryTask.findUnique({
+        where: { id: taskId },
+        select: { deliveryOtpAttempts: true }
+      });
+      const used = updatedAttempt?.deliveryOtpAttempts ?? maxAttempts;
+      if (used >= maxAttempts) {
+        return c.json({
+          success: false,
+          error: 'Delivery OTP locked due to maximum failed attempts exceeded',
+          code: 'DELIVERY_OTP_LOCKED'
+        }, 423);
+      }
+
+      return c.json({
+        success: false,
+        error: 'Invalid customer delivery OTP',
+        code: 'INVALID_DELIVERY_OTP',
+        attemptsRemaining: Math.max(0, maxAttempts - used)
+      }, 400);
     }
 
     // Atomic conditional claim: only ONE concurrent request can transition PICKED_UP -> DELIVERED
@@ -806,6 +875,17 @@ deliveryPartnerRouter.post('/tasks/:taskId/deliver', authMiddleware, async (c) =
     });
 
     if (claimed.count === 0) {
+      const latest = await prisma.deliveryTask.findUnique({
+        where: { id: taskId },
+        select: { status: true }
+      }).catch(() => null);
+      if (latest?.status === 'DELIVERED') {
+        return c.json({
+          success: false,
+          error: 'Delivery already completed',
+          code: 'DELIVERY_ALREADY_COMPLETED'
+        }, 409);
+      }
       return c.json({ success: false, error: `Invalid or concurrent transition to DELIVERED` }, 400);
     }
 
@@ -889,7 +969,21 @@ deliveryPartnerRouter.post('/tasks/:taskId/deliver', authMiddleware, async (c) =
       task: formatTaskDto(updated),
       payoutPaise
     });
-  } catch (err) {
+  } catch (err: any) {
+    const msg = String(err?.message || '');
+    if (/SQLITE_BUSY|database is locked/i.test(msg)) {
+      const latest = await prisma.deliveryTask.findUnique({
+        where: { id: taskId },
+        select: { status: true }
+      }).catch(() => null);
+      if (latest?.status === 'DELIVERED') {
+        return c.json({
+          success: false,
+          error: 'Delivery already completed',
+          code: 'DELIVERY_ALREADY_COMPLETED'
+        }, 409);
+      }
+    }
     return c.json({ success: false, error: 'Failed to complete delivery' }, 500);
   }
 });

@@ -220,10 +220,45 @@ app.post('/api/auth/register', async (c) => {
   }
 });
 
-// AUTH: Login
+// AUTH: Login (with non-lockout IP sliding-window rate limit)
+const authRateMemory = new Map<string, { count: number; resetAt: number }>();
+
+async function isAuthRateLimited(c: any, scope: string, maxRequests = 30, windowSec = 60): Promise<boolean> {
+  const ip = c.req.header('CF-Connecting-IP') || c.req.header('X-Forwarded-For')?.split(',')[0]?.trim() || 'unknown';
+  if (ip === 'unknown' && c.env?.ENVIRONMENT !== 'production') return false;
+  const key = `rl_${scope}_${ip}`;
+  const now = Date.now();
+  try {
+    if (c.env?.CACHE_KV) {
+      const raw = await c.env.CACHE_KV.get(key);
+      const parsed = raw ? JSON.parse(raw) : null;
+      if (parsed && parsed.resetAt > now) {
+        if (parsed.count >= maxRequests) return true;
+        await c.env.CACHE_KV.put(key, JSON.stringify({ count: parsed.count + 1, resetAt: parsed.resetAt }), { expirationTtl: windowSec });
+        return false;
+      }
+      await c.env.CACHE_KV.put(key, JSON.stringify({ count: 1, resetAt: now + windowSec * 1000 }), { expirationTtl: windowSec });
+      return false;
+    }
+  } catch {
+    // Fall through to memory limiter
+  }
+  const mem = authRateMemory.get(key);
+  if (mem && mem.resetAt > now) {
+    if (mem.count >= maxRequests) return true;
+    mem.count += 1;
+    return false;
+  }
+  authRateMemory.set(key, { count: 1, resetAt: now + windowSec * 1000 });
+  return false;
+}
+
 app.post('/api/auth/login', async (c) => {
   const prisma = c.get('prisma');
   try {
+    if (await isAuthRateLimited(c, 'login', 30, 60)) {
+      return c.json({ error: 'Too many login attempts. Please wait a minute and try again.' }, 429);
+    }
     const body = await c.req.json();
     const identifier = body.emailOrPhone || body.email || body.phone;
     const { password } = body;

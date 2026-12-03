@@ -237,9 +237,9 @@ describe('Phase 11 — ParentOrder, MerchantChildOrder & DeliveryTask Integratio
     const goodDel = await callWorker(`/api/delivery-partner/tasks/${taskId}/deliver`, 'POST', riderAToken, { otp: dbTask!.deliveryOtp });
     expect(goodDel.status).toBe(200);
 
-    // Reused OTP rejected & no duplicate earnings
+    // Reused OTP rejected (409 DELIVERY_ALREADY_COMPLETED) & no duplicate earnings
     const reuseDel = await callWorker(`/api/delivery-partner/tasks/${taskId}/deliver`, 'POST', riderAToken, { otp: dbTask!.deliveryOtp });
-    expect(reuseDel.status).toBe(400);
+    expect(reuseDel.status).toBe(409);
 
     const ledgerRows = await prisma.riderEarningLedger.findMany({ where: { deliveryTaskId: taskId } });
     expect(ledgerRows.length).toBe(1);

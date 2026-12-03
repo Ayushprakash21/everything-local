@@ -378,7 +378,10 @@ export async function dispatchDeliveryTaskForChildOrder(prisma: any, childOrder:
         riderBasePayoutPaise: basePayoutPaise,
         totalPayoutPaise: basePayoutPaise,
         pickupOtp,
-        deliveryOtp
+        deliveryOtp,
+        deliveryOtpExpiresAt: new Date(Date.now() + 2 * 60 * 60 * 1000),
+        deliveryOtpAttempts: 0,
+        deliveryOtpMaxAttempts: 5
       }
     });
     return { dispatched: true, task, idempotent: false, pendingRider: !assignedRiderId };
