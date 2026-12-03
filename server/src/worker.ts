@@ -98,8 +98,25 @@ app.use('*', async (c, next) => {
 
 // 2. Prisma Injection Middleware
 app.use('*', async (c, next) => {
-  c.set('prisma', getPrismaClient(c.env.DB));
+  const override = !c.env?.DB ? (c.env as any)?.__PRISMA_OVERRIDE__ : undefined;
+  c.set('prisma', override || getPrismaClient(c.env.DB));
   await next();
+});
+
+// 2b. Structured 4xx/5xx telemetry middleware (checkout/stock/auth failures without PII or secrets)
+app.use('*', async (c, next) => {
+  await next();
+  const status = c.res.status;
+  if (status === 401 || status === 403 || status === 409 || status >= 500 || (status >= 400 && (c.req.path.includes('/checkout') || c.req.path.includes('/orders')))) {
+    const event = status === 401 || status === 403
+      ? 'auth_failure'
+      : status === 409
+        ? 'stock_or_state_conflict'
+        : c.req.path.includes('/checkout') || c.req.path.includes('/orders')
+          ? 'checkout_or_order_failure'
+          : 'request_failure';
+    console.warn(JSON.stringify({ event, method: c.req.method, path: c.req.path, status }));
+  }
 });
 
 // 3. Auth Helper Middleware
@@ -1490,6 +1507,193 @@ app.get('/api/customer/orders/:id', authMiddleware, async (c) => {
   }
 });
 
+// CUSTOMER: Cancel Order (ParentOrder or legacy Order) with atomic stock restoration
+app.post('/api/customer/orders/:id/cancel', authMiddleware, async (c) => {
+  const prisma = c.get('prisma');
+  const user = c.get('user')!;
+  const orderId = c.req.param('id');
+
+  try {
+    const body = await c.req.json().catch(() => ({}));
+    const reason = typeof body?.reason === 'string' && body.reason.trim()
+      ? body.reason.trim().slice(0, 240)
+      : 'Customer requested cancellation';
+
+    // 1. Check ParentOrder (multi-store) owned by authenticated customer
+    const parentOrder = await prisma.parentOrder.findUnique({
+      where: { id: orderId },
+      include: {
+        childOrders: {
+          include: { items: true }
+        }
+      }
+    });
+
+    if (parentOrder) {
+      if (parentOrder.customerId !== user.id) {
+        return c.json({ error: 'Forbidden: You do not own this order' }, 403);
+      }
+
+      if (parentOrder.status === 'CANCELLED' || parentOrder.status === 'REFUNDED') {
+        return c.json({ error: 'Order is already cancelled', code: 'ALREADY_CANCELLED' }, 409);
+      }
+
+      const cancellableParentStatuses = ['PENDING_PAYMENT', 'PLACED', 'CONFIRMED'];
+      if (!cancellableParentStatuses.includes(parentOrder.status)) {
+        return c.json({ error: `Cannot cancel order in status: ${parentOrder.status}` }, 400);
+      }
+
+      // Also reject if any child order is already out for delivery / delivered / completed
+      const blockedChild = (parentOrder.childOrders || []).find((ch: any) =>
+        ['DISPATCHED', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'DELIVERED', 'COMPLETED'].includes(ch.status)
+      );
+      if (blockedChild) {
+        return c.json({ error: `Cannot cancel order while fulfillment is ${blockedChild.status}` }, 400);
+      }
+
+      const isPaid = parentOrder.paymentStatus === 'PAID';
+      const stockWasDecremented = parentOrder.status === 'CONFIRMED';
+
+      // Atomic conditional claim: only ONE concurrent request can transition status -> CANCELLED
+      const claimed = await prisma.parentOrder.updateMany({
+        where: {
+          id: parentOrder.id,
+          customerId: user.id,
+          status: { in: cancellableParentStatuses }
+        },
+        data: {
+          status: 'CANCELLED',
+          paymentStatus: isPaid ? 'REFUNDED' : 'CANCELLED',
+          refundedAmountPaise: isPaid ? parentOrder.totalPaidPaise : 0
+        }
+      });
+
+      if (claimed.count === 0) {
+        return c.json({ error: 'Order is already cancelled or cannot be cancelled', code: 'ALREADY_CANCELLED' }, 409);
+      }
+
+      try {
+        const txOps: any[] = [
+          prisma.merchantChildOrder.updateMany({
+            where: { parentOrderId: parentOrder.id },
+            data: { status: 'CANCELLED' }
+          })
+        ];
+
+        if (stockWasDecremented) {
+          for (const child of parentOrder.childOrders || []) {
+            for (const item of child.items || []) {
+              txOps.push(
+                prisma.product.update({
+                  where: { id: item.productId },
+                  data: { stock: { increment: item.quantity } }
+                })
+              );
+            }
+          }
+        }
+
+        await prisma.$transaction(txOps);
+      } catch (txErr) {
+        // Compensating rollback if batch transaction fails
+        await prisma.parentOrder.update({
+          where: { id: parentOrder.id },
+          data: {
+            status: parentOrder.status,
+            paymentStatus: parentOrder.paymentStatus,
+            refundedAmountPaise: parentOrder.refundedAmountPaise
+          }
+        }).catch(() => null);
+        console.error('Worker ParentOrder cancel transaction failed:', { orderId });
+        return c.json({ error: 'Failed to cancel order' }, 500);
+      }
+
+      return c.json({
+        success: true,
+        message: 'Order successfully cancelled',
+        orderId: parentOrder.id,
+        status: 'CANCELLED',
+        stockRestored: stockWasDecremented,
+        reason
+      });
+    }
+
+    // 2. Fallback: Check legacy single-store Order
+    const legacyOrder = await prisma.order.findUnique({
+      where: { id: orderId },
+      include: { items: true }
+    });
+
+    if (!legacyOrder) {
+      return c.json({ error: 'Order not found' }, 404);
+    }
+
+    if (legacyOrder.customerId !== user.id) {
+      return c.json({ error: 'Forbidden: You do not own this order' }, 403);
+    }
+
+    if (legacyOrder.status === 'CANCELLED' || legacyOrder.status === 'REFUNDED') {
+      return c.json({ error: 'Order is already cancelled', code: 'ALREADY_CANCELLED' }, 409);
+    }
+
+    if (legacyOrder.status !== 'PLACED') {
+      return c.json({ error: `Cannot cancel order in status: ${legacyOrder.status}` }, 400);
+    }
+
+    const claimedLegacy = await prisma.order.updateMany({
+      where: {
+        id: legacyOrder.id,
+        customerId: user.id,
+        status: 'PLACED'
+      },
+      data: { status: 'CANCELLED' }
+    });
+
+    if (claimedLegacy.count === 0) {
+      return c.json({ error: 'Order is already cancelled or cannot be cancelled', code: 'ALREADY_CANCELLED' }, 409);
+    }
+
+    try {
+      const legacyOps: any[] = (legacyOrder.items || []).map((item: any) =>
+        prisma.product.update({
+          where: { id: item.productId },
+          data: { stock: { increment: item.quantity } }
+        })
+      );
+      legacyOps.push(
+        prisma.orderEvent.create({
+          data: {
+            orderId: legacyOrder.id,
+            status: 'CANCELLED',
+            actorId: user.id,
+            note: reason
+          }
+        })
+      );
+      await prisma.$transaction(legacyOps);
+    } catch (txErr) {
+      await prisma.order.update({
+        where: { id: legacyOrder.id },
+        data: { status: legacyOrder.status }
+      }).catch(() => null);
+      console.error('Worker Order cancel transaction failed:', { orderId });
+      return c.json({ error: 'Failed to cancel order' }, 500);
+    }
+
+    return c.json({
+      success: true,
+      message: 'Order successfully cancelled',
+      orderId: legacyOrder.id,
+      status: 'CANCELLED',
+      stockRestored: true,
+      reason
+    });
+  } catch (err) {
+    console.error('Worker order cancel error:', { orderId });
+    return c.json({ error: 'Failed to cancel order' }, 500);
+  }
+});
+
 // CUSTOMER: Orders List
 app.get('/api/customer/orders', authMiddleware, async (c) => {
   const prisma = c.get('prisma');
@@ -2806,6 +3010,17 @@ app.post('/api/upload/image', authMiddleware, async (c) => {
   } catch (err: any) {
     return c.json({ success: false, error: 'Upload failed', message: err.message }, 500);
   }
+});
+
+// Minimal non-PII error observability
+app.onError((err, c) => {
+  console.error(JSON.stringify({
+    event: 'worker_exception',
+    method: c.req.method,
+    path: c.req.path,
+    errorName: err?.name || 'Error'
+  }));
+  return c.json({ error: 'Internal server error' }, 500);
 });
 
 export default app;

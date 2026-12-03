@@ -38,6 +38,10 @@ JWT_EXPIRY = "7d"
 CORS_ORIGIN = "https://everybazar.everything-local.workers.dev"
 ENABLE_DEMO_ACCOUNTS = "false"
 
+[observability]
+enabled = true
+head_sampling_rate = 1
+
 # ==============================================================================
 # DEVELOPMENT ENVIRONMENT (EveryBazaar Development Worker)
 # Worker: everybazaar-api-dev
