@@ -111,10 +111,43 @@ describe('Phase 5 — Serviceability Boundaries, Checkout Concurrency, Inventory
 
     const statuses = [res1.status, res2.status];
     expect(statuses.filter((s) => s === 201).length).toBe(1);
-    expect(statuses.filter((s) => s !== 201).every((s) => [400, 409, 500].includes(s))).toBe(true);
+    expect(statuses.filter((s) => s === 409).length).toBe(1);
+
+    const loserRes = res1.status === 409 ? res1 : res2;
+    expect(loserRes.body.code).toBe('INSUFFICIENT_STOCK');
+    expect(String(loserRes.body.error || '')).not.toMatch(/prisma|sqlite|stack|constraint/i);
 
     const updatedProd = await prisma.product.findUnique({ where: { id: prodStock1Id } });
     expect(updatedProd?.stock).toBe(0);
+
+    const ordersForItem = await prisma.orderItem.findMany({ where: { productId: prodStock1Id } });
+    expect(ordersForItem.length).toBe(1);
+  });
+
+  it('Priority 4: Idempotent checkout prevents duplicate orders and duplicate stock deductions', async () => {
+    await prisma.cartItem.deleteMany({ where: { cart: { userId: (jwt.verify(custToken1, JWT_SECRET) as any).userId } } });
+    const stockBefore = (await prisma.product.findUnique({ where: { id: prodMultiId } }))!.stock;
+    await request(app)
+      .post('/api/customer/cart/items')
+      .set('Authorization', `Bearer ${custToken1}`)
+      .send({ storeId, productId: prodMultiId, quantity: 2 });
+
+    const idemKey = `IDEM-${Date.now()}`;
+    const first = await request(app)
+      .post('/api/customer/orders/checkout')
+      .set('Authorization', `Bearer ${custToken1}`)
+      .send({ paymentMethod: 'COD', fulfillmentMode: 'PICKUP', idempotencyKey: idemKey });
+    expect(first.status).toBe(201);
+
+    const second = await request(app)
+      .post('/api/customer/orders/checkout')
+      .set('Authorization', `Bearer ${custToken1}`)
+      .send({ paymentMethod: 'COD', fulfillmentMode: 'PICKUP', idempotencyKey: idemKey });
+    expect(second.status).toBe(200);
+    expect(second.body.order.id).toBe(first.body.order.id);
+
+    const stockAfter = (await prisma.product.findUnique({ where: { id: prodMultiId } }))!.stock;
+    expect(stockAfter).toBe(stockBefore - 2);
   });
 
   it('Priority 4: Payment confirmation & duplicate payment / cancellation state consistency', async () => {

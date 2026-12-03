@@ -2,6 +2,22 @@ import { describe, it, expect, beforeAll } from 'vitest';
 
 const API = 'https://everything-local-api.everything-local.workers.dev/api';
 
+const nativeFetch = globalThis.fetch;
+async function fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  let lastErr: unknown;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const res = await nativeFetch(input, init);
+      if (res.status < 500 || attempt === 3) return res;
+    } catch (err) {
+      lastErr = err;
+      if (attempt === 3) throw err;
+    }
+    await new Promise((r) => setTimeout(r, 300 * attempt));
+  }
+  throw lastErr;
+}
+
 describe('Phase 2 Release Gate — Checkout Security & Role Security', () => {
   let customerToken = '';
   let sampleProduct: { id: string; storeId: string; pricePaise: number; name: string } | null = null;

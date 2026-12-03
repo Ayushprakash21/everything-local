@@ -88,7 +88,11 @@ export class PaymentLifecycleEngine {
   /**
    * Safely processes an incoming payment webhook event with deduplication and signature enforcement (VULN-011)
    */
-  public static processWebhookEvent(payload: WebhookPayload, webhookSecret?: string): {
+  public static processWebhookEvent(
+    payload: WebhookPayload,
+    webhookSecret?: string,
+    expectedAmountPaise?: number
+  ): {
     success: boolean;
     isDuplicate: boolean;
     status: PaymentLifecycleStatus;
@@ -132,7 +136,21 @@ export class PaymentLifecycleEngine {
       status: payload.status
     });
 
-    // 3. State transition validation
+    // 3. Amount integrity check for payment capture/authorization
+    if (
+      expectedAmountPaise !== undefined &&
+      (payload.eventType === 'payment.captured' || payload.eventType === 'payment.authorized') &&
+      payload.amountPaise !== expectedAmountPaise
+    ) {
+      return {
+        success: false,
+        isDuplicate: false,
+        status: 'RECONCILIATION_REQUIRED',
+        message: `Payment amount mismatch for order ${payload.orderNumber}: expected ${expectedAmountPaise} paise, got ${payload.amountPaise} paise.`
+      };
+    }
+
+    // 4. State transition validation
     if (payload.eventType === 'payment.captured') {
       return {
         success: true,

@@ -761,23 +761,30 @@ router.post('/orders/checkout', authenticateToken, async (req: Request, res: Res
           }
         });
 
-        // Validate live stock inside atomic transaction before decrementing
-        const liveProd = await tx.product.findUnique({ where: { id: item.productId } });
-        if (!liveProd || liveProd.stock < item.quantity) {
-          throw new Error(
-            `Insufficient stock for "${item.product.name}". Available: ${liveProd?.stock || 0}, Requested: ${item.quantity}`
-          );
-        }
-
-        // Decrement stock atomically
-        await tx.product.update({
-          where: { id: item.productId },
+        // Atomically validate and decrement stock inside transaction (prevents overselling)
+        const stockUpdate = await tx.product.updateMany({
+          where: {
+            id: item.productId,
+            stock: { gte: item.quantity }
+          },
           data: {
             stock: {
               decrement: item.quantity
             }
           }
         });
+        if (stockUpdate.count === 0) {
+          const liveProd = await tx.product.findUnique({
+            where: { id: item.productId },
+            select: { stock: true }
+          });
+          const conflictErr = new Error(
+            `Insufficient stock for "${item.product.name}". Available: ${liveProd?.stock ?? 0}, Requested: ${item.quantity}`
+          ) as Error & { statusCode?: number; code?: string };
+          conflictErr.statusCode = 409;
+          conflictErr.code = 'INSUFFICIENT_STOCK';
+          throw conflictErr;
+        }
       }
 
       // Record Order Initial Event
@@ -806,7 +813,26 @@ router.post('/orders/checkout', authenticateToken, async (req: Request, res: Res
       message: 'Order created successfully',
       order
     });
-  } catch (error) {
+  } catch (error: any) {
+    if (error?.statusCode === 409 || error?.code === 'INSUFFICIENT_STOCK') {
+      res.status(409).json({
+        error: error.message || 'Insufficient stock for one or more items',
+        code: 'INSUFFICIENT_STOCK'
+      });
+      return;
+    }
+
+    // Handle concurrent duplicate idempotencyKey submissions cleanly
+    if (error?.code === 'P2002' && req.body?.idempotencyKey) {
+      const existingOrder = await prisma.order.findUnique({
+        where: { idempotencyKey: req.body.idempotencyKey }
+      });
+      if (existingOrder) {
+        res.status(200).json({ message: 'Order already processed', order: existingOrder });
+        return;
+      }
+    }
+
     console.error('Checkout error:', error);
     res.status(500).json({ error: 'Checkout failed' });
   }
