@@ -76,13 +76,14 @@ export const MerchantDashboard: React.FC<{ openAuth: () => void; onReturnToShop?
         request<{ store: Store }>('/merchant/store'),
         request<{ categories: ProductCategory[] }>('/categories/merchant/approved').catch(() => ({ categories: [] }))
       ]);
-      setStore(storeRes.store);
-      if (storeRes.store) {
-        setStoreFormName(storeRes.store.name || '');
-        setStoreFormDesc(storeRes.store.description || '');
-        setStoreFormAddr(storeRes.store.addressLine || '');
-        setStoreFormPin(storeRes.store.pincode || '');
-        setStoreFormRadius(String(storeRes.store.serviceRadiusKm ?? 3));
+      const resolvedStore = (storeRes as any).store || ((storeRes as any).id ? storeRes : null);
+      setStore(resolvedStore);
+      if (resolvedStore) {
+        setStoreFormName(resolvedStore.name || '');
+        setStoreFormDesc(resolvedStore.description || '');
+        setStoreFormAddr(resolvedStore.addressLine || '');
+        setStoreFormPin(resolvedStore.pincode || '');
+        setStoreFormRadius(String(resolvedStore.serviceRadiusKm ?? 3));
       }
       if (catRes.categories && catRes.categories.length > 0) {
         setApprovedCategories(catRes.categories);
@@ -95,7 +96,7 @@ export const MerchantDashboard: React.FC<{ openAuth: () => void; onReturnToShop?
         }
       }
 
-      if (storeRes.store && storeRes.store.isVerified) {
+      if (resolvedStore && resolvedStore.isVerified) {
         const [ordersRes, prodsRes, finRes] = await Promise.all([
           request<{ orders: Order[] }>('/merchant/orders'),
           request<{ products: Product[] }>('/merchant/products'),

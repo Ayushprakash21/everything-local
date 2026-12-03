@@ -13,6 +13,7 @@ import {
   Ticket,
   Store,
   Building2,
+  Shield,
   ShieldCheck,
   CheckSquare,
   Award,
