@@ -54,14 +54,15 @@ describe('Worker Location, PIN Code & Delivery Quote APIs', () => {
     expect(mumbaiRes.status).toBe(200);
     const mumbai = await mumbaiRes.json();
     expect(mumbai.pincode).toBe('400001');
-    expect(mumbai.isServiceable).toBe(true);
-    expect(mumbai.isIndoreLocal).toBe(false);
-    expect(mumbai.estimatedDeliveryText).toContain('business days');
+    expect(mumbai.isServiceable).toBe(false);
+    expect(mumbai.isLocalHyperlocal).toBe(false);
+    expect(mumbai.estimatedDeliveryText).toContain('Outside Indore');
 
     const indoreRes = await workerApp.request('http://localhost/api/location/pincode/452001', {}, mockEnv);
     expect(indoreRes.status).toBe(200);
     const indore = await indoreRes.json();
-    expect(indore.isIndoreLocal).toBe(true);
+    expect(indore.isServiceable).toBe(true);
+    expect(indore.isLocalHyperlocal).toBe(true);
   });
 
   it('GET /api/customer/addresses rejects unauthenticated requests with 401', async () => {

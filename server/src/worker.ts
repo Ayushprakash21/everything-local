@@ -1188,15 +1188,12 @@ app.post('/api/customer/orders/multi-store', authMiddleware, async (c) => {
       return c.json({ error: 'Cannot checkout an empty cart. Please add items to your basket.' }, 400);
     }
 
-    // 3. Fail-fast product availability, store status, serviceability & stock validation
-    if (customerLat !== undefined && customerLng !== undefined && customerLat !== null && customerLng !== null) {
-      const latNum = Number(customerLat);
-      const lngNum = Number(customerLng);
-      if (isNaN(latNum) || isNaN(lngNum) || latNum < 22.5 || latNum > 22.95 || lngNum < 75.6 || lngNum > 76.1) {
-        return c.json({
-          error: 'Selected delivery location is outside the Indore serviceability zone.'
-        }, 400);
-      }
+    // 3. Fail-fast product availability, store status, 3 km radius serviceability & stock validation
+    const hasCustCoords = customerLat !== undefined && customerLng !== undefined && customerLat !== null && customerLng !== null;
+    const latNum = hasCustCoords ? Number(customerLat) : NaN;
+    const lngNum = hasCustCoords ? Number(customerLng) : NaN;
+    if (hasCustCoords && (isNaN(latNum) || isNaN(lngNum))) {
+      return c.json({ error: 'Invalid delivery coordinates.' }, 400);
     }
 
     for (const item of cart.items) {
@@ -1209,6 +1206,18 @@ app.post('/api/customer/orders/multi-store', authMiddleware, async (c) => {
         return c.json({
           error: `Store "${item.product.store.name}" is not verified or is currently inactive.`
         }, 400);
+      }
+      if (hasCustCoords && item.product.store && item.product.store.latitude != null && item.product.store.longitude != null) {
+        const radiusKm = item.product.store.serviceRadiusKm || 3.0;
+        const distKm = GeospatialEngine.calculateDistanceKm(
+          { latitude: item.product.store.latitude, longitude: item.product.store.longitude },
+          { latitude: latNum, longitude: lngNum }
+        );
+        if (distKm > radiusKm) {
+          return c.json({
+            error: `Selected delivery location is outside "${item.product.store.name}" ${radiusKm} km serviceability radius (${distKm.toFixed(1)} km away).`
+          }, 400);
+        }
       }
       if (item.product.stock !== undefined && item.product.stock !== null && item.product.stock < item.quantity) {
         return c.json({

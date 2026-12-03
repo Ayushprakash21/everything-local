@@ -120,6 +120,19 @@ describe('Phase 2 Release Gate — Checkout Security & Role Security', () => {
       }),
     });
     expect(oosRes.status).toBe(400);
+
+    // Attempt out-of-3km-radius checkout inside Indore (e.g. Super Corridor ~10km from central stores)
+    const farIndoreRes = await fetch(`${API}/customer/orders/multi-store`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${customerToken}` },
+      body: JSON.stringify({
+        deliveryAddress: 'Super Corridor, Indore',
+        customerLat: 22.805,
+        customerLng: 75.79,
+        paymentMethod: 'COD',
+      }),
+    });
+    expect(farIndoreRes.status).toBe(400);
   });
 
   it('Priority 4: Server ignores tampered deliveryFeePaise (0 / -500), totalPaidPaise (1), and enforces ₹25 fee + 5% commission + idempotency', async () => {
