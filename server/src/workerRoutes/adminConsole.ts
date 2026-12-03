@@ -263,14 +263,14 @@ adminConsoleRouter.get('/audit-logs', async (c) => {
 // FOOD CATEGORIES MANAGEMENT (48 CUISINES & DISHES)
 // ==============================================================================
 adminConsoleRouter.get('/food-categories', async (c) => {
-  const user = await requireRole(c, 'CATALOG_ADMIN') || await requireRole(c, 'OPERATIONS_ADMIN') || await requireRole(c, 'SUPER_ADMIN');
+  const user = await requireRole(c, 'CATALOGUE_ADMIN') || await requireRole(c, 'OPERATIONS_ADMIN') || await requireRole(c, 'SUPER_ADMIN');
   if (!user) return c.json({ error: 'Admin access required' }, 403);
   const res = await c.env.DB.prepare(`SELECT * FROM FoodCategory ORDER BY displayOrder ASC, name ASC`).all();
   return c.json({ categories: res.results || [] });
 });
 
 adminConsoleRouter.post('/food-categories', async (c) => {
-  const user = await requireRole(c, 'CATALOG_ADMIN') || await requireRole(c, 'OPERATIONS_ADMIN') || await requireRole(c, 'SUPER_ADMIN');
+  const user = await requireRole(c, 'CATALOGUE_ADMIN') || await requireRole(c, 'OPERATIONS_ADMIN') || await requireRole(c, 'SUPER_ADMIN');
   if (!user) return c.json({ error: 'Admin access required' }, 403);
   const body = await c.req.json();
   const name = String(body.name || '').trim();
@@ -293,7 +293,7 @@ adminConsoleRouter.post('/food-categories', async (c) => {
 });
 
 adminConsoleRouter.patch('/food-categories/:id', async (c) => {
-  const user = await requireRole(c, 'CATALOG_ADMIN') || await requireRole(c, 'OPERATIONS_ADMIN') || await requireRole(c, 'SUPER_ADMIN');
+  const user = await requireRole(c, 'CATALOGUE_ADMIN') || await requireRole(c, 'OPERATIONS_ADMIN') || await requireRole(c, 'SUPER_ADMIN');
   if (!user) return c.json({ error: 'Admin access required' }, 403);
   const id = c.req.param('id');
   const existing: any = await c.env.DB.prepare(`SELECT * FROM FoodCategory WHERE id = ?`).bind(id).first();
@@ -318,7 +318,7 @@ adminConsoleRouter.patch('/food-categories/:id', async (c) => {
 });
 
 adminConsoleRouter.delete('/food-categories/:id', async (c) => {
-  const user = await requireRole(c, 'CATALOG_ADMIN') || await requireRole(c, 'OPERATIONS_ADMIN') || await requireRole(c, 'SUPER_ADMIN');
+  const user = await requireRole(c, 'CATALOGUE_ADMIN') || await requireRole(c, 'OPERATIONS_ADMIN') || await requireRole(c, 'SUPER_ADMIN');
   if (!user) return c.json({ error: 'Admin access required' }, 403);
   const id = c.req.param('id');
   await c.env.DB.prepare(`DELETE FROM FoodCategoryDish WHERE categoryId = ?`).bind(id).run();
@@ -328,7 +328,7 @@ adminConsoleRouter.delete('/food-categories/:id', async (c) => {
 });
 
 adminConsoleRouter.post('/food-categories/:id/image', async (c) => {
-  const user = await requireRole(c, 'CATALOG_ADMIN') || await requireRole(c, 'OPERATIONS_ADMIN') || await requireRole(c, 'SUPER_ADMIN');
+  const user = await requireRole(c, 'CATALOGUE_ADMIN') || await requireRole(c, 'OPERATIONS_ADMIN') || await requireRole(c, 'SUPER_ADMIN');
   if (!user) return c.json({ error: 'Admin access required' }, 403);
   const id = c.req.param('id');
   const existing: any = await c.env.DB.prepare(`SELECT * FROM FoodCategory WHERE id = ?`).bind(id).first();
@@ -349,7 +349,7 @@ adminConsoleRouter.post('/food-categories/:id/image', async (c) => {
 });
 
 adminConsoleRouter.post('/food-categories/:id/dishes', async (c) => {
-  const user = await requireRole(c, 'CATALOG_ADMIN') || await requireRole(c, 'OPERATIONS_ADMIN') || await requireRole(c, 'SUPER_ADMIN');
+  const user = await requireRole(c, 'CATALOGUE_ADMIN') || await requireRole(c, 'OPERATIONS_ADMIN') || await requireRole(c, 'SUPER_ADMIN');
   if (!user) return c.json({ error: 'Admin access required' }, 403);
   const id = c.req.param('id');
   const body = await c.req.json();

@@ -599,6 +599,9 @@ function formatTaskDto(t: any) {
 deliveryPartnerRouter.get('/tasks/offers', authMiddleware, async (c) => {
   const prisma = c.get('prisma');
   const user = c.get('user')!;
+  if (!['RIDER', 'DELIVERY_PARTNER', 'ADMIN', 'SUPER_ADMIN'].includes(user.role)) {
+    return c.json({ error: 'Forbidden: Delivery Partner role required' }, 403);
+  }
 
   try {
     const partner = await prisma.riderProfile.findUnique({

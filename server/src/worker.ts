@@ -1188,8 +1188,28 @@ app.post('/api/customer/orders/multi-store', authMiddleware, async (c) => {
       return c.json({ error: 'Cannot checkout an empty cart. Please add items to your basket.' }, 400);
     }
 
-    // 3. Fail-fast inventory stock validation
+    // 3. Fail-fast product availability, store status, serviceability & stock validation
+    if (customerLat !== undefined && customerLng !== undefined && customerLat !== null && customerLng !== null) {
+      const latNum = Number(customerLat);
+      const lngNum = Number(customerLng);
+      if (isNaN(latNum) || isNaN(lngNum) || latNum < 22.5 || latNum > 22.95 || lngNum < 75.6 || lngNum > 76.1) {
+        return c.json({
+          error: 'Selected delivery location is outside the Indore serviceability zone.'
+        }, 400);
+      }
+    }
+
     for (const item of cart.items) {
+      if (item.product.isAvailable === false) {
+        return c.json({
+          error: `Product "${item.product.name}" is currently unavailable.`
+        }, 400);
+      }
+      if (item.product.store && item.product.store.isVerified === false) {
+        return c.json({
+          error: `Store "${item.product.store.name}" is not verified or is currently inactive.`
+        }, 400);
+      }
       if (item.product.stock !== undefined && item.product.stock !== null && item.product.stock < item.quantity) {
         return c.json({
           error: `Insufficient stock for "${item.product.name}". Only ${item.product.stock} available (you requested ${item.quantity}).`
@@ -1503,6 +1523,9 @@ app.get('/api/customer/orders', authMiddleware, async (c) => {
 app.get('/api/merchant/dashboard', authMiddleware, async (c) => {
   const prisma = c.get('prisma');
   const user = c.get('user')!;
+  if (user.role !== 'MERCHANT' && user.role !== 'ADMIN' && user.role !== 'SUPER_ADMIN') {
+    return c.json({ error: 'Forbidden: Merchant role required' }, 403);
+  }
 
   try {
     const store = await prisma.store.findFirst({
