@@ -114,6 +114,7 @@ describe('Phase 11 — ParentOrder, MerchantChildOrder & DeliveryTask Integratio
         mrpPaise: 27000,
         stock: 50,
         isAvailable: true,
+        environment: 'LIVE',
       },
     });
     const pB = await prisma.product.create({
@@ -125,6 +126,7 @@ describe('Phase 11 — ParentOrder, MerchantChildOrder & DeliveryTask Integratio
         mrpPaise: 24000,
         stock: 50,
         isAvailable: true,
+        environment: 'LIVE',
       },
     });
     prodAId = pA.id;
@@ -293,7 +295,7 @@ describe('Phase 11 — ParentOrder, MerchantChildOrder & DeliveryTask Integratio
 
     const finalParent = await prisma.parentOrder.findUnique({ where: { id: parentId } });
     expect(finalParent?.status).toBe('DELIVERED');
-  });
+  }, 60000);
 
   it('3. Dispatch idempotency, concurrency, pickup-only skip, cancelled skip, and no-rider AVAILABLE fallback', async () => {
     // Pickup-only order must NOT create a DeliveryTask

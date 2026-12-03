@@ -77,7 +77,7 @@ verticalsRouter.get('/discover', async (c) => {
       where: { isOpen: true, city: 'Indore' },
       include: {
         products: {
-          where: { isAvailable: true },
+          where: { isAvailable: true, environment: { not: 'DEMO' } },
           include: { variants: true },
           take: 12
         }

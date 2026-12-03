@@ -27,6 +27,8 @@ export type Bindings = {
   ENVIRONMENT?: string;
   JWT_SECRET?: string;
   CORS_ORIGIN?: string;
+  PILOT_USER_IDS?: string;
+  PILOT_STORE_IDS?: string;
 };
 
 export type Variables = {
@@ -37,6 +39,8 @@ export type Variables = {
     email: string;
     role: string;
     storeId?: string;
+    pilotAuthorized?: boolean;
+    pilotStoreIds?: string[];
   };
 };
 
@@ -119,7 +123,59 @@ app.use('*', async (c, next) => {
   }
 });
 
-// 3. Auth Helper Middleware
+// 3. Auth & DEMO/Pilot Isolation Helpers
+function parseCsvList(val?: string): string[] {
+  if (!val || typeof val !== 'string') return [];
+  return val.split(',').map((s) => s.trim()).filter(Boolean);
+}
+
+function getOptionalVerifiedUser(c: any): Variables['user'] | undefined {
+  const authHeader = c.req.header('Authorization');
+  if (!authHeader || !authHeader.startsWith('Bearer ')) return undefined;
+  const token = authHeader.split(' ')[1];
+  try {
+    const secret = getSecret(c.env);
+    const decoded = jwt.verify(token, secret, { algorithms: ['HS256'] }) as any;
+    if (!decoded || (!decoded.userId && !decoded.id)) return undefined;
+    return {
+      ...decoded,
+      id: decoded.userId || decoded.id,
+      userId: decoded.userId || decoded.id
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+function isAuthorizedPilotUser(user?: Variables['user']): boolean {
+  return Boolean(user && user.pilotAuthorized === true);
+}
+
+function canAccessDemoProduct(user: Variables['user'] | undefined, product: { environment?: string | null; storeId: string }): boolean {
+  if (!product) return false;
+  if ((product.environment || 'DEMO').toUpperCase() !== 'DEMO') return true;
+  if (!isAuthorizedPilotUser(user)) return false;
+  if (Array.isArray(user?.pilotStoreIds) && user!.pilotStoreIds.length > 0) {
+    return user!.pilotStoreIds.includes(product.storeId);
+  }
+  return true;
+}
+
+function buildProductEnvironmentFilter(user?: Variables['user']): Record<string, any> {
+  if (!isAuthorizedPilotUser(user)) {
+    return { environment: { not: 'DEMO' } };
+  }
+  if (Array.isArray(user?.pilotStoreIds) && user!.pilotStoreIds.length > 0) {
+    return {
+      OR: [
+        { environment: { not: 'DEMO' } },
+        { environment: 'DEMO', storeId: { in: user!.pilotStoreIds } }
+      ]
+    };
+  }
+  return {};
+}
+
 export async function authMiddleware(c: any, next: any) {
   const authHeader = c.req.header('Authorization');
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -284,12 +340,24 @@ app.post('/api/auth/login', async (c) => {
     }
 
     const storeId = user.stores && user.stores.length > 0 ? user.stores[0].id : undefined;
+    const pilotAllowlist = parseCsvList(c.env?.PILOT_USER_IDS);
+    const pilotAuthorized = pilotAllowlist.includes(user.id);
+    const pilotStoreIds = pilotAuthorized ? parseCsvList(c.env?.PILOT_STORE_IDS) : undefined;
     const secret = getSecret(c.env);
-    const token = jwt.sign(
-      { userId: user.id, id: user.id, email: user.email, role: user.role, storeId },
-      secret,
-      { expiresIn: '7d' }
-    );
+    const tokenPayload: Record<string, any> = {
+      userId: user.id,
+      id: user.id,
+      email: user.email,
+      role: user.role,
+      storeId
+    };
+    if (pilotAuthorized) {
+      tokenPayload.pilotAuthorized = true;
+      if (pilotStoreIds && pilotStoreIds.length > 0) {
+        tokenPayload.pilotStoreIds = pilotStoreIds;
+      }
+    }
+    const token = jwt.sign(tokenPayload, secret, { expiresIn: '7d' });
 
     return c.json({
       user: {
@@ -409,8 +477,11 @@ app.get('/api/categories/:slug/products', async (c) => {
       if (matched) targetIds = [matched.id];
     }
 
+    const optionalUser = getOptionalVerifiedUser(c);
+    const envFilter = buildProductEnvironmentFilter(optionalUser);
     const where: any = {
       isAvailable: true,
+      ...envFilter,
       OR: subcategory
         ? [{ categoryId: { in: targetIds } }, { subcategoryId: { in: targetIds } }]
         : [
@@ -549,13 +620,15 @@ app.get('/api/customer/stores', async (c) => {
 app.get('/api/customer/stores/:id', async (c) => {
   const prisma = c.get('prisma');
   const id = c.req.param('id');
+  const optionalUser = getOptionalVerifiedUser(c);
+  const envFilter = buildProductEnvironmentFilter(optionalUser);
 
   try {
     const store = await prisma.store.findUnique({
       where: { id },
       include: {
         products: {
-          where: { isAvailable: true }
+          where: { isAvailable: true, ...envFilter }
         }
       }
     });
@@ -576,18 +649,25 @@ app.get('/api/customer/products', async (c) => {
   const storeId = c.req.query('storeId');
   const category = c.req.query('category');
   const search = c.req.query('search');
+  const optionalUser = getOptionalVerifiedUser(c);
+  const envFilter = buildProductEnvironmentFilter(optionalUser);
 
   try {
-    const where: any = { isAvailable: true };
+    const where: any = { isAvailable: true, ...envFilter };
     if (storeId) where.storeId = storeId;
     if (category && category !== 'all') {
       where.category = { contains: category };
     }
     if (search) {
-      where.OR = [
-        { name: { contains: search } },
-        { description: { contains: search } },
-        { brand: { contains: search } }
+      where.AND = [
+        ...(Array.isArray(where.AND) ? where.AND : []),
+        {
+          OR: [
+            { name: { contains: search } },
+            { description: { contains: search } },
+            { brand: { contains: search } }
+          ]
+        }
       ];
     }
 
@@ -607,13 +687,14 @@ app.get('/api/customer/products', async (c) => {
 app.get('/api/customer/products/:id', async (c) => {
   const prisma = c.get('prisma');
   const id = c.req.param('id');
+  const optionalUser = getOptionalVerifiedUser(c);
 
   try {
     const product = await prisma.product.findUnique({
       where: { id }
     });
 
-    if (!product) {
+    if (!product || !canAccessDemoProduct(optionalUser, product)) {
       return c.json({ error: 'Product not found' }, 404);
     }
 
@@ -660,12 +741,14 @@ app.get('/api/customer/cart', authMiddleware, async (c) => {
       });
     }
 
-    const subtotalPaise = cart.items.reduce((sum: number, item: any) => sum + item.unitPricePaise * item.quantity, 0);
+    const visibleItems = (cart.items || []).filter((item: any) => canAccessDemoProduct(user, item.product));
+    const filteredCart = { ...cart, items: visibleItems };
+    const subtotalPaise = visibleItems.reduce((sum: number, item: any) => sum + item.unitPricePaise * item.quantity, 0);
     const shortfallPaise = Math.max(0, MIN_MOV_PAISE - subtotalPaise);
     const meetsMinimumOrderValue = subtotalPaise >= MIN_MOV_PAISE;
 
     return c.json({
-      cart,
+      cart: filteredCart,
       subtotalPaise,
       minimumOrderValuePaise: MIN_MOV_PAISE,
       meetsMinimumOrderValue,
@@ -691,6 +774,12 @@ app.post('/api/customer/cart/items', authMiddleware, async (c) => {
     const product = await prisma.product.findUnique({ where: { id: productId } });
     if (!product) {
       return c.json({ error: 'Product not found' }, 404);
+    }
+    if (!canAccessDemoProduct(user, product)) {
+      return c.json({ error: 'Demo/pilot product is restricted', code: 'DEMO_PRODUCT_RESTRICTED' }, 403);
+    }
+    if (product.isAvailable === false && quantity > 0) {
+      return c.json({ error: 'Product is currently unavailable' }, 400);
     }
 
     const resolvedStoreId = storeId || product.storeId;
@@ -1249,6 +1338,12 @@ app.post('/api/customer/orders/multi-store', authMiddleware, async (c) => {
     }
 
     for (const item of cart.items) {
+      if (!canAccessDemoProduct(user, item.product)) {
+        return c.json({
+          error: `Product "${item.product.name}" is a restricted demo/pilot item.`,
+          code: 'DEMO_PRODUCT_RESTRICTED'
+        }, 403);
+      }
       if (item.product.isAvailable === false) {
         return c.json({
           error: `Product "${item.product.name}" is currently unavailable.`
