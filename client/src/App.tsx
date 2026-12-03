@@ -2,6 +2,7 @@ import React, { useState, Suspense, lazy } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LocationProvider, useLocation } from './context/LocationContext';
 import { CartProvider, useCart } from './context/CartContext';
+import { CustomerPreferencesProvider } from './context/CustomerPreferencesContext';
 import { Navbar } from './components/Navbar';
 import { LocationModal } from './components/LocationModal';
 import { GpsConfirmationModal } from './components/GpsConfirmationModal';
@@ -35,6 +36,7 @@ const PharmacistConsoleView = lazy(() => import('./views/pharmacy/PharmacistCons
 const RiderAppView = lazy(() => import('./views/rider/RiderAppView').then((m) => ({ default: m.RiderAppView })));
 import { HouseholdView } from './views/customer/HouseholdView';
 import { CommunityDealsView } from './views/customer/CommunityDealsView';
+import { CustomerAccountView } from './views/customer/CustomerAccountView';
 const AboutUsView = lazy(() => import('./views/about/AboutUsView').then((m) => ({ default: m.AboutUsView })));
 const WholesaleMarketplaceView = lazy(() => import('./views/wholesale/WholesaleMarketplaceView').then((m) => ({ default: m.WholesaleMarketplaceView })));
 const WholesalerConsoleView = lazy(() => import('./views/wholesale/WholesalerConsoleView').then((m) => ({ default: m.WholesalerConsoleView })));
@@ -42,6 +44,7 @@ const AppsPortalView = lazy(() => import('./views/apps/AppsPortalView').then((m)
 import { AIAssistantModal } from './components/AIAssistantModal';
 import { BrandLogo } from './components/BrandLogo';
 import { Footer } from './components/layout/Footer';
+import { DemoModeBanner } from './components/common/DemoModeBanner';
 
 import { request } from './api/client';
 import { Cart, Order, ServiceBooking } from './types';
@@ -66,8 +69,10 @@ function MainLayout() {
 
   // Primary Ecosystem Discovery Mode: 'shop' vs 'food' vs 'services' vs 'pharmacy' vs 'rider' vs 'wholesale'
   const [discoveryMode, setDiscoveryMode] = useState<'shop' | 'food' | 'healthcare' | 'services' | 'pharmacy' | 'rider' | 'wholesale'>(() => {
-    if (typeof window !== 'undefined' && window.location.pathname.toLowerCase().startsWith('/wholesale')) {
-      return 'wholesale';
+    if (typeof window !== 'undefined') {
+      const p = window.location.pathname.toLowerCase();
+      if (p.startsWith('/wholesale')) return 'wholesale';
+      if (p.startsWith('/rider')) return 'rider';
     }
     return 'shop';
   });
@@ -79,14 +84,21 @@ function MainLayout() {
     }
     return 'marketplace';
   });
-  const [customerSubView, setCustomerSubView] = useState<'home' | 'household' | 'community' | 'smart-list'>('home');
+  const [customerSubView, setCustomerSubView] = useState<'home' | 'household' | 'community' | 'smart-list' | 'account'>(() => {
+    if (typeof window !== 'undefined' && window.location.pathname.toLowerCase().startsWith('/account')) {
+      return 'account';
+    }
+    return 'home';
+  });
   const [smartListInitialMode, setSmartListInitialMode] = useState<'upload' | 'camera' | 'pdf' | 'saved' | undefined>(undefined);
   const [isAIOpen, setIsAIOpen] = useState<boolean>(false);
 
   // Shop navigation
   const [currentTab, setCurrentTab] = useState<'customer' | 'merchant' | 'admin' | 'orders' | 'checkout'>(() => {
-    if (typeof window !== 'undefined' && window.location.pathname.toLowerCase().startsWith('/admin')) {
-      return 'admin';
+    if (typeof window !== 'undefined') {
+      const p = window.location.pathname.toLowerCase();
+      if (p.startsWith('/admin')) return 'admin';
+      if (p.startsWith('/merchant')) return 'merchant';
     }
     return 'customer';
   });
@@ -345,6 +357,11 @@ function MainLayout() {
           setSmartListInitialMode('saved');
           setCustomerSubView('smart-list');
         }}
+        openAccount={() => {
+          setDiscoveryMode('shop');
+          setCurrentTab('customer');
+          setCustomerSubView('account');
+        }}
         onNavigateHome={() => navigateTo('/')}
         onNavigateAbout={() => navigateTo('/about-us')}
         onNavigateApps={() => navigateTo('/apps')}
@@ -360,6 +377,19 @@ function MainLayout() {
             if (selectedServiceProviderId) setSelectedServiceProviderId(null);
           }
         }}
+      />
+
+      <DemoModeBanner
+        user={user}
+        contextLabel={
+          currentTab === 'admin'
+            ? 'Admin Console'
+            : currentTab === 'merchant'
+            ? 'Merchant Portal'
+            : discoveryMode === 'rider'
+            ? 'Delivery Partner'
+            : 'Customer Marketplace'
+        }
       />
 
       <main className="flex-1">
@@ -430,6 +460,12 @@ function MainLayout() {
                     onBack={() => setCustomerSubView('home')}
                     openAuth={() => setIsAuthOpen(true)}
                     initialMode={smartListInitialMode}
+                  />
+                ) : customerSubView === 'account' ? (
+                  <CustomerAccountView
+                    openAuth={() => setIsAuthOpen(true)}
+                    onBackToShop={() => setCustomerSubView('home')}
+                    onOpenOrders={() => setCurrentTab('orders')}
                   />
                 ) : selectedStoreId ? (
                   <StorefrontView
@@ -694,7 +730,9 @@ export function App() {
     <AuthProvider>
       <LocationProvider>
         <CartProvider>
-          <MainLayout />
+          <CustomerPreferencesProvider>
+            <MainLayout />
+          </CustomerPreferencesProvider>
         </CartProvider>
       </LocationProvider>
     </AuthProvider>

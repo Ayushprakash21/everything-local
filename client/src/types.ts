@@ -3,8 +3,10 @@ export interface User {
   email: string;
   phone?: string;
   name: string;
-  role: 'CUSTOMER' | 'MERCHANT' | 'ADMIN';
+  role: 'CUSTOMER' | 'MERCHANT' | 'RIDER' | 'ADMIN' | 'SUPER_ADMIN' | 'OPERATIONS_ADMIN' | 'CATALOGUE_ADMIN' | 'FINANCE_ADMIN';
   storeId?: string;
+  isDemoAccount?: boolean;
+  pilotAuthorized?: boolean;
 }
 
 export interface Store {
@@ -49,6 +51,7 @@ export interface Product {
   brand?: string;
   packageSize?: string;
   barcode?: string;
+  environment?: string;
   store?: Partial<Store>;
 }
 

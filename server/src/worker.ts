@@ -11,6 +11,7 @@ import { merchantRouter } from './workerRoutes/merchant';
 import { verticalsRouter } from './workerRoutes/verticals';
 import { imageryRouter } from './workerRoutes/imagery';
 import { adminConsoleRouter } from './workerRoutes/adminConsole';
+import { adminApiRouter } from './workerRoutes/adminApi';
 import { smartListsRouter } from './workerRoutes/smartLists';
 import { healthcareRouter } from './workerRoutes/healthcare';
 import { DynamicLocationEngine, IndoreLocationEngine } from './core/locationEngine';
@@ -3209,6 +3210,8 @@ app.post('/api/admin/demo/reset', authMiddleware, async (c) => {
     return c.json({ error: 'Demo reset failed' }, 500);
   }
 });
+
+app.route('/api/admin', adminApiRouter);
 
 // Minimal non-PII error observability
 app.onError((err, c) => {

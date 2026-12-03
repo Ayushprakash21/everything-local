@@ -10,6 +10,9 @@ function resolveApiBase(): string {
     if (host.includes('-dev.') || host.startsWith('dev.') || host.includes('everybazaar-dev')) {
       return 'https://everybazaar-api-dev.everything-local.workers.dev';
     }
+    if (host.includes('-staging.') || host.startsWith('staging.') || host.includes('everybazaar-staging') || host.includes('everybazar-staging')) {
+      return 'https://everybazaar-api-staging.everything-local.workers.dev';
+    }
     // Production default for all EveryBazaar / Cloudflare worker web domains
     return 'https://everything-local-api.everything-local.workers.dev';
   }

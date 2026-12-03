@@ -2,9 +2,10 @@ import React from 'react';
 import { Product } from '../types';
 import { formatPaise } from '../api/client';
 import { useCart } from '../context/CartContext';
+import { useOptionalCustomerPreferences } from '../context/CustomerPreferencesContext';
 import { QuantityStepper } from './QuantityStepper';
 import { ImageWithFallback } from './common/ImageWithFallback';
-import { Store as StoreIcon, Sparkles, Clock, AlertTriangle } from 'lucide-react';
+import { Store as StoreIcon, Sparkles, Clock, AlertTriangle, Heart } from 'lucide-react';
 
 interface ProductCardProps {
   product: Product;
@@ -28,6 +29,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   onUpdateQuantity: propOnUpdateQuantity
 }) => {
   const { getItemQuantity, addItem, updateQuantity } = useCart();
+  const prefs = useOptionalCustomerPreferences();
+  const wishlisted = prefs ? prefs.isWishlisted(product.id) : false;
   const currentQuantity = propCurrentQuantity !== undefined ? propCurrentQuantity : getItemQuantity(product.id);
 
   const hasDiscount = Boolean(product.mrpPaise && product.mrpPaise > product.pricePaise);
@@ -102,6 +105,24 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           objectFit="contain"
           className="p-3 group-hover:scale-105 transition-transform duration-300"
         />
+
+        {prefs && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              prefs.toggleWishlist(product);
+            }}
+            aria-label={wishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
+            className={`absolute bottom-9 right-2 z-10 w-7 h-7 rounded-full border flex items-center justify-center shadow-xs transition ${
+              wishlisted
+                ? 'bg-rose-50 border-rose-200 text-rose-600'
+                : 'bg-white/90 border-slate-200 text-slate-400 hover:text-rose-500'
+            }`}
+          >
+            <Heart className={`w-3.5 h-3.5 ${wishlisted ? 'fill-rose-500' : ''}`} />
+          </button>
+        )}
 
         {/* Out of Stock Overlay */}
         {isOutOfStock && (

@@ -71,6 +71,7 @@ interface NavbarProps {
   openHousehold?: () => void;
   openCommunity?: () => void;
   openSmartList?: () => void;
+  openAccount?: () => void;
   onNavigateHome?: () => void;
   onNavigateAbout?: () => void;
   onNavigateApps?: () => void;
@@ -101,6 +102,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   openHousehold,
   openCommunity,
   openSmartList,
+  openAccount,
   onNavigateHome,
   onNavigateAbout,
   onNavigateApps,
@@ -392,6 +394,14 @@ export const Navbar: React.FC<NavbarProps> = ({
             )}
           </div>
           <div className="pt-1 border-t border-slate-100">
+            {openAccount && (
+              <button
+                onClick={() => navigate(() => openAccount())}
+                className="w-full text-left px-3 py-2 hover:bg-slate-50 rounded-xl flex items-center gap-2 text-slate-700 font-semibold cursor-pointer mb-1"
+              >
+                <User className="w-3.5 h-3.5 text-forest-700" /><span>My Account &amp; Wishlist</span>
+              </button>
+            )}
             <button
               onClick={() => navigate(() => logout())}
               className="w-full text-left px-3 py-2 hover:bg-rose-50 text-rose-600 rounded-xl flex items-center gap-2 text-xs font-bold cursor-pointer"

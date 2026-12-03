@@ -5,6 +5,26 @@ import { PrismaClient } from '@prisma/client';
 
 export const DEMO_PREFIX = 'demo21-';
 
+function loadDistinctDemoImages(): string[] {
+  const publicDir = path.resolve(process.cwd(), 'client/public');
+  const results: string[] = [];
+  const walk = (dir: string, urlPrefix: string) => {
+    if (!fs.existsSync(dir)) return;
+    const entries = fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+    for (const ent of entries) {
+      if (ent.isDirectory()) {
+        if (ent.name === 'categories') continue;
+        walk(path.join(dir, ent.name), `${urlPrefix}/${ent.name}`);
+      } else if (/\.(webp|jpg|jpeg|png)$/i.test(ent.name)) {
+        results.push(`${urlPrefix}/${ent.name}`);
+      }
+    }
+  };
+  walk(path.join(publicDir, 'products'), '/products');
+  walk(path.join(publicDir, 'product-images'), '/product-images');
+  return results.length > 0 ? results : ['/brand/product-placeholder.svg'];
+}
+
 export const DEMO_CATEGORIES = [
   { id: 'demo21-cat-01', name: 'Groceries & Staples', slug: 'demo-groceries-staples' },
   { id: 'demo21-cat-02', name: 'Dairy & Bakery', slug: 'demo-dairy-bakery' },
@@ -125,6 +145,7 @@ export function buildDemoDataset(passwordHash: string) {
   };
 
   // 500 products: 25 per store across 20 stores
+  const demoImages = loadDistinctDemoImages();
   const products: any[] = [];
   for (let s = 0; s < 20; s++) {
     const storeId = merchants[s].store.id;
@@ -149,7 +170,7 @@ export function buildDemoDataset(passwordHash: string) {
         mrpPaise: mrp,
         stock: 20 + (globalIdx % 60),
         isAvailable: true,
-        imageUrl: '/brand/product-placeholder.svg',
+        imageUrl: demoImages[(globalIdx - 1) % demoImages.length],
         environment: 'DEMO',
       });
     }
@@ -285,7 +306,7 @@ export async function seedDemoMarketplace(prisma: PrismaClient, rawPassword = pr
             pricePaise: p.pricePaise,
             mrpPaise: p.mrpPaise,
             stock: p.stock,
-            imageUrl: '/brand/product-placeholder.svg',
+            imageUrl: p.imageUrl,
             isAvailable: true,
             environment: 'DEMO',
           },
@@ -496,7 +517,7 @@ async function generateSqlFile() {
 
   for (const p of d.products) {
     lines.push(
-      `INSERT INTO "Product" (id, storeId, categoryId, name, description, category, sku, barcode, brand, packageSize, pricePaise, mrpPaise, stock, isAvailable, imageUrl, environment, createdAt, updatedAt) VALUES (${sqlEsc(p.id)}, ${sqlEsc(p.storeId)}, ${sqlEsc(p.categoryId)}, ${sqlEsc(p.name)}, ${sqlEsc(p.description)}, ${sqlEsc(p.category)}, ${sqlEsc(p.sku)}, ${sqlEsc(p.barcode)}, ${sqlEsc(p.brand)}, ${sqlEsc(p.packageSize)}, ${p.pricePaise}, ${p.mrpPaise}, ${p.stock}, 1, ${sqlEsc(p.imageUrl)}, 'DEMO', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT(id) DO UPDATE SET stock=excluded.stock, isAvailable=1, environment='DEMO';`
+      `INSERT INTO "Product" (id, storeId, categoryId, name, description, category, sku, barcode, brand, packageSize, pricePaise, mrpPaise, stock, isAvailable, imageUrl, environment, createdAt, updatedAt) VALUES (${sqlEsc(p.id)}, ${sqlEsc(p.storeId)}, ${sqlEsc(p.categoryId)}, ${sqlEsc(p.name)}, ${sqlEsc(p.description)}, ${sqlEsc(p.category)}, ${sqlEsc(p.sku)}, ${sqlEsc(p.barcode)}, ${sqlEsc(p.brand)}, ${sqlEsc(p.packageSize)}, ${p.pricePaise}, ${p.mrpPaise}, ${p.stock}, 1, ${sqlEsc(p.imageUrl)}, 'DEMO', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT(id) DO UPDATE SET stock=excluded.stock, imageUrl=excluded.imageUrl, isAvailable=1, environment='DEMO';`
     );
   }
 

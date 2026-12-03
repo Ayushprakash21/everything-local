@@ -37,7 +37,14 @@ export const MerchantDashboard: React.FC<{ openAuth: () => void; onReturnToShop?
   const [orders, setOrders] = useState<Order[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [statements, setStatements] = useState<any>(null);
-  const [activeTab, setActiveTab] = useState<'orders' | 'products' | 'finance'>('orders');
+  const [activeTab, setActiveTab] = useState<'orders' | 'products' | 'finance' | 'store'>('orders');
+  const [storeFormName, setStoreFormName] = useState('');
+  const [storeFormDesc, setStoreFormDesc] = useState('');
+  const [storeFormAddr, setStoreFormAddr] = useState('');
+  const [storeFormPin, setStoreFormPin] = useState('');
+  const [storeFormRadius, setStoreFormRadius] = useState('3');
+  const [storeSaving, setStoreSaving] = useState(false);
+  const [storeSavedMsg, setStoreSavedMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [showAddProductModal, setShowAddProductModal] = useState(false);
 
@@ -70,6 +77,13 @@ export const MerchantDashboard: React.FC<{ openAuth: () => void; onReturnToShop?
         request<{ categories: ProductCategory[] }>('/categories/merchant/approved').catch(() => ({ categories: [] }))
       ]);
       setStore(storeRes.store);
+      if (storeRes.store) {
+        setStoreFormName(storeRes.store.name || '');
+        setStoreFormDesc(storeRes.store.description || '');
+        setStoreFormAddr(storeRes.store.addressLine || '');
+        setStoreFormPin(storeRes.store.pincode || '');
+        setStoreFormRadius(String(storeRes.store.serviceRadiusKm ?? 3));
+      }
       if (catRes.categories && catRes.categories.length > 0) {
         setApprovedCategories(catRes.categories);
         if (!newProdCategoryId) {
@@ -433,6 +447,18 @@ export const MerchantDashboard: React.FC<{ openAuth: () => void; onReturnToShop?
           <DollarSign className="w-4 h-4" />
           <span>Payout & Settlement Ledger</span>
         </button>
+
+        <button
+          onClick={() => setActiveTab('store')}
+          className={`pb-3 border-b-2 flex items-center gap-2 transition ${
+            activeTab === 'store'
+              ? 'border-forest-900 text-forest-900 font-black'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          <MapPin className="w-4 h-4" />
+          <span>Store Settings</span>
+        </button>
       </div>
 
       {/* TAB 1: Live Orders */}
@@ -732,6 +758,103 @@ export const MerchantDashboard: React.FC<{ openAuth: () => void; onReturnToShop?
               <p className="text-xs text-forest-800 font-semibold">Eligible for instant weekly NEFT payout</p>
             </div>
           </div>
+        </div>
+      )}
+
+      {activeTab === 'store' && store && (
+        <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-subtle max-w-2xl space-y-5">
+          <div>
+            <h3 className="text-lg font-black text-slate-900">Store Profile &amp; Serviceability</h3>
+            <p className="text-xs text-slate-500">Update your Indore storefront details, delivery radius, and address.</p>
+          </div>
+          {storeSavedMsg && (
+            <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">
+              {storeSavedMsg}
+            </div>
+          )}
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setStoreSaving(true);
+              setStoreSavedMsg(null);
+              try {
+                await request('/merchant/store', {
+                  method: 'PUT',
+                  body: JSON.stringify({
+                    name: storeFormName,
+                    description: storeFormDesc,
+                    addressLine: storeFormAddr,
+                    pincode: storeFormPin,
+                    serviceRadiusKm: parseFloat(storeFormRadius) || 3,
+                  }),
+                });
+                setStoreSavedMsg('Store settings saved successfully.');
+                await fetchMerchantData();
+              } catch (err: any) {
+                alert(err?.message || 'Failed to update store');
+              } finally {
+                setStoreSaving(false);
+              }
+            }}
+            className="space-y-4"
+          >
+            <div>
+              <label className="text-xs font-bold text-slate-700 block mb-1">Store Name</label>
+              <input
+                value={storeFormName}
+                onChange={(e) => setStoreFormName(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold"
+                required
+              />
+            </div>
+            <div>
+              <label className="text-xs font-bold text-slate-700 block mb-1">Store Description</label>
+              <textarea
+                value={storeFormDesc}
+                onChange={(e) => setStoreFormDesc(e.target.value)}
+                rows={2}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs"
+              />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="sm:col-span-2">
+                <label className="text-xs font-bold text-slate-700 block mb-1">Address</label>
+                <input
+                  value={storeFormAddr}
+                  onChange={(e) => setStoreFormAddr(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs"
+                  required
+                />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">PIN Code</label>
+                <input
+                  value={storeFormPin}
+                  onChange={(e) => setStoreFormPin(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-mono"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="text-xs font-bold text-slate-700 block mb-1">Service Radius (km)</label>
+              <input
+                type="number"
+                step="0.5"
+                min="1"
+                max="25"
+                value={storeFormRadius}
+                onChange={(e) => setStoreFormRadius(e.target.value)}
+                className="w-40 px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={storeSaving}
+              className="px-6 py-2.5 rounded-xl bg-forest-900 hover:bg-forest-950 text-white text-xs font-black transition disabled:opacity-50"
+            >
+              {storeSaving ? 'Saving...' : 'Save Store Settings'}
+            </button>
+          </form>
         </div>
       )}
 

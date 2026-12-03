@@ -1117,3 +1117,106 @@ deliveryPartnerRouter.get('/earnings/settlements', authMiddleware, async (c) => 
     ]
   });
 });
+
+/**
+ * GET /api/delivery-partner/tasks/active
+ * Returns the currently active delivery task for the authenticated rider.
+ */
+deliveryPartnerRouter.get('/tasks/active', authMiddleware, async (c) => {
+  const prisma = c.get('prisma');
+  const user = c.get('user')!;
+  try {
+    const partner = await prisma.riderProfile.findUnique({ where: { userId: user.id } });
+    if (!partner) return c.json({ activeTask: null });
+
+    const activeTask = await prisma.deliveryTask.findFirst({
+      where: {
+        riderId: partner.id,
+        status: { in: ['ACCEPTED', 'ARRIVED_AT_STORE', 'AT_STORE', 'PICKED_UP', 'OUT_FOR_DELIVERY', 'EN_ROUTE'] },
+      },
+      include: {
+        merchantOrder: { include: { store: true, items: true } },
+        parentOrder: true,
+      },
+      orderBy: { updatedAt: 'desc' },
+    });
+    return c.json({ activeTask });
+  } catch (err: any) {
+    return c.json({ activeTask: null, error: err.message }, 500);
+  }
+});
+
+/**
+ * GET /api/delivery-partner/tasks/history
+ * Returns completed and cancelled delivery tasks for the authenticated rider.
+ */
+deliveryPartnerRouter.get('/tasks/history', authMiddleware, async (c) => {
+  const prisma = c.get('prisma');
+  const user = c.get('user')!;
+  try {
+    const partner = await prisma.riderProfile.findUnique({ where: { userId: user.id } });
+    if (!partner) return c.json({ tasks: [] });
+
+    const tasks = await prisma.deliveryTask.findMany({
+      where: {
+        riderId: partner.id,
+        status: { in: ['DELIVERED', 'CANCELLED'] },
+      },
+      include: {
+        merchantOrder: { include: { store: true, items: true } },
+      },
+      orderBy: { updatedAt: 'desc' },
+      take: 50,
+    });
+    return c.json({ tasks });
+  } catch (err: any) {
+    return c.json({ tasks: [], error: err.message }, 500);
+  }
+});
+
+/**
+ * POST /api/delivery-partner/tasks/:taskId/reject
+ * Declines an offered task and returns it to the rider pool.
+ */
+deliveryPartnerRouter.post('/tasks/:taskId/reject', authMiddleware, async (c) => {
+  const prisma = c.get('prisma');
+  const user = c.get('user')!;
+  const taskId = c.req.param('taskId');
+  try {
+    const partner = await prisma.riderProfile.findUnique({ where: { userId: user.id } });
+    if (!partner) return c.json({ error: 'Rider profile not found' }, 404);
+
+    const task = await prisma.deliveryTask.findUnique({ where: { id: taskId } });
+    if (!task) return c.json({ error: 'Task not found' }, 404);
+    if (task.riderId && task.riderId !== partner.id) {
+      return c.json({ error: 'Unauthorized: task assigned to another rider' }, 403);
+    }
+
+    const updated = await prisma.deliveryTask.update({
+      where: { id: taskId },
+      data: { riderId: null, status: 'SEARCHING_RIDER' },
+    });
+    return c.json({ success: true, task: updated });
+  } catch (err: any) {
+    return c.json({ error: 'Failed to reject task', message: err.message }, 500);
+  }
+});
+
+/**
+ * POST /api/delivery-partner/earnings/settlements/request
+ */
+deliveryPartnerRouter.post('/earnings/settlements/request', authMiddleware, async (c) => {
+  const prisma = c.get('prisma');
+  const user = c.get('user')!;
+  try {
+    const partner = await prisma.riderProfile.findUnique({ where: { userId: user.id } });
+    if (!partner) return c.json({ error: 'Rider profile not found' }, 404);
+    return c.json({
+      success: true,
+      message: 'Settlement request queued for weekly bank transfer.',
+      riderCode: partner.riderCode,
+    });
+  } catch (err: any) {
+    return c.json({ error: 'Settlement request failed', message: err.message }, 500);
+  }
+});

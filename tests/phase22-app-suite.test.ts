@@ -1,0 +1,113 @@
+import { describe, it, expect, beforeAll } from 'vitest';
+import app from '../server/src/worker';
+import { prisma } from '../server/src/db';
+import { seedDemoMarketplace } from '../scripts/seed-demo-marketplace';
+
+const DEMO_PW = process.env.DEMO_ACCOUNT_PASSWORD || 'DemoPass@2026!';
+
+const stagingEnv = {
+  ENVIRONMENT: 'staging',
+  ENABLE_DEMO_ACCOUNTS: 'true',
+  JWT_SECRET: process.env.JWT_SECRET || 'everybazar-local-dev-secret-change-in-production',
+  __PRISMA_OVERRIDE__: prisma,
+};
+
+async function callWorker(path: string, method = 'GET', token?: string, body?: any) {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  const res = await app.request(
+    `http://localhost${path}`,
+    {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    },
+    stagingEnv as any
+  );
+  const text = await res.text();
+  let json: any = null;
+  try { json = JSON.parse(text); } catch {}
+  return { status: res.status, body: json, text };
+}
+
+describe('Phase 22 — Complete 4-App Suite & Distinct Demo Imagery Verification', () => {
+  let custToken = '';
+  let merchToken = '';
+  let merch2Token = '';
+  let riderToken = '';
+  let adminToken = '';
+
+  beforeAll(async () => {
+    await seedDemoMarketplace(prisma, DEMO_PW);
+    custToken = (await callWorker('/api/auth/login', 'POST', undefined, { email: 'demo-cust-01@demo.everybazaar.local', password: DEMO_PW })).body.token;
+    merchToken = (await callWorker('/api/auth/login', 'POST', undefined, { email: 'demo-merch-01@demo.everybazaar.local', password: DEMO_PW })).body.token;
+    merch2Token = (await callWorker('/api/auth/login', 'POST', undefined, { email: 'demo-merch-02@demo.everybazaar.local', password: DEMO_PW })).body.token;
+    riderToken = (await callWorker('/api/auth/login', 'POST', undefined, { email: 'demo-rider-01@demo.everybazaar.local', password: DEMO_PW })).body.token;
+    adminToken = (await callWorker('/api/auth/login', 'POST', undefined, { email: 'demo-admin@demo.everybazaar.local', password: DEMO_PW })).body.token;
+  }, 60000);
+
+  it('1. 500 demo products use distinct real product images (not all single placeholder)', async () => {
+    const prods = await prisma.product.findMany({
+      where: { environment: 'DEMO', id: { startsWith: 'demo21-' } },
+      select: { imageUrl: true },
+    });
+    expect(prods.length).toBe(500);
+    const uniqueImages = new Set(prods.map((p) => p.imageUrl));
+    expect(uniqueImages.size).toBeGreaterThan(100);
+  });
+
+  it('2. Merchant App APIs: store settings, finance statements & cross-store isolation', async () => {
+    const storeRes = await callWorker('/api/merchant/store', 'GET', merchToken);
+    expect(storeRes.status).toBe(200);
+    expect(storeRes.body.store?.id || storeRes.body.id).toBe('demo21-store-01');
+
+    const finRes = await callWorker('/api/merchant/finance/statements', 'GET', merchToken);
+    expect(finRes.status).toBe(200);
+    expect(finRes.body.summary).toBeDefined();
+    expect(finRes.body.summary.totalGrossSalesFormatted).toBeDefined();
+    expect(finRes.body.summary.totalNetPayableFormatted).toBeDefined();
+
+    // Cross-merchant product edit denied
+    const crossEdit = await callWorker('/api/merchant/products/demo21-prod-001', 'PUT', merch2Token, { stock: 99 });
+    expect(crossEdit.status).toBe(404);
+  });
+
+  it('3. Delivery Partner App APIs: profile, active, offers, history, earnings & settlements', async () => {
+    const prof = await callWorker('/api/delivery-partner/profile', 'GET', riderToken);
+    expect(prof.status).toBe(200);
+    expect(prof.body.partner.id).toBe('demo21-rp-01');
+
+    const active = await callWorker('/api/delivery-partner/tasks/active', 'GET', riderToken);
+    expect(active.status).toBe(200);
+    expect(active.body).toHaveProperty('activeTask');
+
+    const offers = await callWorker('/api/delivery-partner/tasks/offers', 'GET', riderToken);
+    expect(offers.status).toBe(200);
+    expect(Array.isArray(offers.body.offers)).toBe(true);
+
+    const hist = await callWorker('/api/delivery-partner/tasks/history', 'GET', riderToken);
+    expect(hist.status).toBe(200);
+    expect(Array.isArray(hist.body.tasks)).toBe(true);
+
+    const earn = await callWorker('/api/delivery-partner/earnings', 'GET', riderToken);
+    expect(earn.status).toBe(200);
+    expect(typeof earn.body.totalEarningsPaise).toBe('number');
+  });
+
+  it('4. Admin Dashboard APIs & DEMO management overview + cross-role denial', async () => {
+    // Non-admin rejected
+    expect((await callWorker('/api/admin/metrics', 'GET', custToken)).status).toBe(403);
+    expect((await callWorker('/api/admin/demo/overview', 'GET', merchToken)).status).toBe(403);
+    expect((await callWorker('/api/admin/metrics', 'GET')).status).toBe(403);
+
+    // Admin allowed
+    const metrics = await callWorker('/api/admin/metrics', 'GET', adminToken);
+    expect(metrics.status).toBe(200);
+    expect(metrics.body.metrics.totalStores).toBeGreaterThanOrEqual(20);
+
+    const demoOv = await callWorker('/api/admin/demo/overview', 'GET', adminToken);
+    expect(demoOv.status).toBe(200);
+    expect(demoOv.body.demoEnabled).toBe(true);
+    expect(demoOv.body.counts.products).toBeGreaterThanOrEqual(500);
+  });
+});

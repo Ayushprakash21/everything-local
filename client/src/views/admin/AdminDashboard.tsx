@@ -13,6 +13,7 @@ import { AdminHealthcareView } from './AdminHealthcareView';
 import { AdminCatalogueEnvironmentView } from './CatalogueEnvironmentView';
 import { AdminWholesaleView } from './AdminWholesaleView';
 import { AdminAppReleaseManagerView } from './AdminAppReleaseManagerView';
+import { AdminDemoManagementView } from './AdminDemoManagementView';
 import { AdminSidebar } from './AdminSidebar';
 import {
   AdminOverviewView,
@@ -881,6 +882,7 @@ export const AdminDashboard: React.FC<{ openAuth: () => void }> = ({ openAuth })
 
       {activeSection === 'wholesale' && <AdminWholesaleView />}
       {activeSection === 'app_releases' && <AdminAppReleaseManagerView />}
+      {activeSection === 'demo_environment' && <AdminDemoManagementView />}
       </div>
     </div>
   );

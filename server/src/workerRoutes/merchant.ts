@@ -881,3 +881,62 @@ merchantRouter.put('/store', async (c) => {
     return c.json({ error: 'Failed to update store settings', message: err.message }, 500);
   }
 });
+
+/**
+ * GET /api/merchant/finance/statements
+ * Returns merchant gross sales, platform commission breakdown, net payable, and payout history.
+ */
+merchantRouter.get('/finance/statements', async (c) => {
+  const prisma = c.get('prisma');
+  const user = c.get('user')!;
+
+  try {
+    const store = await getMerchantStore(prisma, user);
+    if (!store) return c.json({ error: 'Store not found' }, 404);
+
+    const childOrders = await prisma.merchantChildOrder.findMany({
+      where: { storeId: store.id },
+      orderBy: { createdAt: 'desc' },
+      take: 200,
+    });
+
+    const completed = childOrders.filter((o: any) =>
+      ['DELIVERED', 'COLLECTED', 'COMPLETED'].includes(String(o.status || '').toUpperCase())
+    );
+    const totalGrossSalesPaise = completed.reduce((s: number, o: any) => s + Number(o.subtotalPaise || 0), 0);
+    const totalCommissionPaise = completed.reduce((s: number, o: any) => s + Number(o.commissionPaise || 0), 0);
+    const netMerchantPayablePaise = completed.reduce(
+      (s: number, o: any) => s + Number(o.merchantPayablePaise || (Number(o.subtotalPaise || 0) - Number(o.commissionPaise || 0))),
+      0
+    );
+
+    const fmt = (p: number) => `₹${(p / 100).toFixed(2)}`;
+
+    return c.json({
+      summary: {
+        totalGrossSalesPaise,
+        totalGrossSalesFormatted: fmt(totalGrossSalesPaise),
+        totalCommissionPaise,
+        totalCommissionFormatted: fmt(totalCommissionPaise),
+        totalCommissionWithheldFormatted: fmt(totalCommissionPaise),
+        netMerchantPayablePaise,
+        netMerchantPayableFormatted: fmt(netMerchantPayablePaise),
+        totalNetPayableFormatted: fmt(netMerchantPayablePaise),
+        commissionRatePct: store.commissionRatePct || 5.0,
+        completedOrdersCount: completed.length,
+        totalOrdersCount: childOrders.length,
+      },
+      payouts: completed.slice(0, 25).map((o: any) => ({
+        id: o.id,
+        orderNumber: o.childOrderNumber || o.id,
+        grossPaise: o.subtotalPaise,
+        commissionPaise: o.commissionPaise,
+        netPayablePaise: o.merchantPayablePaise,
+        status: o.status,
+        createdAt: o.createdAt,
+      })),
+    });
+  } catch (err: any) {
+    return c.json({ error: 'Failed to load merchant statements', message: err.message }, 500);
+  }
+});

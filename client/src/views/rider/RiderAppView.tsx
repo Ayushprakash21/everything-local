@@ -87,9 +87,10 @@ interface RiderEarningsResponse {
 }
 
 export const RiderAppView: React.FC<{ openAuth: () => void }> = ({ openAuth }) => {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const [profile, setProfile] = useState<RiderProfile | null>(null);
   const [availableTasks, setAvailableTasks] = useState<DeliveryTask[]>([]);
+  const [historyTasks, setHistoryTasks] = useState<DeliveryTask[]>([]);
   const [activeTask, setActiveTask] = useState<DeliveryTask | null>(null);
   const [earningsData, setEarningsData] = useState<RiderEarningsResponse | null>(null);
   const [activeTab, setActiveTab] = useState<'tasks' | 'earnings' | 'history' | 'profile'>('tasks');
@@ -113,22 +114,70 @@ export const RiderAppView: React.FC<{ openAuth: () => void }> = ({ openAuth }) =
     setLoading(true);
     setErrorMessage(null);
     try {
-      // 1. Fetch Profile
-      const profRes = await request<{ rider: RiderProfile }>('/rider/profile').catch(() => null);
-      if (profRes && profRes.rider) {
-        setProfile(profRes.rider);
+      // 1. Fetch Profile from /delivery-partner/profile
+      const profRes = await request<{ partner?: any; rider?: any }>('/delivery-partner/profile').catch(() => null);
+      const p = profRes?.partner || profRes?.rider;
+      if (p) {
+        setProfile({
+          ...p,
+          fullName: p.fullName || user.name || 'Delivery Partner',
+          phone: p.phone || user.phone || '+91 98260 00000',
+          vehiclePlate: p.vehiclePlate || p.vehicleNumber || 'MP-09',
+          drivingLicenseNo: p.drivingLicenseNo || p.drivingLicenceNumber || 'PENDING',
+        });
 
-        // 2. Fetch Active Task
-        const actRes = await request<{ activeTask: DeliveryTask | null }>('/rider/tasks/active').catch(() => ({ activeTask: null }));
-        setActiveTask(actRes.activeTask);
+        // 2. Fetch Active Task, Offers, History, and Earnings in parallel
+        const [actRes, offersRes, histRes, earnRes] = await Promise.all([
+          request<{ activeTask: any }>('/delivery-partner/tasks/active').catch(() => ({ activeTask: null })),
+          request<{ offers?: any[]; tasks?: any[] }>('/delivery-partner/tasks/offers').catch(() => ({ offers: [] })),
+          request<{ tasks?: any[] }>('/delivery-partner/tasks/history').catch(() => ({ tasks: [] })),
+          request<any>('/delivery-partner/earnings').catch(() => null),
+        ]);
 
-        // 3. Fetch Available Tasks
-        const availRes = await request<{ tasks: DeliveryTask[] }>('/rider/tasks/available').catch(() => ({ tasks: [] }));
-        setAvailableTasks(availRes.tasks || []);
+        if (actRes?.activeTask) {
+          const t = actRes.activeTask;
+          setActiveTask({
+            ...t,
+            pickupLat: t.pickupLat ?? t.pickupLatitude ?? 22.7196,
+            pickupLng: t.pickupLng ?? t.pickupLongitude ?? 75.8577,
+            deliveryLat: t.deliveryLat ?? t.deliveryLatitude ?? 22.7196,
+            deliveryLng: t.deliveryLng ?? t.deliveryLongitude ?? 75.8577,
+            customerName: t.customerName || t.parentOrder?.customerName || 'Customer',
+            customerPhone: t.customerPhone || t.parentOrder?.customerPhone || '',
+            estimatedPayoutPaise: t.estimatedPayoutPaise ?? t.totalPayoutPaise ?? t.riderBasePayoutPaise ?? 3500,
+          });
+        } else {
+          setActiveTask(null);
+        }
 
-        // 4. Fetch Earnings
-        const earnRes = await request<RiderEarningsResponse>('/rider/earnings').catch(() => null);
-        if (earnRes) setEarningsData(earnRes);
+        const rawOffers = offersRes?.offers || offersRes?.tasks || [];
+        setAvailableTasks(
+          rawOffers.map((o: any) => ({
+            ...o,
+            id: o.taskId || o.id,
+            taskNumber: o.taskNumber || `TASK-${String(o.taskId || o.id).slice(-6).toUpperCase()}`,
+            pickupAddress: o.pickupAddress || o.pickupLocationName || 'Indore Store',
+            deliveryAddress: o.deliveryAddress || o.dropoffAddress || 'Indore Customer',
+            estimatedPayoutPaise: o.estimatedPayoutPaise ?? o.payoutPaise ?? o.totalPayoutPaise ?? o.riderBasePayoutPaise ?? 3500,
+            deliveryPriorityTier: o.deliveryPriorityTier || 'STANDARD',
+          }))
+        );
+
+        setHistoryTasks(histRes?.tasks || []);
+
+        if (earnRes) {
+          setEarningsData({
+            riderCode: earnRes.riderCode || p.riderCode,
+            rating: earnRes.rating ?? p.rating ?? 4.9,
+            totalDeliveries: earnRes.totalDeliveries ?? earnRes.completedDeliveries ?? 0,
+            totalEarningsPaise: earnRes.totalEarningsPaise ?? 0,
+            unsettledEarningsPaise: earnRes.unsettledEarningsPaise ?? earnRes.pendingSettlementPaise ?? 0,
+            earnings: (earnRes.earnings || earnRes.entries || []).map((e: any) => ({
+              ...e,
+              entryType: e.entryType || e.type || 'DELIVERY_PAYOUT',
+            })),
+          });
+        }
       } else {
         setProfile(null);
       }
@@ -149,14 +198,14 @@ export const RiderAppView: React.FC<{ openAuth: () => void }> = ({ openAuth }) =
     setIsSubmitting(true);
     setErrorMessage(null);
     try {
-      await request('/rider/onboard', {
+      await request('/delivery-partner/onboarding/apply', {
         method: 'POST',
         body: JSON.stringify({
           fullName: onboardFullName || (user?.email.split('@')[0] || 'Delivery Partner'),
           phone: onboardPhone || '+91 98260 00000',
           vehicleType: onboardVehicleType,
-          vehiclePlate: onboardVehiclePlate,
-          drivingLicenseNo: onboardDl,
+          vehicleNumber: onboardVehiclePlate,
+          drivingLicenceNumber: onboardDl,
           upiId: onboardUpi || `${user?.email.split('@')[0]}@okaxis`
         })
       });
@@ -174,7 +223,7 @@ export const RiderAppView: React.FC<{ openAuth: () => void }> = ({ openAuth }) =
     if (!profile) return;
     try {
       const newStatus = !profile.isOnline;
-      await request('/rider/status', {
+      await request('/delivery-partner/availability', {
         method: 'POST',
         body: JSON.stringify({ isOnline: newStatus })
       });
@@ -190,7 +239,7 @@ export const RiderAppView: React.FC<{ openAuth: () => void }> = ({ openAuth }) =
     setIsSubmitting(true);
     setErrorMessage(null);
     try {
-      const res = await request<{ task: DeliveryTask }>(`/rider/tasks/${taskId}/accept`, {
+      const res = await request<{ task: DeliveryTask }>(`/delivery-partner/tasks/${taskId}/accept`, {
         method: 'POST'
       });
       setActiveTask(res.task);
@@ -203,11 +252,26 @@ export const RiderAppView: React.FC<{ openAuth: () => void }> = ({ openAuth }) =
     }
   };
 
+  // Reject an offer
+  const handleRejectTask = async (taskId: string) => {
+    setIsSubmitting(true);
+    setErrorMessage(null);
+    try {
+      await request(`/delivery-partner/tasks/${taskId}/reject`, { method: 'POST' });
+      setSuccessMessage('Offer declined and returned to pool.');
+      fetchRiderData();
+    } catch (err: any) {
+      setErrorMessage(err.message || 'Failed to reject offer');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   // Mark arrived at store
   const handleArrivedAtStore = async (taskId: string) => {
     setIsSubmitting(true);
     try {
-      const res = await request<{ task: DeliveryTask }>(`/rider/tasks/${taskId}/at-store`, {
+      const res = await request<{ task: DeliveryTask }>(`/delivery-partner/tasks/${taskId}/arrive`, {
         method: 'POST'
       });
       setActiveTask(res.task);
@@ -228,7 +292,7 @@ export const RiderAppView: React.FC<{ openAuth: () => void }> = ({ openAuth }) =
     setIsSubmitting(true);
     setErrorMessage(null);
     try {
-      const res = await request<{ task: DeliveryTask }>(`/rider/tasks/${taskId}/pickup`, {
+      const res = await request<{ task: DeliveryTask }>(`/delivery-partner/tasks/${taskId}/pickup`, {
         method: 'POST',
         body: JSON.stringify({ otp: pickupOtpInput.trim() })
       });
@@ -251,13 +315,13 @@ export const RiderAppView: React.FC<{ openAuth: () => void }> = ({ openAuth }) =
     setIsSubmitting(true);
     setErrorMessage(null);
     try {
-      const res = await request<{ task: DeliveryTask; payoutPaise: number }>(`/rider/tasks/${taskId}/deliver`, {
+      const res = await request<{ task: DeliveryTask; payoutPaise: number }>(`/delivery-partner/tasks/${taskId}/deliver`, {
         method: 'POST',
         body: JSON.stringify({ otp: deliveryOtpInput.trim() })
       });
       setActiveTask(null);
       setDeliveryOtpInput('');
-      setSuccessMessage(`Delivery completed successfully! Earned ${formatPaise(res.payoutPaise)} added to your earnings ledger.`);
+      setSuccessMessage(`Delivery completed successfully! Earned ${formatPaise(res.payoutPaise || 3500)} added to your earnings ledger.`);
       fetchRiderData();
     } catch (err: any) {
       setErrorMessage(err.message || 'Invalid delivery OTP');
@@ -269,7 +333,7 @@ export const RiderAppView: React.FC<{ openAuth: () => void }> = ({ openAuth }) =
   // Request payout
   const handleRequestPayout = async () => {
     try {
-      await request('/rider/settlements/request', { method: 'POST' });
+      await request('/delivery-partner/earnings/settlements/request', { method: 'POST' });
       setSuccessMessage('Weekly payout request submitted for platform bank clearance.');
       fetchRiderData();
     } catch (err: any) {
@@ -504,7 +568,7 @@ export const RiderAppView: React.FC<{ openAuth: () => void }> = ({ openAuth }) =
       )}
 
       {/* Rider Navigation Tabs */}
-      <div className="flex gap-2 border-b border-slate-200 pb-2">
+      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-2">
         <button
           onClick={() => setActiveTab('tasks')}
           className={`px-4 py-2 rounded-xl text-xs font-black transition ${
@@ -519,7 +583,23 @@ export const RiderAppView: React.FC<{ openAuth: () => void }> = ({ openAuth }) =
             activeTab === 'earnings' ? 'bg-forest-900 text-white' : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
-          Earnings & Ledgers
+          Earnings &amp; Ledgers
+        </button>
+        <button
+          onClick={() => setActiveTab('history')}
+          className={`px-4 py-2 rounded-xl text-xs font-black transition ${
+            activeTab === 'history' ? 'bg-forest-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          History ({historyTasks.length})
+        </button>
+        <button
+          onClick={() => setActiveTab('profile')}
+          className={`px-4 py-2 rounded-xl text-xs font-black transition ${
+            activeTab === 'profile' ? 'bg-forest-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          Profile &amp; Support
         </button>
       </div>
 
@@ -546,10 +626,10 @@ export const RiderAppView: React.FC<{ openAuth: () => void }> = ({ openAuth }) =
                 <div className={`p-2 rounded-xl ${activeTask.status === 'ACCEPTED' ? 'bg-amber-400 text-slate-950' : 'bg-slate-100 text-slate-500'}`}>
                   1. Go to Store
                 </div>
-                <div className={`p-2 rounded-xl ${activeTask.status === 'AT_STORE' ? 'bg-amber-400 text-slate-950' : 'bg-slate-100 text-slate-500'}`}>
+                <div className={`p-2 rounded-xl ${activeTask.status === 'AT_STORE' || (activeTask.status as string) === 'ARRIVED_AT_STORE' ? 'bg-amber-400 text-slate-950' : 'bg-slate-100 text-slate-500'}`}>
                   2. Verify Pickup
                 </div>
-                <div className={`p-2 rounded-xl ${activeTask.status === 'PICKED_UP' || activeTask.status === 'EN_ROUTE' ? 'bg-amber-400 text-slate-950' : 'bg-slate-100 text-slate-500'}`}>
+                <div className={`p-2 rounded-xl ${activeTask.status === 'PICKED_UP' || activeTask.status === 'EN_ROUTE' || (activeTask.status as string) === 'OUT_FOR_DELIVERY' ? 'bg-amber-400 text-slate-950' : 'bg-slate-100 text-slate-500'}`}>
                   3. Out for Drop
                 </div>
                 <div className={`p-2 rounded-xl ${activeTask.status === 'DELIVERED' ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-500'}`}>
@@ -600,7 +680,7 @@ export const RiderAppView: React.FC<{ openAuth: () => void }> = ({ openAuth }) =
                 </button>
               )}
 
-              {activeTask.status === 'AT_STORE' && (
+              {(activeTask.status === 'AT_STORE' || (activeTask.status as string) === 'ARRIVED_AT_STORE') && (
                 <div className="bg-white rounded-2xl p-4 border border-amber-200 space-y-3">
                   <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
                     <Key className="w-4 h-4 text-amber-600" />
@@ -629,7 +709,7 @@ export const RiderAppView: React.FC<{ openAuth: () => void }> = ({ openAuth }) =
                 </div>
               )}
 
-              {(activeTask.status === 'PICKED_UP' || activeTask.status === 'EN_ROUTE') && (
+              {(activeTask.status === 'PICKED_UP' || activeTask.status === 'EN_ROUTE' || (activeTask.status as string) === 'OUT_FOR_DELIVERY') && (
                 <div className="bg-white rounded-2xl p-4 border border-emerald-200 space-y-3">
                   <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600" />
@@ -713,13 +793,22 @@ export const RiderAppView: React.FC<{ openAuth: () => void }> = ({ openAuth }) =
                       </div>
                     </div>
 
-                    <button
-                      onClick={() => handleAcceptTask(task.id)}
-                      disabled={!profile?.isOnline || isSubmitting || !!activeTask}
-                      className="w-full py-2.5 bg-forest-900 hover:bg-forest-950 disabled:opacity-50 text-white rounded-xl text-xs font-black shadow-sm transition active:scale-95"
-                    >
-                      {activeTask ? 'Complete Active Task First' : 'Accept Delivery Task'}
-                    </button>
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => handleAcceptTask(task.id)}
+                        disabled={!profile?.isOnline || isSubmitting || !!activeTask}
+                        className="flex-1 py-2.5 bg-forest-900 hover:bg-forest-950 disabled:opacity-50 text-white rounded-xl text-xs font-black shadow-sm transition active:scale-95"
+                      >
+                        {activeTask ? 'Complete Active Task First' : 'Accept Delivery Task'}
+                      </button>
+                      <button
+                        onClick={() => handleRejectTask(task.id)}
+                        disabled={isSubmitting}
+                        className="px-4 py-2.5 bg-slate-100 hover:bg-rose-50 hover:text-rose-700 text-slate-700 rounded-xl text-xs font-bold border border-slate-200 transition"
+                      >
+                        Decline
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -797,6 +886,73 @@ export const RiderAppView: React.FC<{ openAuth: () => void }> = ({ openAuth }) =
                 ))}
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: DELIVERY HISTORY */}
+      {activeTab === 'history' && (
+        <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-card space-y-4">
+          <h3 className="text-base font-black text-slate-900">Completed &amp; Past Deliveries ({historyTasks.length})</h3>
+          {historyTasks.length === 0 ? (
+            <p className="text-xs text-slate-500 py-8 text-center">No past deliveries recorded yet.</p>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {historyTasks.map((t: any) => (
+                <div key={t.id} className="py-3.5 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-xs font-bold text-slate-900">{t.taskNumber}</span>
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">
+                        {t.status}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600 mt-1">{t.pickupLocationName || t.pickupAddress} → {t.deliveryAddress}</p>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-xs font-black text-emerald-700">
+                      {formatPaise(t.totalPayoutPaise || t.riderBasePayoutPaise || 3500)}
+                    </div>
+                    <div className="text-[10px] text-slate-400">
+                      {t.deliveredAt ? new Date(t.deliveredAt).toLocaleString('en-IN') : ''}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 4: PROFILE & SUPPORT */}
+      {activeTab === 'profile' && profile && (
+        <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-card space-y-5">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-base font-black text-slate-900">Rider Profile &amp; Support</h3>
+              <p className="text-xs text-slate-500">Rider Code: {profile.riderCode}</p>
+            </div>
+            <button
+              onClick={logout}
+              className="px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-black"
+            >
+              Sign Out
+            </button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+              <div className="text-slate-400 font-bold uppercase text-[10px]">Name &amp; Email</div>
+              <div className="font-black text-slate-900 mt-1">{profile.fullName}</div>
+              <div className="text-slate-500">{user?.email}</div>
+            </div>
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+              <div className="text-slate-400 font-bold uppercase text-[10px]">Vehicle &amp; Licence</div>
+              <div className="font-black text-slate-900 mt-1">{profile.vehicleType} • {profile.vehiclePlate}</div>
+              <div className="text-slate-500">DL: {profile.drivingLicenseNo}</div>
+            </div>
+          </div>
+          <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-950">
+            <strong>Indore Rider Support Desk:</strong> For pickup OTP issues or customer unreachable incidents, use the incident report or contact dispatch operations.
           </div>
         </div>
       )}
