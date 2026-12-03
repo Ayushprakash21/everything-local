@@ -90,9 +90,10 @@ export class DeliveryDispatchEngine {
       // Optional vehicle filter
       if (requiredVehicleType && courier.vehicleType !== requiredVehicleType) continue;
 
-      // If courier coordinates are missing, fallback to default Indore central coords
-      const courierLat = courier.currentLatitude || 22.7196;
-      const courierLon = courier.currentLongitude || 75.8577;
+      // Require real live GPS coordinates from active rider device
+      if (courier.currentLatitude == null || courier.currentLongitude == null) continue;
+      const courierLat = courier.currentLatitude;
+      const courierLon = courier.currentLongitude;
 
       const dist = this.calculateDistanceKm(pickupLat, pickupLon, courierLat, courierLon);
 

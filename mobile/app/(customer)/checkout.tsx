@@ -129,7 +129,7 @@ export default function CheckoutScreen() {
                 </Text>
                 <View style={styles.etaPill}>
                   <Clock size={12} color="#D97706" />
-                  <Text style={styles.etaText}>15-20 mins</Text>
+                  <Text style={styles.etaText}>Standard Local Delivery</Text>
                 </View>
               </View>
               <Text style={styles.addressLine}>

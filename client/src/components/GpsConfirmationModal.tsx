@@ -76,7 +76,7 @@ export const GpsConfirmationModal: React.FC = () => {
             <div className="bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-xs text-amber-800 flex items-start gap-2">
               <AlertCircle className="w-4 h-4 shrink-0 text-amber-600 mt-0.5" />
               <div>
-                <p className="font-bold">Not yet serviceable for instant 15-20 min delivery</p>
+                <p className="font-bold">Not yet serviceable for direct hyperlocal delivery</p>
                 <p className="text-[11px] text-amber-700 mt-0.5">
                   You can still browse products, explore catalogues, or select a supported hub.
                 </p>

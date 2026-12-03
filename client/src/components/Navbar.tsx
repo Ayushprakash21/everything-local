@@ -160,7 +160,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const localityName = selectedLocation
     ? selectedLocation.locality || selectedLocation.name
     : 'Select Locality';
-  const etaText = serviceability ? serviceability.deliveryEta : '15–20 Min';
+  const etaText = serviceability ? serviceability.deliveryEta : 'Indore Local';
 
   // ── Role checks ───────────────────────────────────────────────────────────
   const isMerchant = user?.role === 'MERCHANT';

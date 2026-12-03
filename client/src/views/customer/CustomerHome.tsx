@@ -232,34 +232,34 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
     ? selectedLocation.locality || selectedLocation.name
     : 'Indore';
 
-  // High-contrast, rich promotional banners
+  // Policy-accurate local commerce highlights
   const promoBanners = [
     {
       id: 1,
-      badge: 'FESTIVAL OF SAVINGS',
-      title: 'Flat 20% OFF Daily Essentials',
-      subtitle: 'Atta, rice, cold-pressed oils & fresh vegetables directly from verified Indore kiranas.',
-      code: 'USE CODE: LOCAL20',
+      badge: 'INDORE HYPERLOCAL',
+      title: 'Neighbourhood Kirana & Daily Essentials',
+      subtitle: 'Atta, rice, cold-pressed oils & groceries directly from verified Indore merchants.',
+      code: 'MIN ORDER ₹199 • ₹25 DELIVERY',
       gradient: 'from-amber-600 via-amber-700 to-amber-900',
       badgeBg: 'bg-amber-300 text-slate-950',
       accentColor: 'text-amber-300'
     },
     {
       id: 2,
-      badge: 'ZERO DELIVERY CHARGE',
-      title: 'Free Delivery on Orders Above ₹299',
-      subtitle: 'Get genuine local store pricing with ₹0 delivery charge delivered to your doorstep.',
-      code: 'DIRECT HYPERLOCAL 3 KM',
+      badge: 'MULTI-STORE CART',
+      title: 'Shop Across Nearby Local Stores',
+      subtitle: 'Add products from multiple Indore stores in one cart with transparent store-level fulfilment.',
+      code: 'TRANSPARENT STORE PRICING',
       gradient: 'from-emerald-800 via-forest-900 to-slate-950',
       badgeBg: 'bg-emerald-300 text-slate-950',
       accentColor: 'text-emerald-300'
     },
     {
       id: 3,
-      badge: 'FRESH HARVEST PROMISE',
+      badge: 'FRESH HARVEST',
       title: 'Morning Mandi Vegetables & Fruits',
-      subtitle: 'Crisp country tomatoes, Malwa potatoes & seasonal fruits sourced fresh every morning.',
-      code: `FARM DIRECT TO ${localityDisplayName.toUpperCase()}`,
+      subtitle: 'Country tomatoes, Malwa potatoes & seasonal fruits sourced from local produce vendors.',
+      code: `LOCAL TO ${localityDisplayName.toUpperCase()}`,
       gradient: 'from-orange-700 via-amber-800 to-slate-900',
       badgeBg: 'bg-orange-300 text-slate-950',
       accentColor: 'text-orange-200'
@@ -491,9 +491,9 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               Indore Hub Active
             </span>
             <span className="text-slate-300">•</span>
-            <span>15–20 Min Delivery</span>
+            <span>₹199 Min Order</span>
             <span className="text-slate-300">•</span>
-            <span className="text-amber-700">₹0 Delivery Fee &gt; ₹299</span>
+            <span className="text-amber-700">₹25 Standard Delivery</span>
           </div>
         </div>
       </section>
@@ -874,7 +874,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                   </div>
                 </div>
                 <span className="text-xs font-bold text-forest-800 bg-forest-50 px-2.5 py-1 rounded-full">
-                  {serviceability?.deliveryEta || '15-20 min'}
+                  {serviceability?.deliveryEta || 'Local Delivery'}
                 </span>
               </div>
 
@@ -909,7 +909,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                   </div>
                 </div>
                 <span className="text-xs font-bold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200">
-                  Up to 20% OFF
+                  Verified MRP Savings
                 </span>
               </div>
 
@@ -1158,7 +1158,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                         <span className="text-slate-300">•</span>
                         <span className="text-forest-800 flex items-center gap-1">
                           <Clock className="w-3 h-3" />
-                          <span>15-20 min</span>
+                          <span>{serviceability?.deliveryEta || 'Local Delivery'}</span>
                         </span>
                       </div>
                     </div>

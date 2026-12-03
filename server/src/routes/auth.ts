@@ -134,10 +134,10 @@ router.post('/register-merchant', async (req: Request, res: Response): Promise<v
 // Register
 router.post('/register', async (req: Request, res: Response): Promise<void> => {
   try {
-    // P0 Security Fix: Explicitly reject any attempt to register as an ADMIN
-    if (req.body && (req.body.role === 'ADMIN' || req.body.role === 'SUPER_ADMIN')) {
+    // P0 Security Fix: Never trust a role supplied by public registration
+    if (req.body && req.body.role && req.body.role !== 'CUSTOMER') {
       res.status(403).json({
-        error: 'Privilege escalation rejected: Administrative accounts cannot be created via public registration.'
+        error: 'Privilege escalation rejected: Public registration only creates CUSTOMER accounts.'
       });
       return;
     }
@@ -148,7 +148,7 @@ router.post('/register', async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
-    const { email, phone, name, password, role } = parse.data;
+    const { email, phone, name, password } = parse.data;
 
     const existingUser = await prisma.user.findFirst({
       where: {
@@ -171,7 +171,7 @@ router.post('/register', async (req: Request, res: Response): Promise<void> => {
         phone,
         name,
         passwordHash,
-        role
+        role: 'CUSTOMER'
       }
     });
 

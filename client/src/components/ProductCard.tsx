@@ -21,7 +21,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   product,
   storeName,
   storeDistance,
-  deliveryEta = '15-20 min',
+  deliveryEta = 'Local Delivery',
   onAddToCart,
   onSelectProduct,
   currentQuantity: propCurrentQuantity,

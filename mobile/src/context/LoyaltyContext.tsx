@@ -27,15 +27,15 @@ export const LoyaltyProvider: React.FC<{ children: React.ReactNode }> = ({ child
       code: 'FIRSTLOCAL',
       title: '₹50 OFF on Your First Order',
       discountPaise: 5000,
-      minOrderPaise: 29900,
+      minOrderPaise: 19900,
       description: 'Valid for new customers across all Indore stores.'
     },
     {
       id: 'OFFER-2',
       code: 'PALASIAFREE',
-      title: 'Free Delivery at Palasia Kirana',
+      title: 'Local Kirana Savings at Palasia Kirana',
       discountPaise: 2500,
-      minOrderPaise: 29900,
+      minOrderPaise: 19900,
       storeCategory: 'grocery',
       description: 'Merchant-funded delivery voucher for neighbourhood orders.'
     },

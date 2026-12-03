@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { useLocation } from '../../context/LocationContext';
 import { request, formatPaise } from '../../api/client';
 import { MainContentContainer } from '../../components/layout/MainContentContainer';
 import { ImageWithFallback } from '../../components/common/ImageWithFallback';
@@ -74,30 +75,34 @@ export const PharmacyHomeView: React.FC<PharmacyHomeViewProps> = ({
   openAuth
 }) => {
   const { user } = useAuth();
+  const { coords } = useLocation();
   const [medicines, setMedicines] = useState<Medicine[]>([]);
   const [pharmacies, setPharmacies] = useState<Pharmacy[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedFilter, setSelectedFilter] = useState<'ALL' | 'PRESCRIPTION' | 'OTC' | 'DEVICES' | 'FIRST_AID'>('ALL');
 
   useEffect(() => {
     const fetchPharmacyData = async () => {
       setLoading(true);
+      setErrorMsg(null);
       try {
+        const locationQuery = coords?.lat && coords?.lng ? `?lat=${coords.lat}&lng=${coords.lng}` : '';
         const [medsRes, pharRes] = await Promise.all([
           request<{ medicines: Medicine[] }>('/pharmacy/medicines'),
-          request<{ pharmacies: Pharmacy[] }>('/pharmacy/licensed-pharmacies?lat=22.7196&lng=75.8577')
+          request<{ pharmacies: Pharmacy[] }>(`/pharmacy/licensed-pharmacies${locationQuery}`)
         ]);
         setMedicines(medsRes.medicines || []);
         setPharmacies(pharRes.pharmacies || []);
-      } catch (err) {
-        console.error('Failed to load pharmacy data:', err);
+      } catch (err: any) {
+        setErrorMsg(err?.message || 'Unable to load licensed pharmacies right now.');
       } finally {
         setLoading(false);
       }
     };
     fetchPharmacyData();
-  }, []);
+  }, [coords?.lat, coords?.lng]);
 
   const filteredMedicines = medicines.filter((med) => {
     const matchesSearch =

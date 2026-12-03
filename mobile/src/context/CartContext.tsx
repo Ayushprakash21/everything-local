@@ -31,7 +31,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!user) {
       setCart(null);
       setSubtotalPaise(0);
-      setShortfallPaise(29900);
+      setShortfallPaise(19900);
       setMeetsMinimumOrderValue(false);
       return;
     }

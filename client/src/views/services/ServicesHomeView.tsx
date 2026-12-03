@@ -64,17 +64,17 @@ export const ServicesHomeView: React.FC<ServicesHomeViewProps> = ({
     {
       badge: 'VERIFIED PROFESSIONALS',
       title: 'Licensed Electricians & AC Maintenance',
-      subtitle: 'Fast 60-min arrival, 90-day service warranty and upfront transparent pricing.',
-      code: 'ZERO VISIT FEE ON REPAIRS',
+      subtitle: 'Trained Indore technicians with upfront service pricing and clear slot scheduling.',
+      code: 'TRANSPARENT PRICING',
       gradient: 'from-emerald-900 via-teal-900 to-slate-950',
       badgeBg: 'bg-emerald-300 text-slate-950',
       accentColor: 'text-emerald-300'
     },
     {
-      badge: 'FESTIVAL SPECIAL',
+      badge: 'HOME CARE IN INDORE',
       title: 'Deep Home Cleaning & Sofa Shampooing',
-      subtitle: 'Single-disc scrubbing, bathroom descaling & German extraction machines.',
-      code: 'UP TO 25% OFF PACKAGES',
+      subtitle: 'Professional home hygiene and equipment-backed cleaning across Indore localities.',
+      code: 'BOOK SCHEDULED SLOTS',
       gradient: 'from-amber-700 via-orange-800 to-slate-950',
       badgeBg: 'bg-amber-300 text-slate-950',
       accentColor: 'text-amber-200'

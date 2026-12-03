@@ -129,14 +129,6 @@ export const WholesalerConsoleView: React.FC<WholesalerConsoleViewProps> = ({
     loadConsole();
   }, [user]);
 
-  const handleDemoWholesalerLogin = async () => {
-    try {
-      await login('wholesaler@everythinglocal.in', 'Password@123');
-    } catch (err: any) {
-      alert(err.message || 'Demo login failed');
-    }
-  };
-
   const handleRegisterWholesaler = async (e: React.FormEvent) => {
     e.preventDefault();
     setOnboardStatus(null);
@@ -250,16 +242,10 @@ export const WholesalerConsoleView: React.FC<WholesalerConsoleViewProps> = ({
           WHOLESALER APP & CONSOLE
         </span>
         <h2 className="text-xl font-black text-slate-900">EveryBazaar Wholesaler Console</h2>
-        <p className="text-xs text-slate-600">Sign in with your Wholesaler account or try the verified Indore Wholesale Mandi demo account.</p>
+        <p className="text-xs text-slate-600">Sign in with your Wholesaler account or register your Indore wholesale business.</p>
         <div className="space-y-2.5">
           <button onClick={openAuth} className="w-full py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black shadow-md shadow-amber-100 transition">
             Wholesaler Sign In / Register
-          </button>
-          <button
-            onClick={handleDemoWholesalerLogin}
-            className="w-full py-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-900 text-xs font-bold"
-          >
-            Demo Wholesaler Login (Malwa Agro & FMCG)
           </button>
           <button onClick={onBackToMarketplace} className="text-xs font-bold text-slate-500 hover:underline">
             Back to Wholesale Marketplace

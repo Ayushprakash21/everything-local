@@ -575,7 +575,7 @@ app.get('/api/customer/products/:id', async (c) => {
 app.get('/api/customer/cart', authMiddleware, async (c) => {
   const prisma = c.get('prisma');
   const user = c.get('user')!;
-  const MIN_MOV_PAISE = 29900;
+  const MIN_MOV_PAISE = 19900;
 
   try {
     let cart = await prisma.cart.findFirst({
@@ -1210,11 +1210,11 @@ app.post('/api/customer/orders/multi-store', authMiddleware, async (c) => {
       storeMap.set(sId, list);
     }
 
-    // 5. Minimum Order Value check (₹299)
-    if (itemsSubtotalPaise < 29900) {
-      const shortfallRs = ((29900 - itemsSubtotalPaise) / 100).toFixed(2);
+    // 5. Minimum Order Value check (₹199)
+    if (itemsSubtotalPaise < 19900) {
+      const shortfallRs = ((19900 - itemsSubtotalPaise) / 100).toFixed(2);
       return c.json({
-        error: `Minimum order value for Indore delivery is ₹299.00. Please add ₹${shortfallRs} more to proceed.`
+        error: `Minimum order value for Indore delivery is ₹199.00. Please add ₹${shortfallRs} more to proceed.`
       }, 400);
     }
 
@@ -1231,11 +1231,8 @@ app.post('/api/customer/orders/multi-store', authMiddleware, async (c) => {
     const extraStops = Math.max(0, storeIds.length - 1);
     const multiStoreSurchargePaise = extraStops * 1500;
 
-    const clientDeliveryFeePaise = typeof body.deliveryFeePaise === 'number' && body.deliveryFeePaise > 0 ? body.deliveryFeePaise : null;
-    const clientTotalPaidPaise = typeof body.totalPaidPaise === 'number' && body.totalPaidPaise > 0 ? body.totalPaidPaise : null;
-
-    const totalDeliveryFeePaise = clientDeliveryFeePaise ?? (chosenTier.baseFee + multiStoreSurchargePaise);
-    const totalPaidPaise = clientTotalPaidPaise ?? (itemsSubtotalPaise + totalDeliveryFeePaise);
+    const totalDeliveryFeePaise = chosenTier.baseFee + multiStoreSurchargePaise;
+    const totalPaidPaise = itemsSubtotalPaise + totalDeliveryFeePaise;
 
     const parentOrderNumber = idempotencyKey || `EL-ORD-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
 

@@ -95,7 +95,7 @@ export default function CartScreen() {
 
   const deliveryFeePaise = fulfillmentMode === 'PICKUP' ? 0 : 2500; // ₹25
   const totalAmountPaise = subtotalPaise + deliveryFeePaise;
-  const movTargetPaise = 29900;
+  const movTargetPaise = 19900;
   const progressRatio = Math.min(1.0, subtotalPaise / movTargetPaise);
 
   return (
@@ -133,7 +133,7 @@ export default function CartScreen() {
           </View>
         )}
 
-        {/* Minimum Order Value (₹299) Free Delivery Progress */}
+        {/* Minimum Order Value (₹199) Progress */}
         <View style={[styles.movCard, meetsMinimumOrderValue && styles.movCardSuccess]}>
           <View style={styles.movRow}>
             <View style={styles.movIconBox}>
@@ -142,10 +142,10 @@ export default function CartScreen() {
             <View style={{ flex: 1, marginLeft: 8 }}>
               <Text style={styles.movTitle}>
                 {meetsMinimumOrderValue
-                  ? '🎉 Free Local Delivery Unlocked!'
-                  : `Add ${formatPaise(shortfallPaise)} more for Free Delivery`}
+                  ? 'Minimum order value met — Ready to checkout'
+                  : `Add ${formatPaise(shortfallPaise)} more to reach ₹199 minimum`}
               </Text>
-              <Text style={styles.movSub}>Minimum Order Value: ₹299.00</Text>
+              <Text style={styles.movSub}>Minimum Order Value: ₹199.00 • Standard Delivery: ₹25.00</Text>
             </View>
           </View>
 

@@ -276,7 +276,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
                 <div className="flex items-center gap-2 pt-1 border-t border-slate-200/60 text-forest-800 font-semibold text-[11px]">
                   <Clock className="w-3.5 h-3.5" />
-                  <span>15-20 min neighborhood delivery or ₹0 store pickup</span>
+                  <span>₹25 standard delivery or ₹0 store pickup</span>
                 </div>
               </div>
             </div>

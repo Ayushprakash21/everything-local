@@ -41,19 +41,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, defaultRo
     }
   };
 
-  const handleQuickLogin = async (quickEmail: string) => {
-    setError(null);
-    setLoading(true);
-    try {
-      await login(quickEmail, 'Password@123');
-      onClose();
-    } catch (err: any) {
-      setError(err.message || 'Quick login failed');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden relative animate-in fade-in zoom-in-95 duration-200">
@@ -85,43 +72,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, defaultRo
               {error}
             </div>
           )}
-
-          {/* Quick Demo Logins for Indore Pilot */}
-          <div className="mb-5 p-3 bg-amber-50 rounded-xl border border-amber-200">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-800 block mb-1.5">
-              Quick Pilot Demo Accounts
-            </span>
-            <div className="flex flex-wrap gap-1.5">
-              <button
-                type="button"
-                onClick={() => handleQuickLogin('ayush@example.com')}
-                className="px-2.5 py-1 text-xs bg-white text-slate-700 rounded-lg border border-amber-300 hover:bg-amber-100 font-medium"
-              >
-                Customer (Ayush)
-              </button>
-              <button
-                type="button"
-                onClick={() => handleQuickLogin('sharma.kirana@everythinglocal.in')}
-                className="px-2.5 py-1 text-xs bg-white text-slate-700 rounded-lg border border-amber-300 hover:bg-amber-100 font-medium"
-              >
-                Merchant (Sharma Kirana)
-              </button>
-              <button
-                type="button"
-                onClick={() => handleQuickLogin('admin@everythinglocal.in')}
-                className="px-2.5 py-1 text-xs bg-white text-slate-700 rounded-lg border border-amber-300 hover:bg-amber-100 font-medium"
-              >
-                Admin (Super)
-              </button>
-              <button
-                type="button"
-                onClick={() => handleQuickLogin('quickfix.indore@everythinglocal.in')}
-                className="px-2.5 py-1 text-xs bg-white text-emerald-800 rounded-lg border border-emerald-300 hover:bg-emerald-50 font-bold"
-              >
-                Service Partner (QuickFix)
-              </button>
-            </div>
-          </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             {isRegister && (

@@ -319,7 +319,7 @@ export const AIAssistantModal: React.FC<AIAssistantModalProps> = ({
                             )}
                             {opt.type === 'FASTEST_EXPRESS' && (
                               <span className="text-[9px] font-black uppercase bg-amber-500 text-slate-950 px-2 py-0.5 rounded-full">
-                                15-20 Min Express
+                                Express Delivery
                               </span>
                             )}
                           </div>

@@ -88,16 +88,16 @@ export default function CustomerHomeScreen() {
     {
       badge: 'EVERYDAY ESSENTIALS',
       title: 'Fresh Vegetables & Kirana',
-      subtitle: 'Direct from neighborhood shops in 15-20 min',
-      code: 'FREE DELIVERY > ₹299',
+      subtitle: 'Direct from verified neighbourhood shops in Indore',
+      code: 'MIN ORDER ₹199 • ₹25 DELIVERY',
       bgColor: '#064e3b',
       accentColor: '#f59e0b'
     },
     {
-      badge: 'LOCAL OFFERS',
-      title: 'Flat 15% OFF on Dairy & Bakery',
-      subtitle: 'Fresh milk, artisanal breads and organic eggs',
-      code: 'USE CODE: LOCAL15',
+      badge: 'LOCAL MERCHANTS',
+      title: 'Dairy, Bakery & Household Staples',
+      subtitle: 'Fresh milk, breads and daily groceries at store MRP',
+      code: 'TRANSPARENT STORE PRICING',
       bgColor: '#d97706',
       accentColor: '#fef3c7'
     },
@@ -135,7 +135,7 @@ export default function CustomerHomeScreen() {
     fetchStores();
   };
 
-  // Extract products across stores for Blinkit-style discovery carousels
+  // Extract products across stores with stock & category relevance ranking
   const allProducts = useMemo(() => {
     const list: Product[] = [];
     stores.forEach((store) => {
@@ -146,17 +146,26 @@ export default function CustomerHomeScreen() {
     return list;
   }, [stores]);
 
+  const isProductInStock = (p: Product) => ((p as any).stockQty ?? (p as any).stockQuantity ?? 1) > 0;
+
   const everydayEssentials = useMemo(() => {
-    return allProducts.slice(0, 8);
+    const stapleCategories = new Set(['grocery', 'bakery', 'dairy', 'produce', 'personal_care']);
+    return [...allProducts]
+      .filter(isProductInStock)
+      .sort((a, b) => {
+        const aScore = (stapleCategories.has(a.category) ? 2 : 0) + (a.mrpPaise > a.pricePaise ? 1 : 0);
+        const bScore = (stapleCategories.has(b.category) ? 2 : 0) + (b.mrpPaise > b.pricePaise ? 1 : 0);
+        return bScore - aScore;
+      })
+      .slice(0, 8);
   }, [allProducts]);
 
   const fruitsAndVeggies = useMemo(() => {
-    const matched = allProducts.filter((p) => p.category === 'produce' || p.category === 'grocery');
-    return (matched.length > 0 ? matched : allProducts).slice(0, 8);
+    return allProducts.filter((p) => isProductInStock(p) && (p.category === 'produce' || p.category === 'grocery')).slice(0, 8);
   }, [allProducts]);
 
   const specialOffers = useMemo(() => {
-    return allProducts.filter((p) => p.mrpPaise > p.pricePaise).slice(0, 8);
+    return allProducts.filter((p) => isProductInStock(p) && p.mrpPaise > p.pricePaise).slice(0, 8);
   }, [allProducts]);
 
   return (
@@ -259,7 +268,7 @@ export default function CustomerHomeScreen() {
 
         {/* Healthcare & Doctor Appointments Discovery Card */}
         <TouchableOpacity
-          onPress={() => router.push('/(customer)/healthcare')}
+          onPress={() => router.push('/(customer)/healthcare' as any)}
           style={{
             marginHorizontal: 16,
             marginTop: 14,
@@ -455,23 +464,23 @@ export default function CustomerHomeScreen() {
                 </View>
                 <View style={styles.ratingBadge}>
                   <Star size={12} color="#d97706" fill="#d97706" />
-                  <Text style={styles.ratingText}>{store.rating || 4.8}</Text>
+                  <Text style={styles.ratingText}>{store.rating ? String(store.rating) : 'New'}</Text>
                 </View>
               </View>
 
               <View style={styles.storeMetaRow}>
                 <View style={styles.metaItem}>
                   <Clock size={13} color="#047857" />
-                  <Text style={styles.metaText}>15-20 min</Text>
+                  <Text style={styles.metaText}>Local Delivery</Text>
                 </View>
                 <Text style={styles.metaDivider}>•</Text>
                 <View style={styles.metaItem}>
                   <MapPin size={13} color="#64748b" />
-                  <Text style={styles.metaText}>{formatDistance(store.distanceKm || 1.2)}</Text>
+                  <Text style={styles.metaText}>{store.distanceKm ? formatDistance(store.distanceKm) : 'Indore'}</Text>
                 </View>
                 <Text style={styles.metaDivider}>•</Text>
                 <View style={styles.metaItem}>
-                  <Text style={styles.freeDelText}>Free delivery &gt; ₹299</Text>
+                  <Text style={styles.freeDelText}>₹25 Delivery • Min ₹199</Text>
                 </View>
               </View>
 

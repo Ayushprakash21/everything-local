@@ -36,7 +36,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   });
 
   const [subtotalPaise, setSubtotalPaise] = useState<number>(0);
-  const [shortfallPaise, setShortfallPaise] = useState<number>(29900);
+  const [shortfallPaise, setShortfallPaise] = useState<number>(19900);
   const [meetsMinimumOrderValue, setMeetsMinimumOrderValue] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isCartOpen, setIsCartOpen] = useState<boolean>(false);
@@ -52,12 +52,12 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setCart(parsedCart);
           const total = (parsedCart.items || []).reduce((sum, item) => sum + item.unitPricePaise * item.quantity, 0);
           setSubtotalPaise(total);
-          setMeetsMinimumOrderValue(total >= 29900);
-          setShortfallPaise(Math.max(0, 29900 - total));
+          setMeetsMinimumOrderValue(total >= 19900);
+          setShortfallPaise(Math.max(0, 19900 - total));
         } else {
           setCart(null);
           setSubtotalPaise(0);
-          setShortfallPaise(29900);
+          setShortfallPaise(19900);
           setMeetsMinimumOrderValue(false);
         }
       } catch {
@@ -221,7 +221,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       localStorage.removeItem(GUEST_CART_STORAGE_KEY);
       setCart(null);
       setSubtotalPaise(0);
-      setShortfallPaise(29900);
+      setShortfallPaise(19900);
       setMeetsMinimumOrderValue(false);
       return;
     }
