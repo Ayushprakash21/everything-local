@@ -157,7 +157,7 @@ merchantRouter.post('/products', async (c) => {
         sku: sku?.trim() || null,
         brand: brand?.trim() || null,
         packageSize: packageSize?.trim() || null,
-        environment: 'LIVE'
+        environment: (user.id.startsWith('demo21-') || (user as any).isDemoAccount) ? 'DEMO' : 'LIVE'
       }
     });
 
@@ -310,11 +310,13 @@ export async function dispatchDeliveryTaskForChildOrder(prisma: any, childOrder:
   let assignedRiderId: string | null = null;
 
   if (typeof pickupLat === 'number' && typeof pickupLng === 'number') {
+    const isDemoStore = String(store.id || '').startsWith('demo21-');
     const riders = await prisma.riderProfile.findMany({
       where: {
         isOnline: true,
         isActive: true,
-        approvalStatus: 'APPROVED'
+        approvalStatus: 'APPROVED',
+        ...(isDemoStore ? { id: { startsWith: 'demo21-' } } : { NOT: { id: { startsWith: 'demo21-' } } })
       },
       include: {
         tasks: {

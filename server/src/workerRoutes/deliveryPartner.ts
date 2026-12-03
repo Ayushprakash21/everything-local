@@ -633,7 +633,16 @@ deliveryPartnerRouter.get('/tasks/offers', authMiddleware, async (c) => {
       take: 5
     });
 
-    const offers = tasks.map((t: any) => ({
+    const isDemoRider = partner.id.startsWith('demo21-') || user.id.startsWith('demo21-');
+    const filteredTasks = tasks.filter((t: any) => {
+      const isDemoTask =
+        String(t.id || '').startsWith('demo21-') ||
+        String(t.merchantOrder?.storeId || '').startsWith('demo21-') ||
+        String(t.parentOrder?.customerId || '').startsWith('demo21-');
+      return isDemoRider ? isDemoTask : !isDemoTask;
+    });
+
+    const offers = filteredTasks.map((t: any) => ({
       offerId: `OFFER-${t.id}`,
       taskId: t.id,
       partnerId: partner.id,

@@ -27,6 +27,7 @@ export type Bindings = {
   ENVIRONMENT?: string;
   JWT_SECRET?: string;
   CORS_ORIGIN?: string;
+  ENABLE_DEMO_ACCOUNTS?: string;
   PILOT_USER_IDS?: string;
   PILOT_STORE_IDS?: string;
 };
@@ -41,6 +42,7 @@ export type Variables = {
     storeId?: string;
     pilotAuthorized?: boolean;
     pilotStoreIds?: string[];
+    isDemoAccount?: boolean;
   };
 };
 
@@ -147,13 +149,27 @@ function getOptionalVerifiedUser(c: any): Variables['user'] | undefined {
   }
 }
 
+function isDemoEnvironmentEnabled(env?: Bindings): boolean {
+  return env?.ENVIRONMENT !== 'production' && env?.ENABLE_DEMO_ACCOUNTS === 'true';
+}
+
+function isDemoIdentity(user?: { id?: string; email?: string }): boolean {
+  return Boolean(
+    user && (String(user.id || '').startsWith('demo21-') || String(user.email || '').endsWith('@demo.everybazaar.local'))
+  );
+}
+
 function isAuthorizedPilotUser(user?: Variables['user']): boolean {
   return Boolean(user && user.pilotAuthorized === true);
 }
 
 function canAccessDemoProduct(user: Variables['user'] | undefined, product: { environment?: string | null; storeId: string }): boolean {
   if (!product) return false;
-  if ((product.environment || 'DEMO').toUpperCase() !== 'DEMO') return true;
+  const env = (product.environment || 'DEMO').toUpperCase();
+  if (user?.isDemoAccount) {
+    return env === 'DEMO';
+  }
+  if (env !== 'DEMO') return true;
   if (!isAuthorizedPilotUser(user)) return false;
   if (Array.isArray(user?.pilotStoreIds) && user!.pilotStoreIds.length > 0) {
     return user!.pilotStoreIds.includes(product.storeId);
@@ -162,6 +178,9 @@ function canAccessDemoProduct(user: Variables['user'] | undefined, product: { en
 }
 
 function buildProductEnvironmentFilter(user?: Variables['user']): Record<string, any> {
+  if (user?.isDemoAccount) {
+    return { environment: 'DEMO' };
+  }
   if (!isAuthorizedPilotUser(user)) {
     return { environment: { not: 'DEMO' } };
   }
@@ -339,10 +358,15 @@ app.post('/api/auth/login', async (c) => {
       return c.json({ error: 'Invalid credentials' }, 401);
     }
 
+    const demoUser = isDemoIdentity(user);
+    if (demoUser && !isDemoEnvironmentEnabled(c.env)) {
+      return c.json({ error: 'Demo accounts are disabled in production', code: 'DEMO_ACCOUNTS_DISABLED' }, 403);
+    }
+
     const storeId = user.stores && user.stores.length > 0 ? user.stores[0].id : undefined;
     const pilotAllowlist = parseCsvList(c.env?.PILOT_USER_IDS);
-    const pilotAuthorized = pilotAllowlist.includes(user.id);
-    const pilotStoreIds = pilotAuthorized ? parseCsvList(c.env?.PILOT_STORE_IDS) : undefined;
+    const pilotAuthorized = pilotAllowlist.includes(user.id) || (demoUser && isDemoEnvironmentEnabled(c.env));
+    const pilotStoreIds = pilotAuthorized && !demoUser ? parseCsvList(c.env?.PILOT_STORE_IDS) : undefined;
     const secret = getSecret(c.env);
     const tokenPayload: Record<string, any> = {
       userId: user.id,
@@ -351,6 +375,9 @@ app.post('/api/auth/login', async (c) => {
       role: user.role,
       storeId
     };
+    if (demoUser) {
+      tokenPayload.isDemoAccount = true;
+    }
     if (pilotAuthorized) {
       tokenPayload.pilotAuthorized = true;
       if (pilotStoreIds && pilotStoreIds.length > 0) {
@@ -3139,6 +3166,47 @@ app.post('/api/upload/image', authMiddleware, async (c) => {
     });
   } catch (err: any) {
     return c.json({ success: false, error: 'Upload failed', message: err.message }, 500);
+  }
+});
+
+// ADMIN: Demo-only reset endpoint (strictly blocked in production)
+app.post('/api/admin/demo/reset', authMiddleware, async (c) => {
+  const user = c.get('user')!;
+  if (user.role !== 'ADMIN' && user.role !== 'SUPER_ADMIN') {
+    return c.json({ error: 'Forbidden: Admin role required' }, 403);
+  }
+  if (!isDemoEnvironmentEnabled(c.env)) {
+    return c.json({ error: 'Demo reset is strictly disabled in production', code: 'DEMO_RESET_FORBIDDEN' }, 403);
+  }
+  const prisma = c.get('prisma');
+  try {
+    const deletedLedger = await prisma.riderEarningLedger.deleteMany({
+      where: { id: { startsWith: 'demo21-' } }
+    });
+    const deletedTasks = await prisma.deliveryTask.deleteMany({
+      where: { id: { startsWith: 'demo21-' } }
+    });
+    const deletedOrders = await prisma.parentOrder.deleteMany({
+      where: { id: { startsWith: 'demo21-' } }
+    });
+    const deletedCartItems = await prisma.cartItem.deleteMany({
+      where: { productId: { startsWith: 'demo21-' } }
+    });
+    const resetProducts = await prisma.product.updateMany({
+      where: { id: { startsWith: 'demo21-' }, environment: 'DEMO' },
+      data: { stock: 50, isAvailable: true }
+    });
+    return c.json({
+      success: true,
+      environment: c.env.ENVIRONMENT || 'staging',
+      deletedLedger: deletedLedger.count,
+      deletedTasks: deletedTasks.count,
+      deletedOrders: deletedOrders.count,
+      deletedCartItems: deletedCartItems.count,
+      resetProducts: resetProducts.count
+    });
+  } catch (err: any) {
+    return c.json({ error: 'Demo reset failed' }, 500);
   }
 });
 
