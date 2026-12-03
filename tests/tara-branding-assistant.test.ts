@@ -124,7 +124,8 @@ describe('Everything Local — Tara Shopping Saathi & Official Branding Acceptan
         path.resolve(__dirname, '../android-native/core/designsystem/src/main/java/com/ayushp0021/everythinglocal/core/designsystem/BrandLogos.kt'),
         'utf8'
       );
-      expect(brandLogos).toContain('EveryBazaar');
+      expect(brandLogos).toContain('"Every"');
+      expect(brandLogos).toContain('"Bazaar"');
     });
 
     it('ensures Android HomeScreen.kt has Ask Tara pill and Made for India brand ribbon', () => {
