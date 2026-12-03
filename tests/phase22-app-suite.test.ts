@@ -110,4 +110,26 @@ describe('Phase 22 — Complete 4-App Suite & Distinct Demo Imagery Verification
     expect(demoOv.body.demoEnabled).toBe(true);
     expect(demoOv.body.counts.products).toBeGreaterThanOrEqual(500);
   });
+
+  it('5. Customer server-side preferences persistence & cross-user isolation', async () => {
+    expect((await callWorker('/api/customer/preferences', 'GET')).status).toBe(401);
+
+    const putRes = await callWorker('/api/customer/preferences', 'PUT', custToken, {
+      wishlistProducts: [{ id: 'demo21-prod-001', name: 'Test Item' }],
+      recentlyViewed: [{ id: 'demo21-prod-002', name: 'Viewed Item' }],
+      notifications: [{ id: 'n1', title: 'Hello', body: 'World', createdAt: new Date().toISOString(), read: false }],
+    });
+    expect(putRes.status).toBe(200);
+
+    const getRes = await callWorker('/api/customer/preferences', 'GET', custToken);
+    expect(getRes.status).toBe(200);
+    expect(getRes.body.wishlistProducts.length).toBe(1);
+    expect(getRes.body.recentlyViewed.length).toBe(1);
+
+    // Other customer has isolated empty preferences
+    const otherLogin = await callWorker('/api/auth/login', 'POST', undefined, { email: 'demo-cust-02@demo.everybazaar.local', password: DEMO_PW });
+    const otherGet = await callWorker('/api/customer/preferences', 'GET', otherLogin.body.token);
+    expect(otherGet.status).toBe(200);
+    expect(otherGet.body.wishlistProducts.length).toBe(0);
+  });
 });

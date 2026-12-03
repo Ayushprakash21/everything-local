@@ -1195,6 +1195,54 @@ app.delete('/api/customer/addresses/:id', authMiddleware, async (c) => {
   }
 });
 
+// CUSTOMER: Server-side preferences persistence (wishlist, recentlyViewed, notifications)
+const memoryPreferencesStore = new Map<string, string>();
+
+app.get('/api/customer/preferences', authMiddleware, async (c) => {
+  const user = c.get('user')!;
+  const key = `cust_prefs:${user.id}`;
+  try {
+    let raw: string | null = null;
+    if (c.env?.CACHE_KV?.get) {
+      raw = await c.env.CACHE_KV.get(key);
+    } else {
+      raw = memoryPreferencesStore.get(key) ?? null;
+    }
+    const parsed = raw ? JSON.parse(raw) : {};
+    return c.json({
+      wishlistProducts: Array.isArray(parsed.wishlistProducts) ? parsed.wishlistProducts : [],
+      recentlyViewed: Array.isArray(parsed.recentlyViewed) ? parsed.recentlyViewed : [],
+      notifications: Array.isArray(parsed.notifications) ? parsed.notifications : [],
+      updatedAt: parsed.updatedAt || null,
+    });
+  } catch (err: any) {
+    return c.json({ error: 'Failed to load preferences', message: err.message }, 500);
+  }
+});
+
+app.put('/api/customer/preferences', authMiddleware, async (c) => {
+  const user = c.get('user')!;
+  const key = `cust_prefs:${user.id}`;
+  try {
+    const body = await c.req.json();
+    const payload = {
+      wishlistProducts: Array.isArray(body.wishlistProducts) ? body.wishlistProducts.slice(0, 50) : [],
+      recentlyViewed: Array.isArray(body.recentlyViewed) ? body.recentlyViewed.slice(0, 20) : [],
+      notifications: Array.isArray(body.notifications) ? body.notifications.slice(0, 30) : [],
+      updatedAt: new Date().toISOString(),
+    };
+    const serialized = JSON.stringify(payload);
+    if (c.env?.CACHE_KV?.put) {
+      await c.env.CACHE_KV.put(key, serialized);
+    } else {
+      memoryPreferencesStore.set(key, serialized);
+    }
+    return c.json({ success: true, ...payload });
+  } catch (err: any) {
+    return c.json({ error: 'Failed to save preferences', message: err.message }, 500);
+  }
+});
+
 // CUSTOMER: 4-Tier Delivery Priority Quote
 app.post('/api/customer/delivery/quote', async (c) => {
   const prisma = c.get('prisma');

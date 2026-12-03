@@ -55,7 +55,7 @@ android {
         create("staging") {
             initWith(getByName("debug"))
             matchingFallbacks += listOf("debug")
-            buildConfigField("String", "API_BASE_URL", "\"https://everybazaar-api-dev.everything-local.workers.dev/api/\"")
+            buildConfigField("String", "API_BASE_URL", "\"https://everybazaar-api-staging.everything-local.workers.dev/api/\"")
             buildConfigField("String", "ENVIRONMENT", "\"STAGING\"")
             buildConfigField("Boolean", "IS_DEBUG_NETWORK", "false")
             signingConfig = signingConfigs.getByName("release")

@@ -1,5 +1,7 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { Product } from '../types';
+import { request } from '../api/client';
+import { useAuth } from './AuthContext';
 
 export interface CustomerNotification {
   id: string;
@@ -38,6 +40,8 @@ const DEFAULT_NOTIFICATIONS: CustomerNotification[] = [
 const CustomerPreferencesContext = createContext<CustomerPreferencesContextType | undefined>(undefined);
 
 export const CustomerPreferencesProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user } = useAuth();
+  const hydratedRef = useRef<string | null>(null);
   const [wishlistProducts, setWishlistProducts] = useState<Product[]>(() => {
     try {
       const raw = localStorage.getItem(WISHLIST_KEY);
@@ -82,6 +86,44 @@ export const CustomerPreferencesProvider: React.FC<{ children: React.ReactNode }
       localStorage.setItem(NOTIF_KEY, JSON.stringify(notifications));
     } catch {}
   }, [notifications]);
+
+  // Hydrate server-side preferences when authenticated user changes
+  useEffect(() => {
+    if (!user?.id) {
+      hydratedRef.current = null;
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await request<{
+          wishlistProducts?: Product[];
+          recentlyViewed?: Product[];
+          notifications?: CustomerNotification[];
+        }>('/customer/preferences');
+        if (cancelled) return;
+        if (res.wishlistProducts && res.wishlistProducts.length > 0) setWishlistProducts(res.wishlistProducts);
+        if (res.recentlyViewed && res.recentlyViewed.length > 0) setRecentlyViewed(res.recentlyViewed);
+        if (res.notifications && res.notifications.length > 0) setNotifications(res.notifications);
+        hydratedRef.current = user.id;
+      } catch {
+        hydratedRef.current = user.id;
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [user?.id]);
+
+  // Persist to server when authenticated & hydrated
+  useEffect(() => {
+    if (!user?.id || hydratedRef.current !== user.id) return;
+    const timer = setTimeout(() => {
+      request('/customer/preferences', {
+        method: 'PUT',
+        body: JSON.stringify({ wishlistProducts, recentlyViewed, notifications }),
+      }).catch(() => {});
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [user?.id, wishlistProducts, recentlyViewed, notifications]);
 
   const toggleWishlist = useCallback((product: Product) => {
     setWishlistProducts((prev) => {
