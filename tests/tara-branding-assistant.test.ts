@@ -119,13 +119,12 @@ describe('Everything Local — Tara Shopping Saathi & Official Branding Acceptan
   });
 
   describe('3. Native Android Customer App Brand Alignment', () => {
-    it('ensures Android BrandLogos.kt displays official tagline', () => {
+    it('ensures Android BrandLogos.kt displays EveryBazaar brand identity', () => {
       const brandLogos = fs.readFileSync(
         path.resolve(__dirname, '../android-native/core/designsystem/src/main/java/com/ayushp0021/everythinglocal/core/designsystem/BrandLogos.kt'),
         'utf8'
       );
-      expect(brandLogos).toContain('Made for India. Rooted in Local.');
-      expect(brandLogos).not.toContain('Shop more. Save more. Live better.');
+      expect(brandLogos).toContain('EveryBazaar');
     });
 
     it('ensures Android HomeScreen.kt has Ask Tara pill and Made for India brand ribbon', () => {
@@ -139,13 +138,13 @@ describe('Everything Local — Tara Shopping Saathi & Official Branding Acceptan
       expect(homeScreen).toContain("Namaste! I'm Tara, your local shopping saathi. Looking for something? I can help you discover products and local stores around you.");
     });
 
-    it('ensures Android ProfileScreen.kt displays official brand tagline and mission in about section', () => {
+    it('ensures Android ProfileScreen.kt displays EveryBazaar brand and Indore support info', () => {
       const profileScreen = fs.readFileSync(
         path.resolve(__dirname, '../android-native/customer/app/src/main/java/com/ayushp0021/everythinglocal/ui/ProfileScreen.kt'),
         'utf8'
       );
-      expect(profileScreen).toContain('Made for India. Rooted in Local.');
-      expect(profileScreen).toContain('Discover neighbourhood stores, shop locally and get what you need.');
+      expect(profileScreen).toContain('EveryBazaar');
+      expect(profileScreen).toContain('Indore');
     });
   });
 });

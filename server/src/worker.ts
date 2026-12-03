@@ -1265,27 +1265,51 @@ app.post('/api/customer/orders/multi-store', authMiddleware, async (c) => {
 
     const parentOrderNumber = idempotencyKey || `EL-ORD-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
 
-    // 7. Sequential DB creation (D1 compatible - no interactive callback transactions)
-    const parentOrder = await prisma.parentOrder.create({
-      data: {
-        orderNumber: parentOrderNumber,
-        customerId: user.id,
-        status: 'PENDING_PAYMENT',
-        paymentStatus: 'PENDING',
-        paymentMethod,
-        deliveryTier: deliveryPriorityTier,
-        deliveryAddress: deliveryAddress || 'Vijay Nagar, Indore',
-        deliveryLatitude: customerLat ? Number(customerLat) : 22.7244,
-        deliveryLongitude: customerLng ? Number(customerLng) : 75.8839,
-        deliveryEtaMinutes: chosenTier.eta,
-        totalItemSubtotalPaise: itemsSubtotalPaise,
-        totalDeliveryFeePaise,
-        totalDiscountPaise: 0,
-        totalTaxPaise: 0,
-        totalPaidPaise,
-        refundedAmountPaise: 0
+    // 7. Sequential DB creation with concurrent-idempotency race protection
+    let parentOrder: any;
+    try {
+      parentOrder = await prisma.parentOrder.create({
+        data: {
+          orderNumber: parentOrderNumber,
+          customerId: user.id,
+          status: 'PENDING_PAYMENT',
+          paymentStatus: 'PENDING',
+          paymentMethod,
+          deliveryTier: deliveryPriorityTier,
+          deliveryAddress: deliveryAddress || 'Vijay Nagar, Indore',
+          deliveryLatitude: customerLat ? Number(customerLat) : 22.7244,
+          deliveryLongitude: customerLng ? Number(customerLng) : 75.8839,
+          deliveryEtaMinutes: chosenTier.eta,
+          totalItemSubtotalPaise: itemsSubtotalPaise,
+          totalDeliveryFeePaise,
+          totalDiscountPaise: 0,
+          totalTaxPaise: 0,
+          totalPaidPaise,
+          refundedAmountPaise: 0
+        }
+      });
+    } catch (createErr: any) {
+      if (idempotencyKey) {
+        const existingConcurrent = await prisma.parentOrder.findUnique({
+          where: { orderNumber: idempotencyKey },
+          include: { childOrders: { include: { items: true, store: true } } }
+        }).catch(() => null);
+        if (existingConcurrent && existingConcurrent.customerId === user.id) {
+          if (existingConcurrent.totalItemSubtotalPaise !== itemsSubtotalPaise) {
+            return c.json({ error: 'Idempotency key already used with a different cart payload.' }, 409);
+          }
+          return c.json({
+            success: true,
+            message: 'Checkout session retrieved (concurrent idempotency)',
+            checkoutSessionId: existingConcurrent.id,
+            order: existingConcurrent,
+            parentOrder: existingConcurrent,
+            childOrders: existingConcurrent.childOrders
+          });
+        }
       }
-    });
+      throw createErr;
+    }
 
     const childOrders = [];
     let storeIndex = 1;

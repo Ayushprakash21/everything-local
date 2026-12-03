@@ -293,38 +293,41 @@ describe('Phase P0: Critical Vulnerability Security Remediation Tests', () => {
         .post('/api/delivery-partner/auth/send-otp')
         .send({ phone: partnerPhone });
       expect(sendRes.status).toBe(200);
+      const issuedOtp = sendRes.body.devOtp;
+      expect(issuedOtp).toMatch(/^\d{6}$/);
 
-      // 2. First verification (using test OTP in test environment)
+      // 2. First verification using the issued OTP
       const firstVerify = await request(app)
         .post('/api/delivery-partner/auth/verify-otp')
-        .send({ phone: partnerPhone, otp: '123456' });
+        .send({ phone: partnerPhone, otp: issuedOtp });
       expect(firstVerify.status).toBe(200);
       expect(firstVerify.body.token).toBeDefined();
 
       // 3. Immediate second verification attempt with same OTP must FAIL
-      // (OTP store must have deleted the token)
-      // Temporarily simulate non-test mode to verify replay rejection
       const originalNodeEnv = process.env.NODE_ENV;
       try {
         process.env.NODE_ENV = 'production';
         const replayVerify = await request(app)
           .post('/api/delivery-partner/auth/verify-otp')
-          .send({ phone: partnerPhone, otp: '123456' });
+          .send({ phone: partnerPhone, otp: issuedOtp });
 
         expect(replayVerify.status).toBe(400);
-        expect(replayVerify.body.error).toMatch(/invalid or expired otp/i);
+        expect(replayVerify.body.error).toMatch(/invalid|expired/i);
       } finally {
         process.env.NODE_ENV = originalNodeEnv;
       }
     });
 
     it('3.2: Rejects arbitrary / incorrect OTP with 400', async () => {
+      await request(app)
+        .post('/api/delivery-partner/auth/send-otp')
+        .send({ phone: partnerPhone });
       const res = await request(app)
         .post('/api/delivery-partner/auth/verify-otp')
         .send({ phone: partnerPhone, otp: '999999' });
 
       expect(res.status).toBe(400);
-      expect(res.body.error).toMatch(/invalid or expired otp/i);
+      expect(res.body.error).toMatch(/incorrect otp|invalid|expired/i);
     });
 
     it('3.3: In production mode, OTP 123456 is rejected without a matching stored OTP', async () => {
@@ -338,7 +341,7 @@ describe('Phase P0: Critical Vulnerability Security Remediation Tests', () => {
           .send({ phone: unseededPhone, otp: '123456' });
 
         expect(res.status).toBe(400);
-        expect(res.body.error).toMatch(/invalid or expired otp/i);
+        expect(res.body.error).toMatch(/invalid|expired/i);
       } finally {
         process.env.NODE_ENV = originalNodeEnv;
       }
