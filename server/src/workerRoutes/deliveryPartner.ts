@@ -796,34 +796,101 @@ deliveryPartnerRouter.post('/tasks/:taskId/deliver', authMiddleware, async (c) =
       return c.json({ success: false, error: 'Invalid customer delivery OTP' }, 400);
     }
 
-    const updated = await prisma.deliveryTask.update({
-      where: { id: taskId },
+    // Atomic conditional claim: only ONE concurrent request can transition PICKED_UP -> DELIVERED
+    const claimed = await prisma.deliveryTask.updateMany({
+      where: { id: taskId, riderId: partner.id, status: 'PICKED_UP' },
       data: {
         status: 'DELIVERED',
         deliveredAt: new Date()
-      },
+      }
+    });
+
+    if (claimed.count === 0) {
+      return c.json({ success: false, error: `Invalid or concurrent transition to DELIVERED` }, 400);
+    }
+
+    const payoutPaise = task.totalPayoutPaise || task.riderBasePayoutPaise || 2500;
+    const now = new Date();
+
+    try {
+      const txOps: any[] = [];
+
+      if (task.merchantOrderId) {
+        txOps.push(
+          prisma.merchantChildOrder.update({
+            where: { id: task.merchantOrderId },
+            data: { status: 'DELIVERED', deliveredAt: now }
+          })
+        );
+      }
+
+      const existingLedger = await prisma.riderEarningLedger.findFirst({
+        where: { deliveryTaskId: task.id, type: 'BASE_PAYOUT' }
+      });
+      if (!existingLedger) {
+        txOps.push(
+          prisma.riderEarningLedger.create({
+            data: {
+              riderId: partner.id,
+              deliveryTaskId: task.id,
+              type: 'BASE_PAYOUT',
+              amountPaise: payoutPaise,
+              description: `Delivery payout for ${task.taskNumber || task.id.slice(-6)}`,
+              settlementStatus: 'UNSETTLED'
+            }
+          })
+        );
+      }
+
+      if (txOps.length > 0) {
+        await prisma.$transaction(txOps);
+      }
+
+      // Recalculate ParentOrder status from all its child orders
+      if (task.parentOrderId) {
+        const allChildren = await prisma.merchantChildOrder.findMany({
+          where: { parentOrderId: task.parentOrderId }
+        });
+        const requiredChildren = allChildren.filter(
+          (ch: any) => !['CANCELLED', 'REJECTED'].includes(ch.status)
+        );
+        if (requiredChildren.length > 0 && requiredChildren.every((ch: any) => ch.status === 'DELIVERED')) {
+          await prisma.parentOrder.update({
+            where: { id: task.parentOrderId },
+            data: { status: 'DELIVERED', paymentStatus: 'PAID' }
+          });
+        } else if (requiredChildren.some((ch: any) => ch.status === 'DELIVERED')) {
+          await prisma.parentOrder.update({
+            where: { id: task.parentOrderId },
+            data: { status: 'PARTIALLY_FULFILLED' }
+          });
+        }
+      }
+    } catch (syncErr) {
+      // Compensating rollback so task & parent remain consistent if sync/ledger fails
+      await prisma.deliveryTask.update({
+        where: { id: taskId },
+        data: { status: 'PICKED_UP', deliveredAt: null }
+      }).catch(() => null);
+      return c.json({ success: false, error: 'Failed to complete delivery' }, 500);
+    }
+
+    const updated = await prisma.deliveryTask.findUnique({
+      where: { id: taskId },
       include: {
         merchantOrder: { include: { store: true } },
         parentOrder: true
       }
     });
 
-    // Update merchant child order if associated
-    if (updated.merchantOrderId) {
-      await prisma.merchantChildOrder.update({
-        where: { id: updated.merchantOrderId },
-        data: { status: 'DELIVERED', deliveredAt: new Date() }
-      }).catch(() => {});
-    }
-
     return c.json({
       success: true,
       message: 'Delivery completed successfully',
       task: formatTaskDto(updated),
-      payoutPaise: updated.totalPayoutPaise || updated.riderBasePayoutPaise || 3500
+      payoutPaise
     });
-  } catch (err: any) {
-    return c.json({ success: false, error: 'Failed to complete delivery', message: err.message }, 500);
+  } catch (err) {
+    return c.json({ success: false, error: 'Failed to complete delivery' }, 500);
   }
 });
 

@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { authMiddleware, Bindings, Variables } from '../worker';
+import { GeospatialEngine } from '../core/geospatial';
 
 export const merchantRouter = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 
@@ -274,8 +275,131 @@ merchantRouter.delete('/products/:id', async (c) => {
 });
 
 /**
+ * Idempotently creates at most one active DeliveryTask for an eligible READY_FOR_PICKUP MerchantChildOrder
+ */
+export async function dispatchDeliveryTaskForChildOrder(prisma: any, childOrder: any) {
+  const parentOrder = childOrder.parentOrder;
+  const store = childOrder.store;
+
+  if (!parentOrder || !store) {
+    return { dispatched: false, reason: 'MISSING_PARENT_OR_STORE' };
+  }
+
+  if (['CANCELLED', 'REFUNDED'].includes(parentOrder.status)) {
+    return { dispatched: false, reason: 'PARENT_CANCELLED' };
+  }
+
+  if (parentOrder.deliveryTier === 'PICKUP') {
+    return { dispatched: false, reason: 'PICKUP_ONLY_ORDER' };
+  }
+
+  // Idempotency guard: at most one active DeliveryTask per MerchantChildOrder
+  const existingTask = await prisma.deliveryTask.findFirst({
+    where: {
+      merchantOrderId: childOrder.id,
+      status: { notIn: ['CANCELLED', 'REJECTED', 'EXPIRED'] }
+    }
+  });
+  if (existingTask) {
+    return { dispatched: true, task: existingTask, idempotent: true };
+  }
+
+  // Find eligible online, active, approved riders with real live GPS coordinates
+  const pickupLat = store.latitude;
+  const pickupLng = store.longitude;
+  let assignedRiderId: string | null = null;
+
+  if (typeof pickupLat === 'number' && typeof pickupLng === 'number') {
+    const riders = await prisma.riderProfile.findMany({
+      where: {
+        isOnline: true,
+        isActive: true,
+        approvalStatus: 'APPROVED'
+      },
+      include: {
+        tasks: {
+          where: {
+            status: { in: ['ACCEPTED', 'AT_STORE', 'PICKED_UP', 'EN_ROUTE'] }
+          }
+        }
+      }
+    });
+
+    const candidates: Array<{ id: string; distanceKm: number; activeCount: number; rating: number }> = [];
+    for (const r of riders) {
+      if ((r.tasks?.length || 0) >= 2) continue;
+      if (r.currentLatitude == null || r.currentLongitude == null) continue;
+      const dist = GeospatialEngine.calculateDistanceKm(
+        { latitude: pickupLat, longitude: pickupLng },
+        { latitude: r.currentLatitude, longitude: r.currentLongitude }
+      );
+      if (dist <= 5.0) {
+        candidates.push({
+          id: r.id,
+          distanceKm: dist,
+          activeCount: r.tasks?.length || 0,
+          rating: r.rating || 5.0
+        });
+      }
+    }
+
+    candidates.sort((a, b) => {
+      if (a.distanceKm !== b.distanceKm) return a.distanceKm - b.distanceKm;
+      if (a.activeCount !== b.activeCount) return a.activeCount - b.activeCount;
+      return b.rating - a.rating;
+    });
+
+    if (candidates.length > 0) {
+      assignedRiderId = candidates[0].id;
+    }
+  }
+
+  const pickupOtp = Math.floor(1000 + Math.random() * 9000).toString();
+  const deliveryOtp = Math.floor(1000 + Math.random() * 9000).toString();
+  const basePayoutPaise = parentOrder.totalDeliveryFeePaise > 0 ? parentOrder.totalDeliveryFeePaise : 2500;
+  const taskNumber = `EL-TASK-${childOrder.childOrderNumber || Date.now().toString().slice(-6)}`;
+
+  try {
+    const task = await prisma.deliveryTask.create({
+      data: {
+        taskNumber,
+        parentOrderId: parentOrder.id,
+        merchantOrderId: childOrder.id,
+        riderId: assignedRiderId,
+        status: assignedRiderId ? 'OFFERED' : 'AVAILABLE',
+        priorityTier: parentOrder.deliveryTier || 'STANDARD_60',
+        pickupLocationName: store.name,
+        pickupAddress: store.addressLine || `${store.city || 'Indore'}`,
+        pickupLatitude: pickupLat ?? 22.7196,
+        pickupLongitude: pickupLng ?? 75.8577,
+        deliveryAddress: parentOrder.deliveryAddress || 'Indore',
+        deliveryLatitude: parentOrder.deliveryLatitude ?? 22.7196,
+        deliveryLongitude: parentOrder.deliveryLongitude ?? 75.8577,
+        riderBasePayoutPaise: basePayoutPaise,
+        totalPayoutPaise: basePayoutPaise,
+        pickupOtp,
+        deliveryOtp
+      }
+    });
+    return { dispatched: true, task, idempotent: false, pendingRider: !assignedRiderId };
+  } catch (err: any) {
+    // Handle concurrent creation race on unique taskNumber by returning the winning task
+    const raceTask = await prisma.deliveryTask.findFirst({
+      where: {
+        merchantOrderId: childOrder.id,
+        status: { notIn: ['CANCELLED', 'REJECTED', 'EXPIRED'] }
+      }
+    });
+    if (raceTask) {
+      return { dispatched: true, task: raceTask, idempotent: true };
+    }
+    throw err;
+  }
+}
+
+/**
  * GET /api/merchant/orders
- * Returns all customer orders assigned to this store
+ * Returns all customer orders (MerchantChildOrder + legacy Order) assigned to this store
  */
 merchantRouter.get('/orders', async (c) => {
   const prisma = c.get('prisma');
@@ -285,49 +409,97 @@ merchantRouter.get('/orders', async (c) => {
     const store = await getMerchantStore(prisma, user);
     if (!store) return c.json({ orders: [] });
 
-    const orders = await prisma.order.findMany({
-      where: { storeId: store.id },
-      include: {
-        items: {
-          include: {
-            product: true
+    const [childOrders, legacyOrders] = await Promise.all([
+      prisma.merchantChildOrder.findMany({
+        where: { storeId: store.id },
+        include: {
+          parentOrder: true,
+          items: true
+        },
+        orderBy: { createdAt: 'desc' }
+      }),
+      prisma.order.findMany({
+        where: { storeId: store.id },
+        include: {
+          items: {
+            include: {
+              product: true
+            }
           }
-        }
-      },
-      orderBy: { createdAt: 'desc' }
-    });
+        },
+        orderBy: { createdAt: 'desc' }
+      })
+    ]);
 
-    return c.json({
-      orders: orders.map((o: any) => ({
-        id: o.id,
-        orderNumber: o.orderNumber,
-        customerId: o.customerId,
-        storeId: o.storeId,
-        status: o.status,
-        fulfillmentMode: o.fulfillmentMode || 'PICKUP',
-        itemSubtotalPaise: o.itemSubtotalPaise || 0,
-        deliveryFeePaise: o.deliveryFeePaise || 0,
-        taxPaise: o.taxPaise || 0,
-        discountPaise: o.discountPaise || 0,
-        totalAmountPaise: o.totalAmountPaise || 0,
-        createdAt: o.createdAt.toISOString(),
-        items: (o.items || []).map((it: any) => ({
-          id: it.id,
-          productId: it.productId,
-          quantity: it.quantity,
-          unitPricePaise: it.unitPricePaise,
-          product: it.product ? {
-            id: it.product.id,
-            name: it.product.name,
-            imageUrl: it.product.imageUrl,
-            pricePaise: it.product.pricePaise,
-            mrpPaise: it.product.mrpPaise,
-            category: it.product.category,
-            brand: it.product.brand
-          } : null
-        }))
+    const normalizedChild = childOrders.map((co: any) => ({
+      id: co.id,
+      orderType: 'CHILD_ORDER',
+      parentOrderId: co.parentOrderId,
+      orderNumber: co.childOrderNumber,
+      customerId: co.parentOrder?.customerId || null,
+      storeId: co.storeId,
+      status: co.status,
+      fulfillmentMode: co.parentOrder?.deliveryTier === 'PICKUP' ? 'PICKUP' : 'PLATFORM_DELIVERY',
+      paymentMethod: co.parentOrder?.paymentMethod || 'COD',
+      paymentStatus: co.parentOrder?.paymentStatus || 'PENDING',
+      deliveryAddress: co.parentOrder?.deliveryAddress || '',
+      itemSubtotalPaise: co.subtotalPaise || 0,
+      deliveryFeePaise: co.parentOrder?.totalDeliveryFeePaise || 0,
+      taxPaise: 0,
+      discountPaise: 0,
+      totalAmountPaise: co.subtotalPaise || 0,
+      createdAt: co.createdAt.toISOString(),
+      items: (co.items || []).map((it: any) => ({
+        id: it.id,
+        productId: it.productId,
+        productName: it.productName,
+        quantity: it.quantity,
+        unitPricePaise: it.unitPricePaise,
+        totalPricePaise: it.totalPricePaise,
+        product: {
+          id: it.productId,
+          name: it.productName,
+          pricePaise: it.unitPricePaise
+        }
       }))
-    });
+    }));
+
+    const normalizedLegacy = legacyOrders.map((o: any) => ({
+      id: o.id,
+      orderType: 'LEGACY_ORDER',
+      orderNumber: o.orderNumber,
+      customerId: o.customerId,
+      storeId: o.storeId,
+      status: o.status,
+      fulfillmentMode: o.fulfillmentMode || 'PICKUP',
+      itemSubtotalPaise: o.itemSubtotalPaise || 0,
+      deliveryFeePaise: o.deliveryFeePaise || 0,
+      taxPaise: o.taxPaise || 0,
+      discountPaise: o.discountPaise || 0,
+      totalAmountPaise: o.totalAmountPaise || 0,
+      createdAt: o.createdAt.toISOString(),
+      items: (o.items || []).map((it: any) => ({
+        id: it.id,
+        productId: it.productId,
+        quantity: it.quantity,
+        unitPricePaise: it.unitPricePaise,
+        product: it.product ? {
+          id: it.product.id,
+          name: it.product.name,
+          imageUrl: it.product.imageUrl,
+          pricePaise: it.product.pricePaise,
+          mrpPaise: it.product.mrpPaise,
+          category: it.product.category,
+          brand: it.product.brand
+        } : null
+      }))
+    }));
+
+    const combined = [...normalizedChild, ...normalizedLegacy].sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+
+    return c.json({ orders: combined });
   } catch (err: any) {
     return c.json({ error: 'Failed to fetch orders', message: err.message }, 500);
   }
@@ -335,7 +507,8 @@ merchantRouter.get('/orders', async (c) => {
 
 /**
  * POST /api/merchant/orders/:id/status
- * Transition order through lifecycle: ACCEPTED -> PREPARING -> READY_FOR_PICKUP
+ * Transition MerchantChildOrder or legacy Order through lifecycle:
+ * PENDING_ACCEPTANCE/PLACED -> ACCEPTED -> PREPARING -> READY_FOR_PICKUP
  */
 merchantRouter.post('/orders/:id/status', async (c) => {
   const prisma = c.get('prisma');
@@ -346,21 +519,12 @@ merchantRouter.post('/orders/:id/status', async (c) => {
     const store = await getMerchantStore(prisma, user);
     if (!store) return c.json({ error: 'Store not found' }, 404);
 
-    const order = await prisma.order.findFirst({
-      where: { id, storeId: store.id }
-    });
-    if (!order) return c.json({ error: 'Order not found' }, 404);
-
     const body = await c.req.json();
     const newStatus = body.status?.toUpperCase();
 
-    // Valid merchant transitions
-    const allowedTransitions: Record<string, string[]> = {
-      PLACED: ['ACCEPTED', 'REJECTED'],
-      ACCEPTED: ['PREPARING', 'CANCELLED'],
-      PREPARING: ['READY_FOR_PICKUP', 'CANCELLED'],
-      READY_FOR_PICKUP: ['COLLECTED', 'OUT_FOR_DELIVERY']
-    };
+    if (!newStatus) {
+      return c.json({ error: 'Target status is required' }, 400);
+    }
 
     if (newStatus === 'DELIVERED') {
       return c.json({
@@ -368,16 +532,118 @@ merchantRouter.post('/orders/:id/status', async (c) => {
       }, 403);
     }
 
-    const updated = await prisma.order.update({
-      where: { id },
-      data: { status: newStatus },
-      include: {
-        items: { include: { product: true } }
-      }
+    const allowedTransitions: Record<string, string[]> = {
+      PENDING_ACCEPTANCE: ['ACCEPTED', 'REJECTED', 'CANCELLED'],
+      PLACED: ['ACCEPTED', 'REJECTED', 'CANCELLED'],
+      ACCEPTED: ['PREPARING', 'CANCELLED'],
+      PREPARING: ['READY_FOR_PICKUP', 'CANCELLED'],
+      READY_FOR_PICKUP: ['COLLECTED', 'OUT_FOR_DELIVERY']
+    };
+
+    // 1. Try MerchantChildOrder first (multi-store canonical model)
+    const childOrder = await prisma.merchantChildOrder.findFirst({
+      where: { id, storeId: store.id },
+      include: { parentOrder: true, store: true, items: true }
     });
+
+    if (childOrder) {
+      const validNext = allowedTransitions[childOrder.status] || [];
+      if (!validNext.includes(newStatus)) {
+        return c.json({
+          error: `Invalid status transition from ${childOrder.status} to ${newStatus}`,
+          code: 'INVALID_STATUS_TRANSITION'
+        }, 409);
+      }
+
+      const updateData: any = { status: newStatus };
+      if (newStatus === 'ACCEPTED') updateData.acceptedAt = new Date();
+      if (newStatus === 'READY_FOR_PICKUP') updateData.readyAt = new Date();
+      if (newStatus === 'REJECTED' && body.reason) updateData.rejectionReason = String(body.reason).slice(0, 240);
+
+      // Atomic conditional update to prevent duplicate acceptance / concurrent race
+      const claimed = await prisma.merchantChildOrder.updateMany({
+        where: { id: childOrder.id, storeId: store.id, status: childOrder.status },
+        data: updateData
+      });
+
+      if (claimed.count === 0) {
+        return c.json({ error: 'Order status changed concurrently', code: 'CONCURRENT_MODIFICATION' }, 409);
+      }
+
+      // Restore stock if merchant rejected/cancelled a CONFIRMED order
+      if ((newStatus === 'REJECTED' || newStatus === 'CANCELLED') && childOrder.parentOrder?.status === 'CONFIRMED') {
+        for (const item of childOrder.items || []) {
+          await prisma.product.update({
+            where: { id: item.productId },
+            data: { stock: { increment: item.quantity } }
+          }).catch(() => null);
+        }
+      }
+
+      let dispatchResult: any = null;
+      if (newStatus === 'READY_FOR_PICKUP') {
+        dispatchResult = await dispatchDeliveryTaskForChildOrder(prisma, {
+          ...childOrder,
+          status: 'READY_FOR_PICKUP'
+        });
+      }
+
+      const updatedChild = await prisma.merchantChildOrder.findUnique({
+        where: { id: childOrder.id },
+        include: { items: true, parentOrder: true }
+      });
+      if (!updatedChild) return c.json({ error: 'Order not found' }, 404);
+
+      return c.json({
+        success: true,
+        orderType: 'CHILD_ORDER',
+        dispatch: dispatchResult,
+        order: {
+          id: updatedChild.id,
+          parentOrderId: updatedChild.parentOrderId,
+          orderNumber: updatedChild.childOrderNumber,
+          storeId: updatedChild.storeId,
+          status: updatedChild.status,
+          itemSubtotalPaise: updatedChild.subtotalPaise,
+          totalAmountPaise: updatedChild.subtotalPaise,
+          createdAt: updatedChild.createdAt.toISOString(),
+          items: updatedChild.items || []
+        }
+      });
+    }
+
+    // 2. Fallback: Legacy single-store Order
+    const order = await prisma.order.findFirst({
+      where: { id, storeId: store.id }
+    });
+    if (!order) return c.json({ error: 'Order not found' }, 404);
+
+    const validNext = allowedTransitions[order.status] || [];
+    if (!validNext.includes(newStatus)) {
+      return c.json({
+        error: `Invalid status transition from ${order.status} to ${newStatus}`,
+        code: 'INVALID_STATUS_TRANSITION'
+      }, 409);
+    }
+
+    const claimedLegacy = await prisma.order.updateMany({
+      where: { id: order.id, storeId: store.id, status: order.status },
+      data: { status: newStatus }
+    });
+
+    if (claimedLegacy.count === 0) {
+      return c.json({ error: 'Order status changed concurrently', code: 'CONCURRENT_MODIFICATION' }, 409);
+    }
+
+    const updated = await prisma.order.findUnique({
+      where: { id },
+      include: { items: { include: { product: true } } }
+    });
+    if (!updated) return c.json({ error: 'Order not found' }, 404);
 
     return c.json({
       success: true,
+      orderType: 'LEGACY_ORDER',
       order: {
         id: updated.id,
         orderNumber: updated.orderNumber,

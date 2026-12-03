@@ -1427,10 +1427,10 @@ app.post('/api/customer/orders/:id/pay', authMiddleware, async (c) => {
       }
     });
 
-    // 2. Update Child Orders to ACCEPTED
+    // 2. Ensure Child Orders remain PENDING_ACCEPTANCE for explicit merchant acceptance
     await prisma.merchantChildOrder.updateMany({
-      where: { parentOrderId: parentOrder.id },
-      data: { status: 'ACCEPTED' }
+      where: { parentOrderId: parentOrder.id, status: 'PENDING_PAYMENT' },
+      data: { status: 'PENDING_ACCEPTANCE' }
     });
 
     // 3. Decrement Inventory stock sequentially
