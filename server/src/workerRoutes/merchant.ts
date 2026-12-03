@@ -4,7 +4,13 @@ import { authMiddleware, Bindings, Variables } from '../worker';
 export const merchantRouter = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 
 // All routes require merchant/admin auth
-merchantRouter.use('*', authMiddleware);
+merchantRouter.use('*', authMiddleware, async (c, next) => {
+  const user = c.get('user');
+  if (!user || !['MERCHANT', 'ADMIN', 'SUPER_ADMIN'].includes(user.role)) {
+    return c.json({ error: 'Forbidden: Merchant access required' }, 403);
+  }
+  return next();
+});
 
 /**
  * Helper to fetch store for authenticated user
