@@ -4,7 +4,7 @@ import { request } from '../../api/client';
 import { ProductCard } from '../../components/ProductCard';
 import { ProductDetailModal } from '../../components/ProductDetailModal';
 import { useCart } from '../../context/CartContext';
-import { Search, ArrowLeft, LayoutGrid, Package, X } from 'lucide-react';
+import { Search, ArrowLeft, LayoutGrid, Package, X, AlertCircle, RefreshCw } from 'lucide-react';
 
 interface CategoriesHubViewProps {
   onBack: () => void;
@@ -100,26 +100,32 @@ export const CategoriesHubView: React.FC<CategoriesHubViewProps> = ({ onBack, in
   const [sortBy, setSortBy] = useState<'default' | 'price_asc' | 'price_desc'>('default');
   const [onlyInStock, setOnlyInStock] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       setLoading(true);
+      setErrorMsg(null);
       try {
         const [catRes, prodRes] = await Promise.all([
-          request<{ categories: ProductCategory[] }>('/categories').catch(() => ({ categories: [] })),
+          request<{ categories: ProductCategory[] }>('/categories'),
           request<{ products: Product[] }>('/customer/products?limit=120').catch(() => ({ products: [] })),
         ]);
         if (cancelled) return;
         setCategories(catRes.categories || []);
         setProducts(prodRes.products || []);
+      } catch (err: any) {
+        if (cancelled) return;
+        setErrorMsg(err?.message || 'Unable to load categories right now. Please check your connection and retry.');
       } finally {
         if (!cancelled) setLoading(false);
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [reloadTick]);
 
   const countsByCategory = useMemo(() => {
     const map = new Map<string, number>();
@@ -213,10 +219,48 @@ export const CategoriesHubView: React.FC<CategoriesHubViewProps> = ({ onBack, in
           </div>
 
           {loading ? (
-            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-3">
+            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-3" data-testid="categories-loading">
               {Array.from({ length: 12 }).map((_, i) => (
                 <div key={i} className="h-28 rounded-2xl bg-slate-100 animate-pulse" />
               ))}
+            </div>
+          ) : errorMsg ? (
+            <div
+              data-testid="categories-error"
+              className="bg-rose-50 border border-rose-200 rounded-3xl p-6 text-center space-y-3"
+            >
+              <AlertCircle className="w-8 h-8 text-rose-600 mx-auto" />
+              <div className="space-y-1">
+                <h2 className="text-sm font-black text-rose-900">Could not load categories</h2>
+                <p className="text-xs text-rose-700">{errorMsg}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReloadTick((t) => t + 1)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer transition"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Retry
+              </button>
+            </div>
+          ) : Object.values(grouped).every((arr) => arr.length === 0) ? (
+            <div
+              data-testid="categories-empty"
+              className="bg-white border border-dashed border-slate-200 rounded-3xl p-8 text-center space-y-2"
+            >
+              <Package className="w-8 h-8 text-slate-400 mx-auto" />
+              <div className="text-sm font-bold text-slate-800">
+                {catSearch.trim() ? `No categories matching "${catSearch.trim()}"` : 'No categories available'}
+              </div>
+              {catSearch.trim() && (
+                <button
+                  type="button"
+                  onClick={() => setCatSearch('')}
+                  className="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700"
+                >
+                  Clear search
+                </button>
+              )}
             </div>
           ) : (
             <div className="space-y-6">
