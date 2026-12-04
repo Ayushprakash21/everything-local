@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Store, Product, ProductCategory } from '../../types';
 import { request, formatPaise } from '../../api/client';
 import { useLocation } from '../../context/LocationContext';
+import { useOptionalCustomerPreferences } from '../../context/CustomerPreferencesContext';
 import { ProductCard } from '../../components/ProductCard';
 import { ProductDetailModal } from '../../components/ProductDetailModal';
 import { BrandLogo } from '../../components/BrandLogo';
@@ -210,6 +211,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
   onOpenSmartList
 }) => {
   const { coords, selectedLocation, serviceability, setIsLocationModalOpen } = useLocation();
+  const prefs = useOptionalCustomerPreferences();
 
   const [stores, setStores] = useState<Store[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -438,8 +440,26 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
     });
   }, [allProductsWithStore]);
 
+  const frequentlyBoughtGroups = useMemo(() => {
+    const byCat = new Map<string, Product[]>();
+    for (const { product } of allProductsWithStore) {
+      const catName = (product.category || 'Daily Essentials').trim();
+      const list = byCat.get(catName) || [];
+      list.push(product);
+      byCat.set(catName, list);
+    }
+    return Array.from(byCat.entries())
+      .slice(0, 6)
+      .map(([name, items]) => ({
+        name,
+        count: items.length,
+        previews: items.slice(0, 2),
+      }));
+  }, [allProductsWithStore]);
+
   const handleProductSelect = (product: Product) => {
     setSelectedProductForModal(product);
+    prefs?.recordProductView(product);
     setRecentlyViewed((prev) => {
       const withoutCurrent = prev.filter((p) => p.id !== product.id);
       return [product, ...withoutCurrent].slice(0, 6);
@@ -597,6 +617,98 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
           </div>
         </div>
       </div>
+
+      {/* 1B. STORE AVAILABILITY & QUICK SEARCH CHIPS */}
+      {!isFiltering && (
+        <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-white rounded-2xl border border-slate-200/90 px-4 py-3 shadow-2xs">
+          <div className="flex items-center gap-2 text-xs">
+            <span
+              className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                stores.some((s) => s.isOpen) ? 'bg-emerald-500' : 'bg-rose-500'
+              }`}
+            />
+            <span className="font-black text-slate-900">
+              {loading
+                ? 'Checking nearby stores...'
+                : stores.some((s) => s.isOpen)
+                ? `${stores.filter((s) => s.isOpen).length} Local Stores Open`
+                : 'Nearby Stores Closed'}
+            </span>
+            <span className="text-slate-400">•</span>
+            <button
+              type="button"
+              onClick={() => setIsLocationModalOpen(true)}
+              className="text-forest-800 font-bold hover:underline truncate max-w-[180px]"
+            >
+              {localityDisplayName}
+            </button>
+          </div>
+
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            <span className="text-[10px] font-black uppercase text-slate-400 shrink-0 mr-1">Popular:</span>
+            {(prefs?.recentSearches?.length ? prefs.recentSearches.slice(0, 3) : ['Atta', 'Milk', 'Rice', 'Oil', 'Snacks']).map((term) => (
+              <button
+                key={term}
+                type="button"
+                onClick={() => {
+                  prefs?.addRecentSearch(term);
+                  setSearchQuery?.(term);
+                }}
+                className="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-amber-100 text-slate-700 hover:text-slate-900 text-[11px] font-bold shrink-0 transition"
+              >
+                {term}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* 1C. FREQUENTLY BOUGHT (3-Column Mobile / 6-Column Desktop Personalized Category Grid) */}
+      {!isFiltering && frequentlyBoughtGroups.length > 0 && (
+        <section className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base sm:text-lg font-black text-slate-900 tracking-tight">Frequently bought</h2>
+            <button
+              type="button"
+              onClick={() => onOpenCategories?.()}
+              className="text-xs font-bold text-forest-800 hover:underline flex items-center gap-1"
+            >
+              See all <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          <div className="grid grid-cols-3 md:grid-cols-6 gap-2.5 sm:gap-3">
+            {frequentlyBoughtGroups.map((grp) => (
+              <button
+                key={grp.name}
+                type="button"
+                onClick={() => setSearchQuery?.(grp.name.split(' ')[0])}
+                className="bg-emerald-50/60 hover:bg-emerald-100/70 border border-emerald-200/70 rounded-2xl p-2.5 text-center flex flex-col items-center gap-2 transition"
+              >
+                <div className="grid grid-cols-2 gap-1.5 w-full">
+                  {grp.previews.map((p) => (
+                    <div key={p.id} className="aspect-square rounded-xl bg-white p-1 flex items-center justify-center overflow-hidden border border-slate-100">
+                      <img
+                        src={p.imageUrl || '/brand/product-placeholder.svg'}
+                        alt={p.name}
+                        className="w-full h-full object-contain"
+                        onError={(e) => { (e.target as HTMLImageElement).src = '/brand/product-placeholder.svg'; }}
+                      />
+                    </div>
+                  ))}
+                </div>
+                {grp.count > 2 && (
+                  <span className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-black text-slate-700 -mt-3 shadow-2xs">
+                    +{grp.count - 2} more
+                  </span>
+                )}
+                <span className="text-[11px] font-extrabold text-slate-900 line-clamp-2 leading-tight">
+                  {grp.name}
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* 2. COMPLETE 20 HOMEPAGE CATEGORY GRID */}
       <HomepageCategoryGrid

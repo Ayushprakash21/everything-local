@@ -170,4 +170,55 @@ describe('Phase 22 — Complete 4-App Suite & Distinct Demo Imagery Verification
     expect(demoProds.status).toBe(200);
     expect((demoProds.body.products || []).some((p: any) => String(p.id).startsWith('demo21-'))).toBe(true);
   });
+
+  it('7. Customer Redesign APIs: profile edit, address edit/ownership, rewards & support tickets', async () => {
+    // Profile update
+    const profRes = await callWorker('/api/customer/profile', 'PUT', custToken, { name: 'Demo Customer 01 Updated' });
+    expect(profRes.status).toBe(200);
+    expect(profRes.body.user.name).toBe('Demo Customer 01 Updated');
+
+    // Address create + edit + cross-user IDOR denial
+    const addrCreate = await callWorker('/api/customer/addresses', 'POST', custToken, {
+      label: 'Home',
+      addressLine: '101 Palasia Road, Indore',
+      city: 'Indore',
+      pincode: '452001',
+    });
+    expect(addrCreate.status).toBe(201);
+    const addrId = addrCreate.body.address.id;
+
+    const addrEdit = await callWorker(`/api/customer/addresses/${addrId}`, 'PUT', custToken, {
+      label: 'Work',
+      landmark: 'Near Palasia Square',
+    });
+    expect(addrEdit.status).toBe(200);
+    expect(addrEdit.body.address.label).toBe('Work');
+
+    const otherLogin = await callWorker('/api/auth/login', 'POST', undefined, { email: 'demo-cust-02@demo.everybazaar.local', password: DEMO_PW });
+    const otherTok = otherLogin.body.token;
+    const crossAddr = await callWorker(`/api/customer/addresses/${addrId}`, 'PUT', otherTok, { label: 'Hacked' });
+    expect(crossAddr.status).toBe(404);
+
+    // Rewards & Wallet placeholder
+    const rew = await callWorker('/api/customer/rewards', 'GET', custToken);
+    expect(rew.status).toBe(200);
+    expect(rew.body.walletEnabled).toBe(false);
+    expect(rew.body.walletBalancePaise).toBe(0);
+
+    // Support tickets + cross-user isolation
+    const tktPost = await callWorker('/api/customer/support-tickets', 'POST', custToken, {
+      category: 'ORDER',
+      subject: 'Missing item check',
+      message: 'Checking support ticket persistence.',
+    });
+    expect(tktPost.status).toBe(201);
+
+    const tktList = await callWorker('/api/customer/support-tickets', 'GET', custToken);
+    expect(tktList.status).toBe(200);
+    expect(tktList.body.tickets.length).toBeGreaterThanOrEqual(1);
+
+    const otherTktList = await callWorker('/api/customer/support-tickets', 'GET', otherTok);
+    expect(otherTktList.status).toBe(200);
+    expect(otherTktList.body.tickets.length).toBe(0);
+  });
 });

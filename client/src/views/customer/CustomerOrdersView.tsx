@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Order } from '../../types';
 import { request, formatPaise } from '../../api/client';
+import { useCart } from '../../context/CartContext';
 import { BrandLogo } from '../../components/BrandLogo';
 import { ELLogo } from '../../components/ELLogo';
 import {
@@ -14,7 +15,10 @@ import {
   Key,
   Layers,
   ShieldCheck,
-  RefreshCw
+  RefreshCw,
+  Search,
+  RotateCcw,
+  HelpCircle
 } from 'lucide-react';
 
 interface ParentOrderItem {
@@ -63,20 +67,47 @@ export const CustomerOrdersView: React.FC<CustomerOrdersViewProps> = ({
   openAuth,
   isLoggedIn
 }) => {
+  const { addItem, setIsCartOpen } = useCart();
   const [singleOrders, setSingleOrders] = useState<Order[]>([]);
   const [multiOrders, setMultiOrders] = useState<ParentOrder[]>([]);
   const [loading, setLoading] = useState(true);
+  const [orderSearch, setOrderSearch] = useState('');
+  const [reorderNotice, setReorderNotice] = useState<string | null>(null);
+
+  const handleReorderItems = async (items: Array<{ productId?: string; storeId?: string; productName: string; quantity: number }>) => {
+    setReorderNotice(null);
+    let added = 0;
+    let skipped = 0;
+    for (const item of items) {
+      if (item.productId && item.storeId) {
+        try {
+          await addItem(item.storeId, item.productId, item.quantity || 1);
+          added++;
+        } catch {
+          skipped++;
+        }
+      } else {
+        skipped++;
+      }
+    }
+    if (added > 0) {
+      setIsCartOpen(true);
+      if (skipped > 0) setReorderNotice(`Added ${added} items to cart (${skipped} unavailable).`);
+    } else {
+      setReorderNotice('Items from this order are currently unavailable or out of stock.');
+    }
+  };
 
   const fetchOrders = async () => {
     if (!isLoggedIn) return;
     setLoading(true);
     try {
-      const [singleRes, multiRes] = await Promise.all([
-        request<{ orders: Order[] }>('/customer/orders').catch(() => ({ orders: [] })),
-        request<{ parentOrders: ParentOrder[] }>('/customer/orders/multi-store').catch(() => ({ parentOrders: [] }))
-      ]);
-      setSingleOrders(singleRes.orders || []);
-      setMultiOrders(multiRes.parentOrders || []);
+      const singleRes = await request<any>('/customer/orders').catch(() => ({ orders: [], parentOrders: [] }));
+      const rawOrders = singleRes.orders || [];
+      const rawParents = singleRes.parentOrders || rawOrders.filter((o: any) => Array.isArray(o.childOrders));
+      const rawSingles = rawOrders.filter((o: any) => !Array.isArray(o.childOrders));
+      setSingleOrders(rawSingles);
+      setMultiOrders(rawParents);
     } catch (err) {
       console.error('Failed to fetch orders:', err);
     } finally {
@@ -131,6 +162,24 @@ export const CustomerOrdersView: React.FC<CustomerOrdersViewProps> = ({
         </div>
       </div>
 
+      {/* Search Orders & Reorder Feedback */}
+      <div className="space-y-2">
+        <div className="relative">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <input
+            value={orderSearch}
+            onChange={(e) => setOrderSearch(e.target.value)}
+            placeholder="Search your orders by order # or item name..."
+            className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white border border-slate-200 text-xs sm:text-sm focus:outline-none focus:border-forest-700"
+          />
+        </div>
+        {reorderNotice && (
+          <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold">
+            {reorderNotice}
+          </div>
+        )}
+      </div>
+
       {loading ? (
         <div className="space-y-4 animate-pulse">
           {[1, 2, 3].map((i) => (
@@ -168,10 +217,10 @@ export const CustomerOrdersView: React.FC<CustomerOrdersViewProps> = ({
                       <div className="flex items-center gap-2">
                         <Layers className="w-4 h-4 text-amber-600" />
                         <span className="font-mono text-xs font-black text-slate-900 bg-slate-100 px-2.5 py-1 rounded-lg">
-                          {pOrder.parentOrderNumber}
+                          {pOrder.parentOrderNumber || (pOrder as any).orderNumber}
                         </span>
                         <span className="text-[10px] font-black uppercase bg-forest-900 text-white px-2 py-0.5 rounded-full">
-                          {pOrder.deliveryPriorityTier.replace('_', ' ')}
+                          {(pOrder.deliveryPriorityTier || 'STANDARD').replace('_', ' ')}
                         </span>
                         <span className="text-xs text-slate-400 font-medium">
                           • {new Date(pOrder.createdAt).toLocaleDateString()}
@@ -271,7 +320,15 @@ export const CustomerOrdersView: React.FC<CustomerOrdersViewProps> = ({
                 Store Orders ({singleOrders.length})
               </h2>
 
-              {singleOrders.map((order) => {
+              {singleOrders
+                .filter(
+                  (o) =>
+                    !orderSearch.trim() ||
+                    o.orderNumber.toLowerCase().includes(orderSearch.trim().toLowerCase()) ||
+                    o.store.name.toLowerCase().includes(orderSearch.trim().toLowerCase()) ||
+                    o.items.some((i) => i.productName.toLowerCase().includes(orderSearch.trim().toLowerCase()))
+                )
+                .map((order) => {
                 const isCompleted = ['DELIVERED', 'COLLECTED'].includes(order.status);
                 const isCancelled = order.status === 'CANCELLED' || order.status === 'REJECTED';
 
@@ -321,6 +378,24 @@ export const CustomerOrdersView: React.FC<CustomerOrdersViewProps> = ({
                     </div>
 
                     <div className="flex items-center justify-end gap-2 border-t sm:border-t-0 pt-3 sm:pt-0 border-slate-100">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleReorderItems(
+                            order.items.map((i: any) => ({
+                              productId: i.productId,
+                              storeId: order.store?.id,
+                              productName: i.productName,
+                              quantity: i.quantity,
+                            }))
+                          );
+                        }}
+                        className="flex items-center gap-1 px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-bold text-xs transition"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Reorder</span>
+                      </button>
                       <button className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-forest-50 hover:bg-forest-900 text-forest-900 hover:text-white font-bold text-xs border border-forest-300 transition shadow-2xs">
                         <span>Track Order</span>
                         <ArrowRight className="w-3.5 h-3.5" />

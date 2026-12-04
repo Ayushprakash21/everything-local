@@ -1181,6 +1181,63 @@ app.put('/api/customer/addresses/:id/default', authMiddleware, async (c) => {
   }
 });
 
+app.put('/api/customer/addresses/:id', authMiddleware, async (c) => {
+  const prisma = c.get('prisma');
+  const user = c.get('user')!;
+  const id = c.req.param('id');
+  try {
+    const exists = await prisma.customerAddress.findFirst({ where: { id, userId: user.id } });
+    if (!exists) return c.json({ error: 'Address not found' }, 404);
+    const body = await c.req.json();
+    if (body.addressLine !== undefined && String(body.addressLine).trim().length < 3) {
+      return c.json({ error: 'Address line must be at least 3 characters' }, 400);
+    }
+    if (body.isDefault) {
+      await prisma.customerAddress.updateMany({ where: { userId: user.id, isDefault: true }, data: { isDefault: false } });
+    }
+    const updated = await prisma.customerAddress.update({
+      where: { id },
+      data: {
+        label: body.label !== undefined ? String(body.label).trim() : exists.label,
+        addressLine: body.addressLine !== undefined ? String(body.addressLine).trim() : exists.addressLine,
+        landmark: body.landmark !== undefined ? (body.landmark ? String(body.landmark).trim() : null) : exists.landmark,
+        city: body.city !== undefined ? String(body.city).trim() : exists.city,
+        pincode: body.pincode !== undefined ? String(body.pincode).trim().slice(0, 6) : exists.pincode,
+        latitude: body.latitude !== undefined ? Number(body.latitude) : exists.latitude,
+        longitude: body.longitude !== undefined ? Number(body.longitude) : exists.longitude,
+        isDefault: body.isDefault !== undefined ? Boolean(body.isDefault) : exists.isDefault,
+      },
+    });
+    return c.json({ address: updated });
+  } catch (err: any) {
+    return c.json({ error: 'Failed to update address', message: err.message }, 400);
+  }
+});
+
+app.put('/api/customer/profile', authMiddleware, async (c) => {
+  const prisma = c.get('prisma');
+  const user = c.get('user')!;
+  try {
+    const body = await c.req.json();
+    const name = body.name !== undefined ? String(body.name).trim() : undefined;
+    const phone = body.phone !== undefined ? String(body.phone).trim() : undefined;
+    if (name !== undefined && name.length < 2) {
+      return c.json({ error: 'Name must be at least 2 characters' }, 400);
+    }
+    const updated = await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        ...(name !== undefined ? { name } : {}),
+        ...(phone !== undefined ? { phone } : {}),
+      },
+      select: { id: true, email: true, phone: true, name: true, role: true },
+    });
+    return c.json({ user: updated });
+  } catch (err: any) {
+    return c.json({ error: 'Failed to update profile', message: err.message }, 400);
+  }
+});
+
 app.delete('/api/customer/addresses/:id', authMiddleware, async (c) => {
   const prisma = c.get('prisma');
   const user = c.get('user')!;
@@ -1213,6 +1270,18 @@ app.get('/api/customer/preferences', authMiddleware, async (c) => {
       wishlistProducts: Array.isArray(parsed.wishlistProducts) ? parsed.wishlistProducts : [],
       recentlyViewed: Array.isArray(parsed.recentlyViewed) ? parsed.recentlyViewed : [],
       notifications: Array.isArray(parsed.notifications) ? parsed.notifications : [],
+      appearance: ['light', 'dark', 'system'].includes(parsed.appearance) ? parsed.appearance : 'light',
+      notificationPrefs: parsed.notificationPrefs || {
+        orderUpdates: true,
+        deliveryUpdates: true,
+        paymentUpdates: true,
+        offersPromotions: true,
+        wishlistAlerts: true,
+        announcements: true,
+      },
+      gstDetails: parsed.gstDetails || null,
+      contentPrefs: parsed.contentPrefs || { personalizedRecommendations: true, vegOnlyFilter: false },
+      recentSearches: Array.isArray(parsed.recentSearches) ? parsed.recentSearches : [],
       updatedAt: parsed.updatedAt || null,
     });
   } catch (err: any) {
@@ -1225,10 +1294,27 @@ app.put('/api/customer/preferences', authMiddleware, async (c) => {
   const key = `cust_prefs:${user.id}`;
   try {
     const body = await c.req.json();
+    let prev: any = {};
+    try {
+      const existingRaw = c.env?.CACHE_KV?.get ? await c.env.CACHE_KV.get(key) : (memoryPreferencesStore.get(key) ?? null);
+      if (existingRaw) prev = JSON.parse(existingRaw);
+    } catch {}
     const payload = {
-      wishlistProducts: Array.isArray(body.wishlistProducts) ? body.wishlistProducts.slice(0, 50) : [],
-      recentlyViewed: Array.isArray(body.recentlyViewed) ? body.recentlyViewed.slice(0, 20) : [],
-      notifications: Array.isArray(body.notifications) ? body.notifications.slice(0, 30) : [],
+      wishlistProducts: Array.isArray(body.wishlistProducts) ? body.wishlistProducts.slice(0, 50) : (prev.wishlistProducts || []),
+      recentlyViewed: Array.isArray(body.recentlyViewed) ? body.recentlyViewed.slice(0, 20) : (prev.recentlyViewed || []),
+      notifications: Array.isArray(body.notifications) ? body.notifications.slice(0, 30) : (prev.notifications || []),
+      appearance: ['light', 'dark', 'system'].includes(body.appearance) ? body.appearance : (prev.appearance || 'light'),
+      notificationPrefs: body.notificationPrefs ?? prev.notificationPrefs ?? {
+        orderUpdates: true,
+        deliveryUpdates: true,
+        paymentUpdates: true,
+        offersPromotions: true,
+        wishlistAlerts: true,
+        announcements: true,
+      },
+      gstDetails: body.gstDetails !== undefined ? body.gstDetails : (prev.gstDetails ?? null),
+      contentPrefs: body.contentPrefs ?? prev.contentPrefs ?? { personalizedRecommendations: true, vegOnlyFilter: false },
+      recentSearches: Array.isArray(body.recentSearches) ? body.recentSearches.slice(0, 10) : (prev.recentSearches || []),
       updatedAt: new Date().toISOString(),
     };
     const serialized = JSON.stringify(payload);
@@ -1240,6 +1326,87 @@ app.put('/api/customer/preferences', authMiddleware, async (c) => {
     return c.json({ success: true, ...payload });
   } catch (err: any) {
     return c.json({ error: 'Failed to save preferences', message: err.message }, 500);
+  }
+});
+
+// CUSTOMER: Available coupons & rewards (read-only from D1 Coupon table if present; never fabricates cash)
+app.get('/api/customer/rewards', authMiddleware, async (c) => {
+  try {
+    let coupons: any[] = [];
+    if (c.env?.DB?.prepare) {
+      const res = await c.env.DB.prepare(
+        `SELECT id, code, discountType, discountValue, minOrderPaise, maxDiscountPaise, expiresAt FROM Coupon WHERE isActive = 1 ORDER BY createdAt DESC LIMIT 20`
+      ).all().catch(() => ({ results: [] }));
+      coupons = res?.results || [];
+    }
+    return c.json({
+      coupons,
+      rewards: [],
+      walletEnabled: false,
+      walletBalancePaise: 0,
+      walletNotice: 'EveryBazar Money wallet is pending PSP/PPI compliance activation. COD and verified order checkout remain active.',
+    });
+  } catch (err: any) {
+    return c.json({ coupons: [], rewards: [], walletEnabled: false, walletBalancePaise: 0 });
+  }
+});
+
+// CUSTOMER: Support tickets (authenticated, per-user isolated)
+const memorySupportTickets = new Map<string, string>();
+
+app.get('/api/customer/support-tickets', authMiddleware, async (c) => {
+  const user = c.get('user')!;
+  const key = `cust_tickets:${user.id}`;
+  try {
+    const raw = c.env?.CACHE_KV?.get ? await c.env.CACHE_KV.get(key) : (memorySupportTickets.get(key) ?? null);
+    const tickets = raw ? JSON.parse(raw) : [];
+    return c.json({ tickets: Array.isArray(tickets) ? tickets : [] });
+  } catch {
+    return c.json({ tickets: [] });
+  }
+});
+
+app.post('/api/customer/support-tickets', authMiddleware, async (c) => {
+  const prisma = c.get('prisma');
+  const user = c.get('user')!;
+  const key = `cust_tickets:${user.id}`;
+  try {
+    const body = await c.req.json();
+    const category = String(body.category || 'GENERAL').trim();
+    const subject = String(body.subject || '').trim();
+    const message = String(body.message || '').trim();
+    const orderId = body.orderId ? String(body.orderId).trim() : null;
+    if (message.length < 5) {
+      return c.json({ error: 'Please describe your issue (at least 5 characters).' }, 400);
+    }
+    if (orderId) {
+      const ownsOrder = await prisma.parentOrder.findFirst({ where: { id: orderId, customerId: user.id } });
+      if (!ownsOrder) {
+        return c.json({ error: 'Order not found for this account' }, 404);
+      }
+    }
+    const raw = c.env?.CACHE_KV?.get ? await c.env.CACHE_KV.get(key) : (memorySupportTickets.get(key) ?? null);
+    const list: any[] = raw ? JSON.parse(raw) : [];
+    const ticket = {
+      id: `TKT-${Date.now().toString().slice(-6)}`,
+      userId: user.id,
+      orderId,
+      category,
+      subject: subject || `${category} Support`,
+      message,
+      status: 'OPEN',
+      createdAt: new Date().toISOString(),
+    };
+    const updated = [ticket, ...list].slice(0, 30);
+    const serialized = JSON.stringify(updated);
+    if (c.env?.CACHE_KV?.put) {
+      await c.env.CACHE_KV.put(key, serialized);
+    } else {
+      memorySupportTickets.set(key, serialized);
+    }
+    return c.json({ ticket }, 201);
+  } catch (err: any) {
+    return c.json({ error: 'Failed to submit support ticket', message: err.message }, 500);
   }
 });
 

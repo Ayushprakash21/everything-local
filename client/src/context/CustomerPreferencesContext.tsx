@@ -11,6 +11,27 @@ export interface CustomerNotification {
   read: boolean;
 }
 
+export type AppearanceMode = 'light' | 'dark' | 'system';
+
+export interface NotificationPrefs {
+  orderUpdates: boolean;
+  deliveryUpdates: boolean;
+  paymentUpdates: boolean;
+  offersPromotions: boolean;
+  wishlistAlerts: boolean;
+  announcements: boolean;
+}
+
+export interface GstDetails {
+  gstin: string;
+  legalName: string;
+}
+
+export interface ContentPrefs {
+  personalizedRecommendations: boolean;
+  vegOnlyFilter: boolean;
+}
+
 interface CustomerPreferencesContextType {
   wishlistIds: string[];
   wishlistProducts: Product[];
@@ -21,11 +42,38 @@ interface CustomerPreferencesContextType {
   notifications: CustomerNotification[];
   addNotification: (title: string, body: string) => void;
   markAllNotificationsRead: () => void;
+  appearance: AppearanceMode;
+  setAppearance: (mode: AppearanceMode) => void;
+  notificationPrefs: NotificationPrefs;
+  setNotificationPrefs: (prefs: NotificationPrefs) => void;
+  gstDetails: GstDetails | null;
+  setGstDetails: (gst: GstDetails | null) => void;
+  contentPrefs: ContentPrefs;
+  setContentPrefs: (prefs: ContentPrefs) => void;
+  recentSearches: string[];
+  addRecentSearch: (q: string) => void;
+  clearRecentSearches: () => void;
 }
 
 const WISHLIST_KEY = 'eb_wishlist_products_v1';
 const RECENT_KEY = 'eb_recently_viewed_v1';
 const NOTIF_KEY = 'eb_customer_notifications_v1';
+const APPEARANCE_KEY = 'eb_appearance_v1';
+const RECENT_SEARCH_KEY = 'eb_recent_searches_v1';
+
+const DEFAULT_NOTIF_PREFS: NotificationPrefs = {
+  orderUpdates: true,
+  deliveryUpdates: true,
+  paymentUpdates: true,
+  offersPromotions: true,
+  wishlistAlerts: true,
+  announcements: true,
+};
+
+const DEFAULT_CONTENT_PREFS: ContentPrefs = {
+  personalizedRecommendations: true,
+  vegOnlyFilter: false,
+};
 
 const DEFAULT_NOTIFICATIONS: CustomerNotification[] = [
   {
@@ -42,50 +90,53 @@ const CustomerPreferencesContext = createContext<CustomerPreferencesContextType 
 export const CustomerPreferencesProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user } = useAuth();
   const hydratedRef = useRef<string | null>(null);
+
   const [wishlistProducts, setWishlistProducts] = useState<Product[]>(() => {
-    try {
-      const raw = localStorage.getItem(WISHLIST_KEY);
-      return raw ? JSON.parse(raw) : [];
-    } catch {
-      return [];
-    }
+    try { const raw = localStorage.getItem(WISHLIST_KEY); return raw ? JSON.parse(raw) : []; } catch { return []; }
   });
-
   const [recentlyViewed, setRecentlyViewed] = useState<Product[]>(() => {
-    try {
-      const raw = localStorage.getItem(RECENT_KEY);
-      return raw ? JSON.parse(raw) : [];
-    } catch {
-      return [];
-    }
+    try { const raw = localStorage.getItem(RECENT_KEY); return raw ? JSON.parse(raw) : []; } catch { return []; }
   });
-
   const [notifications, setNotifications] = useState<CustomerNotification[]>(() => {
+    try { const raw = localStorage.getItem(NOTIF_KEY); return raw ? JSON.parse(raw) : DEFAULT_NOTIFICATIONS; } catch { return DEFAULT_NOTIFICATIONS; }
+  });
+  const [appearance, setAppearance] = useState<AppearanceMode>(() => {
     try {
-      const raw = localStorage.getItem(NOTIF_KEY);
-      return raw ? JSON.parse(raw) : DEFAULT_NOTIFICATIONS;
-    } catch {
-      return DEFAULT_NOTIFICATIONS;
-    }
+      const saved = localStorage.getItem(APPEARANCE_KEY) as AppearanceMode | null;
+      return saved && ['light', 'dark', 'system'].includes(saved) ? saved : 'light';
+    } catch { return 'light'; }
+  });
+  const [notificationPrefs, setNotificationPrefs] = useState<NotificationPrefs>(DEFAULT_NOTIF_PREFS);
+  const [gstDetails, setGstDetails] = useState<GstDetails | null>(null);
+  const [contentPrefs, setContentPrefs] = useState<ContentPrefs>(DEFAULT_CONTENT_PREFS);
+  const [recentSearches, setRecentSearches] = useState<string[]>(() => {
+    try { const raw = localStorage.getItem(RECENT_SEARCH_KEY); return raw ? JSON.parse(raw) : []; } catch { return []; }
   });
 
   useEffect(() => {
-    try {
-      localStorage.setItem(WISHLIST_KEY, JSON.stringify(wishlistProducts));
-    } catch {}
+    try { localStorage.setItem(WISHLIST_KEY, JSON.stringify(wishlistProducts)); } catch {}
   }, [wishlistProducts]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(RECENT_KEY, JSON.stringify(recentlyViewed));
-    } catch {}
+    try { localStorage.setItem(RECENT_KEY, JSON.stringify(recentlyViewed)); } catch {}
   }, [recentlyViewed]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(NOTIF_KEY, JSON.stringify(notifications));
-    } catch {}
+    try { localStorage.setItem(NOTIF_KEY, JSON.stringify(notifications)); } catch {}
   }, [notifications]);
+
+  useEffect(() => {
+    try { localStorage.setItem(APPEARANCE_KEY, appearance); } catch {}
+    if (typeof document !== 'undefined') {
+      const prefersDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches;
+      const isDark = appearance === 'dark' || (appearance === 'system' && prefersDark);
+      document.documentElement.classList.toggle('dark', isDark);
+    }
+  }, [appearance]);
+
+  useEffect(() => {
+    try { localStorage.setItem(RECENT_SEARCH_KEY, JSON.stringify(recentSearches)); } catch {}
+  }, [recentSearches]);
 
   // Hydrate server-side preferences when authenticated user changes
   useEffect(() => {
@@ -96,15 +147,16 @@ export const CustomerPreferencesProvider: React.FC<{ children: React.ReactNode }
     let cancelled = false;
     (async () => {
       try {
-        const res = await request<{
-          wishlistProducts?: Product[];
-          recentlyViewed?: Product[];
-          notifications?: CustomerNotification[];
-        }>('/customer/preferences');
+        const res = await request<any>('/customer/preferences');
         if (cancelled) return;
-        if (res.wishlistProducts && res.wishlistProducts.length > 0) setWishlistProducts(res.wishlistProducts);
-        if (res.recentlyViewed && res.recentlyViewed.length > 0) setRecentlyViewed(res.recentlyViewed);
-        if (res.notifications && res.notifications.length > 0) setNotifications(res.notifications);
+        if (Array.isArray(res.wishlistProducts) && res.wishlistProducts.length > 0) setWishlistProducts(res.wishlistProducts);
+        if (Array.isArray(res.recentlyViewed) && res.recentlyViewed.length > 0) setRecentlyViewed(res.recentlyViewed);
+        if (Array.isArray(res.notifications) && res.notifications.length > 0) setNotifications(res.notifications);
+        if (res.appearance && ['light', 'dark', 'system'].includes(res.appearance)) setAppearance(res.appearance);
+        if (res.notificationPrefs) setNotificationPrefs({ ...DEFAULT_NOTIF_PREFS, ...res.notificationPrefs });
+        if (res.gstDetails !== undefined) setGstDetails(res.gstDetails);
+        if (res.contentPrefs) setContentPrefs({ ...DEFAULT_CONTENT_PREFS, ...res.contentPrefs });
+        if (Array.isArray(res.recentSearches) && res.recentSearches.length > 0) setRecentSearches(res.recentSearches);
         hydratedRef.current = user.id;
       } catch {
         hydratedRef.current = user.id;
@@ -119,11 +171,20 @@ export const CustomerPreferencesProvider: React.FC<{ children: React.ReactNode }
     const timer = setTimeout(() => {
       request('/customer/preferences', {
         method: 'PUT',
-        body: JSON.stringify({ wishlistProducts, recentlyViewed, notifications }),
+        body: JSON.stringify({
+          wishlistProducts,
+          recentlyViewed,
+          notifications,
+          appearance,
+          notificationPrefs,
+          gstDetails,
+          contentPrefs,
+          recentSearches,
+        }),
       }).catch(() => {});
     }, 300);
     return () => clearTimeout(timer);
-  }, [user?.id, wishlistProducts, recentlyViewed, notifications]);
+  }, [user?.id, wishlistProducts, recentlyViewed, notifications, appearance, notificationPrefs, gstDetails, contentPrefs, recentSearches]);
 
   const toggleWishlist = useCallback((product: Product) => {
     setWishlistProducts((prev) => {
@@ -155,6 +216,16 @@ export const CustomerPreferencesProvider: React.FC<{ children: React.ReactNode }
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
   }, []);
 
+  const addRecentSearch = useCallback((q: string) => {
+    const clean = q.trim();
+    if (clean.length < 2) return;
+    setRecentSearches((prev) => [clean, ...prev.filter((s) => s.toLowerCase() !== clean.toLowerCase())].slice(0, 8));
+  }, []);
+
+  const clearRecentSearches = useCallback(() => {
+    setRecentSearches([]);
+  }, []);
+
   return (
     <CustomerPreferencesContext.Provider
       value={{
@@ -167,6 +238,17 @@ export const CustomerPreferencesProvider: React.FC<{ children: React.ReactNode }
         notifications,
         addNotification,
         markAllNotificationsRead,
+        appearance,
+        setAppearance,
+        notificationPrefs,
+        setNotificationPrefs,
+        gstDetails,
+        setGstDetails,
+        contentPrefs,
+        setContentPrefs,
+        recentSearches,
+        addRecentSearch,
+        clearRecentSearches,
       }}
     >
       {children}

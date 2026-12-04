@@ -37,6 +37,7 @@ const RiderAppView = lazy(() => import('./views/rider/RiderAppView').then((m) =>
 import { HouseholdView } from './views/customer/HouseholdView';
 import { CommunityDealsView } from './views/customer/CommunityDealsView';
 import { CustomerAccountView } from './views/customer/CustomerAccountView';
+import { CategoriesHubView } from './views/customer/CategoriesHubView';
 const AboutUsView = lazy(() => import('./views/about/AboutUsView').then((m) => ({ default: m.AboutUsView })));
 const WholesaleMarketplaceView = lazy(() => import('./views/wholesale/WholesaleMarketplaceView').then((m) => ({ default: m.WholesaleMarketplaceView })));
 const WholesalerConsoleView = lazy(() => import('./views/wholesale/WholesalerConsoleView').then((m) => ({ default: m.WholesalerConsoleView })));
@@ -84,9 +85,11 @@ function MainLayout() {
     }
     return 'marketplace';
   });
-  const [customerSubView, setCustomerSubView] = useState<'home' | 'household' | 'community' | 'smart-list' | 'account'>(() => {
-    if (typeof window !== 'undefined' && window.location.pathname.toLowerCase().startsWith('/account')) {
-      return 'account';
+  const [customerSubView, setCustomerSubView] = useState<'home' | 'household' | 'community' | 'smart-list' | 'account' | 'categories'>(() => {
+    if (typeof window !== 'undefined') {
+      const p = window.location.pathname.toLowerCase();
+      if (p.startsWith('/account')) return 'account';
+      if (p.startsWith('/categories')) return 'categories';
     }
     return 'home';
   });
@@ -467,6 +470,8 @@ function MainLayout() {
                     onBackToShop={() => setCustomerSubView('home')}
                     onOpenOrders={() => setCurrentTab('orders')}
                   />
+                ) : customerSubView === 'categories' ? (
+                  <CategoriesHubView onBack={() => setCustomerSubView('home')} />
                 ) : selectedStoreId ? (
                   <StorefrontView
                     storeId={selectedStoreId}
@@ -685,6 +690,95 @@ function MainLayout() {
             </div>
           </button>
         </div>
+      )}
+
+      {/* Mobile Bottom Navigation Bar (5 Tabs: Home, Order Again, Categories, Orders, Account) */}
+      {discoveryMode === 'shop' && currentTab !== 'merchant' && currentTab !== 'admin' && currentRoute !== 'about' && (
+        <nav
+          aria-label="Mobile bottom navigation"
+          data-testid="mobile-bottom-nav"
+          className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] flex items-center justify-around shadow-lg"
+        >
+          {[
+            {
+              id: 'home',
+              label: 'Home',
+              icon: Home,
+              active: currentTab === 'customer' && customerSubView === 'home' && !selectedStoreId,
+              onClick: () => {
+                setDiscoveryMode('shop');
+                setCurrentTab('customer');
+                setCustomerSubView('home');
+                setSelectedStoreId(null);
+              },
+            },
+            {
+              id: 'order-again',
+              label: 'Order Again',
+              icon: ShoppingBag,
+              active: currentTab === 'customer' && customerSubView === 'home' && typeof window !== 'undefined' && window.location.hash === '#previously-bought',
+              onClick: () => {
+                setDiscoveryMode('shop');
+                setCurrentTab('customer');
+                setCustomerSubView('home');
+                setSelectedStoreId(null);
+                setTimeout(() => {
+                  document.getElementById('previously-bought-section')?.scrollIntoView({ behavior: 'smooth' });
+                }, 150);
+              },
+            },
+            {
+              id: 'categories',
+              label: 'Categories',
+              icon: LayoutGrid,
+              active: currentTab === 'customer' && customerSubView === 'categories',
+              onClick: () => {
+                setDiscoveryMode('shop');
+                setCurrentTab('customer');
+                setCustomerSubView('categories');
+                setSelectedStoreId(null);
+              },
+            },
+            {
+              id: 'orders',
+              label: 'Orders',
+              icon: Package,
+              active: currentTab === 'orders',
+              onClick: () => {
+                setDiscoveryMode('shop');
+                setCurrentTab('orders');
+              },
+            },
+            {
+              id: 'account',
+              label: 'Account',
+              icon: User,
+              active: currentTab === 'customer' && customerSubView === 'account',
+              onClick: () => {
+                setDiscoveryMode('shop');
+                setCurrentTab('customer');
+                setCustomerSubView('account');
+                setSelectedStoreId(null);
+              },
+            },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={tab.onClick}
+                className={`flex flex-col items-center justify-center gap-0.5 px-2 py-1 rounded-xl min-w-[58px] transition ${
+                  tab.active ? 'text-forest-900 font-black' : 'text-slate-500 font-semibold'
+                }`}
+              >
+                <Icon className={`w-5 h-5 ${tab.active ? 'text-forest-800 stroke-[2.5]' : ''}`} />
+                <span className="text-[10px] leading-none">{tab.label}</span>
+                {tab.active && <span className="w-4 h-0.5 rounded-full bg-amber-400 mt-0.5" />}
+              </button>
+            );
+          })}
+        </nav>
       )}
 
       {/* Modern Multi-Column Global Footer: Made for India. Rooted in Local. — Discover neighbourhood stores, shop locally and get what you need. */}
