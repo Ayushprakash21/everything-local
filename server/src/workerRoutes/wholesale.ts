@@ -1,7 +1,20 @@
 import { Hono } from 'hono';
-import { authMiddleware, Bindings, Variables } from '../worker';
+import jwt from 'jsonwebtoken';
+import { authMiddleware, Bindings, Variables, getSecret, isDemoEnvironmentEnabled } from '../worker';
 
 export const wholesaleRouter = new Hono<{ Bindings: Bindings; Variables: Variables }>();
+
+function isDemoCaller(c: any): boolean {
+  if (!isDemoEnvironmentEnabled(c.env)) return false;
+  const auth = c.req.header('Authorization');
+  if (!auth || !auth.startsWith('Bearer ')) return false;
+  try {
+    const payload: any = jwt.verify(auth.split(' ')[1], getSecret(c.env));
+    return Boolean(payload.isDemoAccount || String(payload.userId || payload.id || '').startsWith('demo21-'));
+  } catch {
+    return false;
+  }
+}
 
 // Helper: Calculate applicable tier price server-side
 export function resolveWholesaleTierPrice(
@@ -70,12 +83,14 @@ wholesaleRouter.get('/products', async (c) => {
   const sort = c.req.query('sort') || 'newest';
 
   try {
+    const demoCaller = isDemoCaller(c);
     const where: any = {
       status: 'ACTIVE',
       approvalStatus: 'APPROVED',
       wholesaler: {
         verificationStatus: 'APPROVED'
-      }
+      },
+      ...(demoCaller ? { id: { startsWith: 'demo21-' } } : { NOT: { id: { startsWith: 'demo21-' } } })
     };
     if (categoryId) {
       where.OR = [{ categoryId }, { subcategoryId: categoryId }];
@@ -173,8 +188,12 @@ wholesaleRouter.get('/products/:idOrSlug', async (c) => {
 wholesaleRouter.get('/wholesalers', async (c) => {
   const prisma = c.get('prisma');
   try {
+    const demoCaller = isDemoCaller(c);
     const wholesalers = await prisma.wholesalerProfile.findMany({
-      where: { verificationStatus: 'APPROVED' },
+      where: {
+        verificationStatus: 'APPROVED',
+        ...(demoCaller ? { id: { startsWith: 'demo21-' } } : { NOT: { id: { startsWith: 'demo21-' } } })
+      },
       select: {
         id: true,
         businessName: true,

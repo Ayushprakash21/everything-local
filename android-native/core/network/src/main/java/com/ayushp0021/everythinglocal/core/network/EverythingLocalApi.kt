@@ -234,6 +234,9 @@ interface EverythingLocalApi {
         @Body body: WholesaleQuoteCreateRequest
     ): WholesaleActionResponse
 
+    @POST("wholesale/console/rfqs/{id}/reject")
+    suspend fun rejectWholesaleRfq(@Path("id") rfqId: String): WholesaleActionResponse
+
     @POST("wholesale/warehouses")
     suspend fun createWholesaleWarehouse(@Body body: Map<String, String>): WholesaleActionResponse
 

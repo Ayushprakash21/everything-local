@@ -55,7 +55,7 @@ android {
         create("staging") {
             initWith(getByName("debug"))
             matchingFallbacks += listOf("debug")
-            buildConfigField("String", "API_BASE_URL", "\"https://everybazaar-api-dev.everything-local.workers.dev/api/\"")
+            buildConfigField("String", "API_BASE_URL", "\"https://everybazaar-api-staging.everything-local.workers.dev/api/\"")
             buildConfigField("String", "ENVIRONMENT", "\"STAGING\"")
             buildConfigField("Boolean", "IS_DEBUG_NETWORK", "false")
             signingConfig = signingConfigs.getByName("release")
@@ -118,4 +118,5 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.5")
     implementation("io.coil-kt:coil-compose:2.6.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    testImplementation("junit:junit:4.13.2")
 }

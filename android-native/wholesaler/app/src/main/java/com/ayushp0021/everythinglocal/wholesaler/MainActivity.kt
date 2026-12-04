@@ -278,27 +278,45 @@ fun WholesalerDashboardScaffold(
     LaunchedEffect(state.statusMessage) {
         state.statusMessage?.let {
             snackbarHostState.showSnackbar(it)
+            vm.clearMessages()
         }
     }
 
     LaunchedEffect(state.error) {
         state.error?.let {
             snackbarHostState.showSnackbar("Error: $it")
+            vm.clearMessages()
         }
     }
 
     Scaffold(
         topBar = {
-            B2BTopAppBar(
-                businessName = state.profile?.businessName ?: "Malwa Agro & FMCG Distributors",
-                isVerified = state.profile?.isVerified ?: true,
-                warehouses = state.profile?.warehouses ?: emptyList(),
-                selectedWarehouse = state.selectedWarehouse,
-                onSelectWarehouse = { wh -> vm.selectWarehouse(wh) },
-                onRefresh = { vm.loadConsole() },
-                onLogout = { vm.logout() },
-                isLoading = state.isLoading
-            )
+            Column {
+                B2BTopAppBar(
+                    businessName = state.profile?.businessName ?: "EveryBazaar Wholesale",
+                    isVerified = state.profile?.isVerified ?: false,
+                    warehouses = state.profile?.warehouses ?: emptyList(),
+                    selectedWarehouse = state.selectedWarehouse,
+                    onSelectWarehouse = { wh -> vm.selectWarehouse(wh) },
+                    onRefresh = { vm.loadConsole() },
+                    onLogout = { vm.logout() },
+                    isLoading = state.isLoading
+                )
+                if (state.isDemoMode) {
+                    Surface(
+                        color = Color(0xFFFEF3C7),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "DEMO MODE • Synthetic Staging Sandbox — Isolated from LIVE",
+                            color = Color(0xFF78350F),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
         },
         bottomBar = {
             WholesalerBottomNav(
@@ -315,7 +333,29 @@ fun WholesalerDashboardScaffold(
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            when (selectedTab) {
+            if (state.error != null && state.profile == null && !state.isLoading) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(24.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = state.error ?: "Unable to load wholesaler console",
+                        color = WholesalerErrorRed,
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Button(
+                        onClick = { vm.loadConsole() },
+                        colors = ButtonDefaults.buttonColors(containerColor = WholesalerNavyPrimary)
+                    ) {
+                        Text("Retry")
+                    }
+                }
+            } else when (selectedTab) {
                 0 -> OverviewScreen(
                     state = state,
                     onNavigateTab = { tabIndex -> selectedTab = tabIndex },
@@ -336,6 +376,7 @@ fun WholesalerDashboardScaffold(
                 3 -> RfqsScreen(
                     state = state,
                     onOpenQuoteDialog = { rfq -> rfqToQuote = rfq },
+                    onRejectRfq = { rfq -> vm.rejectRfq(rfq.id) },
                     onNavigateToOrders = { selectedTab = 2 }
                 )
                 4 -> ProfileScreen(

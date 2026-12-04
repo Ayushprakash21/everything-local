@@ -32,8 +32,32 @@ import com.ayushp0021.everythinglocal.wholesaler.theme.*
 fun RfqsScreen(
     state: WholesalerUiState,
     onOpenQuoteDialog: (WholesaleRfqDto) -> Unit,
+    onRejectRfq: (WholesaleRfqDto) -> Unit = {},
     onNavigateToOrders: () -> Unit
 ) {
+    var rfqToReject by remember { mutableStateOf<WholesaleRfqDto?>(null) }
+
+    rfqToReject?.let { rfq ->
+        AlertDialog(
+            onDismissRequest = { rfqToReject = null },
+            title = { Text("Decline Buyer Inquiry?") },
+            text = { Text("Decline RFQ #${rfq.rfqNumber} from ${rfq.buyer?.name ?: "buyer"}? This action cannot be undone.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onRejectRfq(rfq)
+                        rfqToReject = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = WholesalerErrorRed)
+                ) {
+                    Text("Decline RFQ")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { rfqToReject = null }) { Text("Cancel") }
+            }
+        )
+    }
     var selectedFilter by remember { mutableStateOf("ALL") }
 
     val statusFilters = listOf(
@@ -93,6 +117,7 @@ fun RfqsScreen(
                 WholesaleRfqCard(
                     rfq = rfq,
                     onOpenQuoteDialog = { onOpenQuoteDialog(rfq) },
+                    onRejectRfq = { rfqToReject = rfq },
                     onNavigateToOrders = onNavigateToOrders
                 )
             }
@@ -104,6 +129,7 @@ fun RfqsScreen(
 fun WholesaleRfqCard(
     rfq: WholesaleRfqDto,
     onOpenQuoteDialog: () -> Unit,
+    onRejectRfq: () -> Unit = {},
     onNavigateToOrders: () -> Unit
 ) {
     val isOpen = rfq.status == "OPEN"
@@ -253,6 +279,14 @@ fun WholesaleRfqCard(
                 horizontalArrangement = Arrangement.End
             ) {
                 if (isOpen) {
+                    OutlinedButton(
+                        onClick = onRejectRfq,
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, WholesalerErrorRed.copy(alpha = 0.5f))
+                    ) {
+                        Text("Decline", color = WholesalerErrorRed, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(Modifier.width(8.dp))
                     Button(
                         onClick = onOpenQuoteDialog,
                         colors = ButtonDefaults.buttonColors(containerColor = WholesalerOrangeDark),

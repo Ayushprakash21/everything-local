@@ -132,4 +132,42 @@ describe('Phase 22 — Complete 4-App Suite & Distinct Demo Imagery Verification
     expect(otherGet.status).toBe(200);
     expect(otherGet.body.wishlistProducts.length).toBe(0);
   });
+
+  it('6. Wholesaler Console APIs, DEMO/LIVE isolation & authorization', async () => {
+    expect((await callWorker('/api/wholesale/console/overview', 'GET')).status).toBe(401);
+
+    const wLogin = await callWorker('/api/auth/login', 'POST', undefined, {
+      email: 'demo-wholesaler-01@demo.everybazaar.local',
+      password: DEMO_PW,
+    });
+    expect(wLogin.status).toBe(200);
+    const wTok = wLogin.body.token;
+
+    const ov = await callWorker('/api/wholesale/console/overview', 'GET', wTok);
+    expect(ov.status).toBe(200);
+    expect(ov.body.profile.id).toBe('demo21-wp-01');
+    expect(ov.body.products.length).toBeGreaterThanOrEqual(4);
+
+    // Inventory update persisted
+    const inv = await callWorker('/api/wholesale/console/products/demo21-wprod-01/inventory', 'PATCH', wTok, {
+      availableQty: 140,
+      lowStockThreshold: 20,
+    });
+    expect(inv.status).toBe(200);
+
+    // Cross-user cannot access wholesaler inventory
+    const crossInv = await callWorker('/api/wholesale/console/products/demo21-wprod-01/inventory', 'PATCH', custToken, {
+      availableQty: 1,
+    });
+    expect(crossInv.status).toBe(403);
+
+    // DEMO/LIVE isolation on public wholesale products
+    const publicProds = await callWorker('/api/wholesale/products', 'GET');
+    expect(publicProds.status).toBe(200);
+    expect((publicProds.body.products || []).some((p: any) => String(p.id).startsWith('demo21-'))).toBe(false);
+
+    const demoProds = await callWorker('/api/wholesale/products', 'GET', wTok);
+    expect(demoProds.status).toBe(200);
+    expect((demoProds.body.products || []).some((p: any) => String(p.id).startsWith('demo21-'))).toBe(true);
+  });
 });

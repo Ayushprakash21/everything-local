@@ -150,7 +150,7 @@ function getOptionalVerifiedUser(c: any): Variables['user'] | undefined {
   }
 }
 
-function isDemoEnvironmentEnabled(env?: Bindings): boolean {
+export function isDemoEnvironmentEnabled(env?: Bindings): boolean {
   return env?.ENVIRONMENT !== 'production' && env?.ENABLE_DEMO_ACCOUNTS === 'true';
 }
 

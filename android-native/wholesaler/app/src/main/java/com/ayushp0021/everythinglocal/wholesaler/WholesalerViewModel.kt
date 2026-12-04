@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 
 data class WholesalerUiState(
     val isLoggedIn: Boolean = false,
+    val isDemoMode: Boolean = false,
     val isLoading: Boolean = false,
     val error: String? = null,
     val statusMessage: String? = null,
@@ -44,8 +45,18 @@ class WholesalerViewModel(application: Application) : AndroidViewModel(applicati
 
     init {
         if (_uiState.value.isLoggedIn) {
-            loadConsole()
+            viewModelScope.launch {
+                val savedId = sessionManager.getUserId() ?: ""
+                val savedEmail = sessionManager.getUserEmail() ?: ""
+                val demo = savedId.startsWith("demo21-") || savedEmail.endsWith("@demo.everybazaar.local", ignoreCase = true)
+                _uiState.value = _uiState.value.copy(isDemoMode = demo)
+                loadConsole()
+            }
         }
+    }
+
+    fun clearMessages() {
+        _uiState.value = _uiState.value.copy(statusMessage = null, error = null)
     }
 
     fun login(emailOrPhone: String, password: String) {
@@ -60,8 +71,10 @@ class WholesalerViewModel(application: Application) : AndroidViewModel(applicati
                     name = res.user.name,
                     role = res.user.role
                 )
+                val demo = res.user.id.startsWith("demo21-") || res.user.email.endsWith("@demo.everybazaar.local", ignoreCase = true)
                 _uiState.value = _uiState.value.copy(
                     isLoggedIn = true,
+                    isDemoMode = demo,
                     user = res.user,
                     isLoading = false
                 )
@@ -262,6 +275,18 @@ class WholesalerViewModel(application: Application) : AndroidViewModel(applicati
                 loadConsole()
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(error = e.message)
+            }
+        }
+    }
+
+    fun rejectRfq(rfqId: String) {
+        viewModelScope.launch {
+            try {
+                api.rejectWholesaleRfq(rfqId)
+                _uiState.value = _uiState.value.copy(statusMessage = "RFQ inquiry declined")
+                loadConsole()
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(error = e.message ?: "Failed to decline RFQ")
             }
         }
     }

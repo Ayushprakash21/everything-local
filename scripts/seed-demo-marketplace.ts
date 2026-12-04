@@ -417,6 +417,180 @@ export async function seedDemoMarketplace(prisma: PrismaClient, rawPassword = pr
     await prisma.$transaction(ops);
   }
 
+  // Synthetic Demo Wholesaler (Phase 24)
+  await prisma.user.upsert({
+    where: { id: 'demo21-wholesaler-01' },
+    update: { name: 'Demo Wholesaler 01 (Fictional)', role: 'WHOLESALER', passwordHash: pwHash },
+    create: {
+      id: 'demo21-wholesaler-01',
+      email: 'demo-wholesaler-01@demo.everybazaar.local',
+      phone: '9990050001',
+      name: 'Demo Wholesaler 01 (Fictional)',
+      passwordHash: pwHash,
+      role: 'WHOLESALER',
+    },
+  });
+
+  await prisma.wholesalerProfile.upsert({
+    where: { id: 'demo21-wp-01' },
+    update: { verificationStatus: 'APPROVED', isVerified: true },
+    create: {
+      id: 'demo21-wp-01',
+      userId: 'demo21-wholesaler-01',
+      businessName: 'Demo Agro & Kirana Distributors (DEMO)',
+      legalBusinessName: 'Demo Agro Distributors Pvt Ltd',
+      slug: 'demo21-agro-kirana-distributors',
+      businessType: 'DISTRIBUTOR',
+      hasGst: true,
+      gstin: '23DEMOA0000A1Z5',
+      businessAddress: 'Plot 42, Dewas Naka Industrial Area, Indore',
+      city: 'Indore',
+      state: 'Madhya Pradesh',
+      pincode: '452010',
+      contactName: 'Demo Wholesaler 01',
+      contactPhone: '9990050001',
+      contactEmail: 'demo-wholesaler-01@demo.everybazaar.local',
+      verificationStatus: 'APPROVED',
+      isVerified: true,
+    },
+  });
+
+  await prisma.wholesaleWarehouse.upsert({
+    where: { id: 'demo21-wwh-01' },
+    update: { isDefault: true, isActive: true },
+    create: {
+      id: 'demo21-wwh-01',
+      wholesalerId: 'demo21-wp-01',
+      name: 'Dewas Naka Main Godown',
+      addressLine: 'Plot 42, Dewas Naka, Indore',
+      city: 'Indore',
+      state: 'Madhya Pradesh',
+      pincode: '452010',
+      contactPhone: '9990050001',
+      isDefault: true,
+      isActive: true,
+    },
+  });
+
+  const wCats = [
+    { id: 'demo21-wcat-01', name: 'Bulk Staples & Grains', slug: 'demo-bulk-staples-grains' },
+    { id: 'demo21-wcat-02', name: 'FMCG & Beverages Bulk', slug: 'demo-fmcg-beverages-bulk' },
+  ];
+  for (const wc of wCats) {
+    await prisma.wholesaleCategory.upsert({
+      where: { id: wc.id },
+      update: { name: wc.name, isActive: true },
+      create: { id: wc.id, name: wc.name, slug: wc.slug, sortOrder: 99, isActive: true },
+    });
+  }
+
+  const wProds = [
+    { id: 'demo21-wprod-01', catId: 'demo21-wcat-01', title: '[DEMO] Sharbati Wheat Atta 50kg Sack', sku: 'DEMO21-WSKU-01', unit: 'bags', moq: 5, price: 185000, stock: 120 },
+    { id: 'demo21-wprod-02', catId: 'demo21-wcat-01', title: '[DEMO] Royal Basmati Rice 25kg Bag', sku: 'DEMO21-WSKU-02', unit: 'bags', moq: 10, price: 245000, stock: 85 },
+    { id: 'demo21-wprod-03', catId: 'demo21-wcat-02', title: '[DEMO] Mustard Oil 15L Tin', sku: 'DEMO21-WSKU-03', unit: 'tins', moq: 5, price: 210000, stock: 18 },
+    { id: 'demo21-wprod-04', catId: 'demo21-wcat-02', title: '[DEMO] Masala Tea 1kg x 20 Master Carton', sku: 'DEMO21-WSKU-04', unit: 'cartons', moq: 3, price: 640000, stock: 45 },
+  ];
+  for (let idx = 0; idx < wProds.length; idx++) {
+    const wp = wProds[idx];
+    const img = data.products[idx]?.imageUrl || '/brand/product-placeholder.svg';
+    await prisma.wholesaleProduct.upsert({
+      where: { id: wp.id },
+      update: { basePricePaise: wp.price, status: 'ACTIVE', approvalStatus: 'APPROVED' },
+      create: {
+        id: wp.id,
+        wholesalerId: 'demo21-wp-01',
+        categoryId: wp.catId,
+        warehouseId: 'demo21-wwh-01',
+        title: wp.title,
+        slug: `demo21-wprod-${idx + 1}`,
+        brand: 'EveryBazaar Demo Wholesale',
+        description: 'Synthetic demo wholesale B2B bulk SKU for staging verification.',
+        mainImageUrl: img,
+        sku: wp.sku,
+        unitOfMeasurement: wp.unit,
+        moq: wp.moq,
+        basePricePaise: wp.price,
+        listingType: 'TIERED',
+        status: 'ACTIVE',
+        approvalStatus: 'APPROVED',
+      },
+    });
+    await prisma.wholesaleInventory.upsert({
+      where: { productId_warehouseId: { productId: wp.id, warehouseId: 'demo21-wwh-01' } },
+      update: { availableQty: wp.stock },
+      create: {
+        id: `demo21-winv-0${idx + 1}`,
+        productId: wp.id,
+        warehouseId: 'demo21-wwh-01',
+        availableQty: wp.stock,
+        lowStockThreshold: 20,
+      },
+    });
+    await prisma.wholesalePriceTier.upsert({
+      where: { id: `demo21-wtier-0${idx + 1}` },
+      update: { pricePaise: Math.round(wp.price * 0.92) },
+      create: {
+        id: `demo21-wtier-0${idx + 1}`,
+        productId: wp.id,
+        minQty: wp.moq * 3,
+        pricePaise: Math.round(wp.price * 0.92),
+      },
+    });
+  }
+
+  await prisma.wholesaleOrder.upsert({
+    where: { id: 'demo21-word-01' },
+    update: { status: 'CONFIRMED' },
+    create: {
+      id: 'demo21-word-01',
+      orderNumber: 'DEMO21-WO-001',
+      buyerId: 'demo21-merch-01',
+      wholesalerId: 'demo21-wp-01',
+      status: 'CONFIRMED',
+      paymentStatus: 'PAID',
+      paymentMethod: 'BANK_TRANSFER',
+      subtotalPaise: 925000,
+      taxPaise: 46250,
+      totalPaise: 971250,
+      shippingAddressJson: JSON.stringify({ address: 'Plot 10, Palasia, Indore', city: 'Indore', pincode: '452001' }),
+      invoiceNumber: 'INV-DEMO21-001',
+    },
+  });
+  await prisma.wholesaleOrderItem.upsert({
+    where: { id: 'demo21-woi-01' },
+    update: {},
+    create: {
+      id: 'demo21-woi-01',
+      orderId: 'demo21-word-01',
+      productId: 'demo21-wprod-01',
+      productTitle: '[DEMO] Sharbati Wheat Atta 50kg Sack',
+      sku: 'DEMO21-WSKU-01',
+      unitOfMeasurement: 'bags',
+      quantity: 5,
+      agreedUnitPricePaise: 185000,
+      lineTotalPaise: 925000,
+    },
+  });
+
+  await prisma.wholesaleQuotationRequest.upsert({
+    where: { id: 'demo21-wrfq-01' },
+    update: { status: 'OPEN' },
+    create: {
+      id: 'demo21-wrfq-01',
+      rfqNumber: 'DEMO21-RFQ-001',
+      buyerId: 'demo21-merch-01',
+      wholesalerId: 'demo21-wp-01',
+      productId: 'demo21-wprod-02',
+      requestedQty: 25,
+      deliveryCity: 'Indore',
+      deliveryState: 'Madhya Pradesh',
+      deliveryPincode: '452001',
+      deliveryAddress: 'Plot 10, Palasia, Indore',
+      requirements: 'Need weekly bulk delivery before 10 AM.',
+      status: 'OPEN',
+    },
+  });
+
   return {
     categories: data.categories.length,
     merchants: data.merchants.length,
@@ -542,6 +716,50 @@ async function generateSqlFile() {
       );
     }
   }
+
+  // Synthetic Demo Wholesaler SQL (Phase 24)
+  lines.push(
+    `INSERT INTO "User" (id, email, phone, name, passwordHash, role, createdAt, updatedAt) VALUES ('demo21-wholesaler-01', 'demo-wholesaler-01@demo.everybazaar.local', '9990050001', 'Demo Wholesaler 01 (Fictional)', ${sqlEsc(pwHash)}, 'WHOLESALER', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT(id) DO UPDATE SET role='WHOLESALER', passwordHash=excluded.passwordHash;`
+  );
+  lines.push(
+    `INSERT INTO "WholesalerProfile" (id, userId, businessName, legalBusinessName, slug, businessType, hasGst, gstin, businessAddress, city, state, pincode, contactName, contactPhone, contactEmail, verificationStatus, isVerified, createdAt, updatedAt) VALUES ('demo21-wp-01', 'demo21-wholesaler-01', 'Demo Agro & Kirana Distributors (DEMO)', 'Demo Agro Distributors Pvt Ltd', 'demo21-agro-kirana-distributors', 'DISTRIBUTOR', 1, '23DEMOA0000A1Z5', 'Plot 42, Dewas Naka Industrial Area, Indore', 'Indore', 'Madhya Pradesh', '452010', 'Demo Wholesaler 01', '9990050001', 'demo-wholesaler-01@demo.everybazaar.local', 'APPROVED', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT(id) DO UPDATE SET verificationStatus='APPROVED', isVerified=1;`
+  );
+  lines.push(
+    `INSERT INTO "WholesaleWarehouse" (id, wholesalerId, name, addressLine, city, state, pincode, contactPhone, isDefault, isActive, createdAt, updatedAt) VALUES ('demo21-wwh-01', 'demo21-wp-01', 'Dewas Naka Main Godown', 'Plot 42, Dewas Naka, Indore', 'Indore', 'Madhya Pradesh', '452010', '9990050001', 1, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT(id) DO UPDATE SET isDefault=1, isActive=1;`
+  );
+  lines.push(
+    `INSERT INTO "WholesaleCategory" (id, name, slug, sortOrder, isActive, createdAt, updatedAt) VALUES ('demo21-wcat-01', 'Bulk Staples & Grains', 'demo-bulk-staples-grains', 99, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT(id) DO UPDATE SET isActive=1;`
+  );
+  lines.push(
+    `INSERT INTO "WholesaleCategory" (id, name, slug, sortOrder, isActive, createdAt, updatedAt) VALUES ('demo21-wcat-02', 'FMCG & Beverages Bulk', 'demo-fmcg-beverages-bulk', 99, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT(id) DO UPDATE SET isActive=1;`
+  );
+  const wSqlProds = [
+    { id: 'demo21-wprod-01', catId: 'demo21-wcat-01', title: '[DEMO] Sharbati Wheat Atta 50kg Sack', sku: 'DEMO21-WSKU-01', unit: 'bags', moq: 5, price: 185000, stock: 120 },
+    { id: 'demo21-wprod-02', catId: 'demo21-wcat-01', title: '[DEMO] Royal Basmati Rice 25kg Bag', sku: 'DEMO21-WSKU-02', unit: 'bags', moq: 10, price: 245000, stock: 85 },
+    { id: 'demo21-wprod-03', catId: 'demo21-wcat-02', title: '[DEMO] Mustard Oil 15L Tin', sku: 'DEMO21-WSKU-03', unit: 'tins', moq: 5, price: 210000, stock: 18 },
+    { id: 'demo21-wprod-04', catId: 'demo21-wcat-02', title: '[DEMO] Masala Tea 1kg x 20 Master Carton', sku: 'DEMO21-WSKU-04', unit: 'cartons', moq: 3, price: 640000, stock: 45 },
+  ];
+  wSqlProds.forEach((wp, idx) => {
+    const img = d.products[idx]?.imageUrl || '/brand/product-placeholder.svg';
+    lines.push(
+      `INSERT INTO "WholesaleProduct" (id, wholesalerId, categoryId, warehouseId, title, slug, brand, description, mainImageUrl, sku, unitOfMeasurement, moq, basePricePaise, listingType, status, approvalStatus, createdAt, updatedAt) VALUES (${sqlEsc(wp.id)}, 'demo21-wp-01', ${sqlEsc(wp.catId)}, 'demo21-wwh-01', ${sqlEsc(wp.title)}, 'demo21-wprod-${idx + 1}', 'EveryBazaar Demo Wholesale', 'Synthetic demo wholesale B2B bulk SKU for staging verification.', ${sqlEsc(img)}, ${sqlEsc(wp.sku)}, ${sqlEsc(wp.unit)}, ${wp.moq}, ${wp.price}, 'TIERED', 'ACTIVE', 'APPROVED', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT(id) DO UPDATE SET status='ACTIVE', approvalStatus='APPROVED';`
+    );
+    lines.push(
+      `INSERT INTO "WholesaleInventory" (id, productId, warehouseId, availableQty, reservedQty, lowStockThreshold, updatedAt) VALUES ('demo21-winv-0${idx + 1}', ${sqlEsc(wp.id)}, 'demo21-wwh-01', ${wp.stock}, 0, 20, CURRENT_TIMESTAMP) ON CONFLICT(id) DO UPDATE SET availableQty=${wp.stock};`
+    );
+    lines.push(
+      `INSERT INTO "WholesalePriceTier" (id, productId, minQty, pricePaise, createdAt) VALUES ('demo21-wtier-0${idx + 1}', ${sqlEsc(wp.id)}, ${wp.moq * 3}, ${Math.round(wp.price * 0.92)}, CURRENT_TIMESTAMP) ON CONFLICT(id) DO NOTHING;`
+    );
+  });
+  lines.push(
+    `INSERT INTO "WholesaleOrder" (id, orderNumber, buyerId, wholesalerId, status, paymentStatus, paymentMethod, subtotalPaise, taxPaise, totalPaise, shippingAddressJson, invoiceNumber, createdAt, updatedAt) VALUES ('demo21-word-01', 'DEMO21-WO-001', 'demo21-merch-01', 'demo21-wp-01', 'CONFIRMED', 'PAID', 'BANK_TRANSFER', 925000, 46250, 971250, '{"address":"Plot 10, Palasia, Indore","city":"Indore","pincode":"452001"}', 'INV-DEMO21-001', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT(id) DO UPDATE SET status='CONFIRMED';`
+  );
+  lines.push(
+    `INSERT INTO "WholesaleOrderItem" (id, orderId, productId, productTitle, sku, unitOfMeasurement, quantity, agreedUnitPricePaise, lineTotalPaise) VALUES ('demo21-woi-01', 'demo21-word-01', 'demo21-wprod-01', '[DEMO] Sharbati Wheat Atta 50kg Sack', 'DEMO21-WSKU-01', 'bags', 5, 185000, 925000) ON CONFLICT(id) DO NOTHING;`
+  );
+  lines.push(
+    `INSERT INTO "WholesaleQuotationRequest" (id, rfqNumber, buyerId, wholesalerId, productId, requestedQty, deliveryCity, deliveryState, deliveryPincode, deliveryAddress, requirements, status, createdAt, updatedAt) VALUES ('demo21-wrfq-01', 'DEMO21-RFQ-001', 'demo21-merch-01', 'demo21-wp-01', 'demo21-wprod-02', 25, 'Indore', 'Madhya Pradesh', '452001', 'Plot 10, Palasia, Indore', 'Need weekly bulk delivery before 10 AM.', 'OPEN', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT(id) DO UPDATE SET status='OPEN';`
+  );
 
   const outPath = path.resolve(process.cwd(), 'd1-migrations/seed_phase21_demo_marketplace.sql');
   fs.writeFileSync(outPath, lines.join('\n'));
