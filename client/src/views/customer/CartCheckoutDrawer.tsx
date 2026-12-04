@@ -320,7 +320,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                   )}
                 </span>
                 <span className="text-slate-600 font-black">
-                  {formatPaise(subtotalPaise)} / ₹299
+                  {formatPaise(subtotalPaise)} / ₹199
                 </span>
               </div>
               <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
@@ -328,7 +328,7 @@ export const CartCheckoutDrawer: React.FC<CartCheckoutDrawerProps> = ({
                   className={`h-full transition-all duration-300 ${
                     meetsMov ? 'bg-forest-600' : 'bg-amber-500'
                   }`}
-                  style={{ width: `${Math.min(100, (subtotalPaise / 29900) * 100)}%` }}
+                  style={{ width: `${Math.min(100, (subtotalPaise / 19900) * 100)}%` }}
                 ></div>
               </div>
             </div>

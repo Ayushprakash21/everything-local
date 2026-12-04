@@ -107,7 +107,7 @@ data class OrderQuote(
     val deliveryFeePaise: Int,
     val totalAmountPaise: Int,
     val isMOVMet: Boolean,
-    val minOrderValuePaise: Int = 29900
+    val minOrderValuePaise: Int = 19900
 )
 
 @Serializable

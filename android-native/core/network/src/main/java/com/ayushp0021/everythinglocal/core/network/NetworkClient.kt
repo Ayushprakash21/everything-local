@@ -22,14 +22,17 @@ open class BackendUnavailableException(
 class NetworkClient(
     private val tokenProvider: () -> String? = { null },
     private val storeIdProvider: () -> String? = { null },
-    val baseUrlProvider: () -> String = { DEFAULT_BASE_URL },
+    val baseUrlProvider: () -> String,
     private val isDebug: Boolean = false
 ) {
-    companion object {
-        // Default live production Cloudflare Worker API URL
-        const val DEFAULT_BASE_URL = "https://everything-local-api.everything-local.workers.dev/api/"
-        const val PRODUCTION_BASE_URL = "https://everything-local-api.everything-local.workers.dev/api/"
-        const val STAGING_BASE_URL = "https://everybazaar-api-dev.everything-local.workers.dev/api/"
+    private fun resolveValidatedBaseUrl(): okhttp3.HttpUrl {
+        val raw = baseUrlProvider().trim()
+        require(raw.isNotEmpty()) {
+            "API base URL is not configured for this build variant."
+        }
+        val normalized = if (raw.endsWith("/")) raw else "$raw/"
+        return normalized.toHttpUrlOrNull()
+            ?: throw IllegalStateException("Invalid API base URL configured: $normalized")
     }
 
     private val json = Json {
@@ -38,29 +41,25 @@ class NetworkClient(
         isLenient = true
     }
 
-    // Dynamic Base URL Interceptor: Allows overriding host/port/scheme in debug only. In release builds, locked to verified production.
+    // Strictly uses the build-variant baseUrlProvider; never falls back silently to production.
     private val dynamicUrlInterceptor = Interceptor { chain ->
         var request = chain.request()
-        val rawBaseUrl = if (isDebug) baseUrlProvider() else PRODUCTION_BASE_URL
-        val currentBaseUrl = if (rawBaseUrl.endsWith("/")) rawBaseUrl else "$rawBaseUrl/"
-        val currentHttpUrl = currentBaseUrl.toHttpUrlOrNull()
-        if (currentHttpUrl != null) {
-            val updatedUrl = request.url.newBuilder()
-                .scheme(currentHttpUrl.scheme)
-                .host(currentHttpUrl.host)
-                .port(currentHttpUrl.port)
-                .encodedPath(
-                    if (request.url.encodedPath.startsWith(currentHttpUrl.encodedPath)) {
-                        request.url.encodedPath
-                    } else {
-                        val basePrefix = currentHttpUrl.encodedPath.removeSuffix("/")
-                        val reqPath = request.url.encodedPath.removePrefix("/api").removePrefix("/")
-                        "$basePrefix/$reqPath"
-                    }
-                )
-                .build()
-            request = request.newBuilder().url(updatedUrl).build()
-        }
+        val currentHttpUrl = resolveValidatedBaseUrl()
+        val updatedUrl = request.url.newBuilder()
+            .scheme(currentHttpUrl.scheme)
+            .host(currentHttpUrl.host)
+            .port(currentHttpUrl.port)
+            .encodedPath(
+                if (request.url.encodedPath.startsWith(currentHttpUrl.encodedPath)) {
+                    request.url.encodedPath
+                } else {
+                    val basePrefix = currentHttpUrl.encodedPath.removeSuffix("/")
+                    val reqPath = request.url.encodedPath.removePrefix("/api").removePrefix("/")
+                    "$basePrefix/$reqPath"
+                }
+            )
+            .build()
+        request = request.newBuilder().url(updatedUrl).build()
         chain.proceed(request)
     }
 
@@ -127,7 +126,7 @@ class NetworkClient(
         .build()
 
     val api: EverythingLocalApi = Retrofit.Builder()
-        .baseUrl(DEFAULT_BASE_URL)
+        .baseUrl(resolveValidatedBaseUrl())
         .client(okHttpClient)
         .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
         .build()

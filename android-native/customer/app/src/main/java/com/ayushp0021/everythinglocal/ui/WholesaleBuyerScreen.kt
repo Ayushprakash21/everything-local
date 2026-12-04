@@ -20,7 +20,11 @@ fun WholesaleBuyerScreen(
 ) {
     val scope = rememberCoroutineScope()
     val api = remember {
-        NetworkClient(tokenProvider = tokenProvider, baseUrlProvider = { apiBaseUrl }).api
+        NetworkClient(
+            tokenProvider = tokenProvider,
+            baseUrlProvider = { apiBaseUrl },
+            isDebug = com.ayushp0021.everythinglocal.BuildConfig.DEBUG
+        ).api
     }
 
     var products by remember { mutableStateOf<List<WholesaleProductDto>>(emptyList()) }

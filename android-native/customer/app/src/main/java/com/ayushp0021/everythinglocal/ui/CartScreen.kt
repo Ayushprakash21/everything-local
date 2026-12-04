@@ -27,7 +27,7 @@ fun CartScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     var fulfillmentMode by remember { mutableStateOf("PICKUP") } // "PICKUP" or "MERCHANT_DELIVERY"
-    val minOrderPaise = 29900 // ₹299
+    val minOrderPaise = 19900 // ₹199
     val subtotal = state.cart.subtotalPaise
     val deliveryFee = if (fulfillmentMode == "PICKUP" || subtotal >= minOrderPaise) 0 else 2500 // ₹25
     val total = subtotal + deliveryFee
@@ -154,7 +154,7 @@ fun CartScreen(
                                     fontWeight = FontWeight.SemiBold,
                                     color = if (subtotal >= minOrderPaise) ForestGreen else AmberDark
                                 )
-                                Text("MOV: ₹299", fontSize = 11.sp, color = TextMuted)
+                                Text("MOV: ₹199", fontSize = 11.sp, color = TextMuted)
                             }
                             Spacer(modifier = Modifier.height(6.dp))
                             LinearProgressIndicator(

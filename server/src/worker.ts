@@ -2119,11 +2119,33 @@ app.get('/api/customer/orders', authMiddleware, async (c) => {
       };
     });
 
-    const orders = [...mappedParentOrders, ...legacyOrders].sort(
-      (a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-    );
+    const allOrders = [...mappedParentOrders, ...legacyOrders].sort((a: any, b: any) => {
+      const diff = new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      return diff !== 0 ? diff : String(b.id).localeCompare(String(a.id));
+    });
 
-    return c.json({ orders });
+    const rawLimit = c.req.query('limit');
+    const rawOffset = c.req.query('offset');
+    const total = allOrders.length;
+
+    if (rawLimit !== undefined) {
+      const limit = Math.min(100, Math.max(1, Number.parseInt(rawLimit, 10) || 20));
+      const offset = Math.max(0, Number.parseInt(rawOffset || '0', 10) || 0);
+      const orders = allOrders.slice(offset, offset + limit);
+      return c.json({
+        orders,
+        total,
+        limit,
+        offset,
+        hasMore: offset + orders.length < total
+      });
+    }
+
+    return c.json({
+      orders: allOrders,
+      total,
+      hasMore: false
+    });
   } catch (err: any) {
     return c.json({ error: 'Failed to fetch orders', message: err.message }, 500);
   }
