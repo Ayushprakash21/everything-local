@@ -760,6 +760,9 @@ async function generateSqlFile() {
   lines.push(
     `INSERT INTO "WholesaleQuotationRequest" (id, rfqNumber, buyerId, wholesalerId, productId, requestedQty, deliveryCity, deliveryState, deliveryPincode, deliveryAddress, requirements, status, createdAt, updatedAt) VALUES ('demo21-wrfq-01', 'DEMO21-RFQ-001', 'demo21-merch-01', 'demo21-wp-01', 'demo21-wprod-02', 25, 'Indore', 'Madhya Pradesh', '452001', 'Plot 10, Palasia, Indore', 'Need weekly bulk delivery before 10 AM.', 'OPEN', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT(id) DO UPDATE SET status='OPEN';`
   );
+  lines.push(
+    `INSERT INTO "CustomerAddress" (id, userId, label, addressLine, landmark, city, pincode, latitude, longitude, isDefault, createdAt) VALUES ('demo21-addr-01', 'demo21-cust-01', 'Home', 'Flat 101, Demo Residency, Vijay Nagar, Indore', 'Near Demo Square', 'Indore', '452010', 22.7533, 75.8937, 1, CURRENT_TIMESTAMP) ON CONFLICT(id) DO UPDATE SET addressLine=excluded.addressLine, landmark=excluded.landmark, city=excluded.city, pincode=excluded.pincode, latitude=excluded.latitude, longitude=excluded.longitude, isDefault=1;`
+  );
 
   const outPath = path.resolve(process.cwd(), 'd1-migrations/seed_phase21_demo_marketplace.sql');
   fs.writeFileSync(outPath, lines.join('\n'));

@@ -341,6 +341,7 @@ function MainLayout() {
         healthcareTab={healthcareTab}
         setHealthcareTab={(tab) => setHealthcareTab(tab)}
         cartCount={cartCount}
+        compactMobile={currentTab !== 'customer' || customerSubView !== 'home'}
         openCart={() => setIsCartOpen(true)}
         openAuth={() => setIsAuthOpen(true)}
         openAI={() => setIsAIOpen(true)}

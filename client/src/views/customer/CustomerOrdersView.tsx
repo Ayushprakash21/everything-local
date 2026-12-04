@@ -227,16 +227,19 @@ export const CustomerOrdersView: React.FC<CustomerOrdersViewProps> = ({
                         </span>
                       </div>
 
-                      {/* Delivery OTP Box */}
-                      <div className="bg-amber-50 border border-amber-300 rounded-xl px-3 py-1 flex items-center gap-2">
-                        <Key className="w-3.5 h-3.5 text-amber-700" />
-                        <span className="text-[11px] font-bold text-amber-900">
-                          Doorstep Handover OTP:
-                        </span>
-                        <span className="font-mono font-black text-sm text-slate-950 tracking-widest bg-white px-2 py-0.5 rounded border border-amber-200">
-                          {pOrder.customerDeliveryOtp}
-                        </span>
-                      </div>
+                      {/* Delivery OTP Box (active pre-delivery states only) */}
+                      {!['DELIVERED', 'CANCELLED', 'REJECTED', 'PENDING_PAYMENT', 'FAILED', 'REFUNDED'].includes(pOrder.status) &&
+                        Boolean(pOrder.customerDeliveryOtp || (pOrder as any).deliveryOtp) && (
+                        <div className="bg-amber-50 border border-amber-300 rounded-xl px-3 py-1 flex items-center gap-2">
+                          <Key className="w-3.5 h-3.5 text-amber-700" />
+                          <span className="text-[11px] font-bold text-amber-900">
+                            Doorstep Handover OTP:
+                          </span>
+                          <span className="font-mono font-black text-sm text-slate-950 tracking-widest bg-white px-2 py-0.5 rounded border border-amber-200">
+                            {pOrder.customerDeliveryOtp || (pOrder as any).deliveryOtp}
+                          </span>
+                        </div>
+                      )}
                     </div>
 
                     {/* Partial Rejection Notice if applicable */}

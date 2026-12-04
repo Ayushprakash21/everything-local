@@ -21,6 +21,76 @@ function classifyGroup(name: string): 'Grocery & Kitchen' | 'Snacks & Drinks' | 
   return 'Household, Care & More';
 }
 
+const VERIFIED_CATEGORY_IMAGES: Record<string, string> = {
+  'atta-rice-dal': '/category-images/atta-rice-dal.webp',
+  'baby-care': '/category-images/baby-care.webp',
+  'bags-footwear-travel': '/category-images/bags-footwear-travel.webp',
+  'bakery-biscuits': '/category-images/bakery-biscuits.webp',
+  'beauty-personal-care': '/category-images/beauty-personal-care.webp',
+  'breakfast-instant-food': '/category-images/breakfast-instant-food.webp',
+  'chicken-meat-fish': '/category-images/chicken-meat-fish.webp',
+  'cleaning-essentials': '/category-images/cleaning-essentials.webp',
+  'clothing-fashion': '/category-images/clothing-fashion.webp',
+  'cold-drinks-juices': '/category-images/cold-drinks-juices.webp',
+  'dairy-bread-eggs': '/category-images/dairy-bread-eggs.webp',
+  'electronics-electrical-decor': '/category-images/electronics-electrical-decor.webp',
+  'fruits-vegetables': '/category-images/fruits-vegetables.webp',
+  'grocery-daily-essentials': '/category-images/grocery-daily-essentials.webp',
+  'home-kitchen-decor': '/category-images/home-kitchen-decor.webp',
+  'home-office': '/category-images/home-office.webp',
+  'jewellery-accessories': '/category-images/jewellery-accessories.webp',
+  'masala-oil': '/category-images/masala-oil.webp',
+  'organic-healthy-living': '/category-images/organic-healthy-living.webp',
+  'paan-corner': '/category-images/paan-corner.webp',
+  'personal-care': '/category-images/personal-care.webp',
+  'pet-care': '/category-images/pet-care.webp',
+  'pharma': '/category-images/pharma.webp',
+  'pharmacy-wellness': '/category-images/pharmacy-wellness.webp',
+  'sauces-spreads': '/category-images/sauces-spreads.webp',
+  'services-local-products': '/category-images/services-local-products.webp',
+  'snacks-munchies': '/category-images/snacks-munchies.webp',
+  'sweet-tooth': '/category-images/sweet-tooth.webp',
+  'tea-coffee-milk-drinks': '/category-images/tea-coffee-milk-drinks.webp',
+};
+
+function resolveCategoryArtwork(cat: ProductCategory): string {
+  if (cat.imageUrl && cat.imageUrl !== '/brand/product-placeholder.svg') {
+    return cat.imageUrl;
+  }
+  const slug = (cat.slug || '').toLowerCase();
+  if (VERIFIED_CATEGORY_IMAGES[slug]) return VERIFIED_CATEGORY_IMAGES[slug];
+
+  const text = `${slug} ${cat.name || ''}`.toLowerCase();
+  if (text.includes('fruit') || text.includes('veg') || text.includes('produce')) return VERIFIED_CATEGORY_IMAGES['fruits-vegetables'];
+  if (text.includes('atta') || text.includes('rice') || text.includes('dal') || text.includes('grain')) return VERIFIED_CATEGORY_IMAGES['atta-rice-dal'];
+  if (text.includes('masala') || text.includes('oil') || text.includes('ghee') || text.includes('spice')) return VERIFIED_CATEGORY_IMAGES['masala-oil'];
+  if (text.includes('dairy') || text.includes('milk') || text.includes('bread') || text.includes('egg')) return VERIFIED_CATEGORY_IMAGES['dairy-bread-eggs'];
+  if (text.includes('bakery') || text.includes('biscuit') || text.includes('cake')) return VERIFIED_CATEGORY_IMAGES['bakery-biscuits'];
+  if (text.includes('chicken') || text.includes('meat') || text.includes('fish')) return VERIFIED_CATEGORY_IMAGES['chicken-meat-fish'];
+  if (text.includes('breakfast') || text.includes('instant') || text.includes('cereal') || text.includes('noodle')) return VERIFIED_CATEGORY_IMAGES['breakfast-instant-food'];
+  if (text.includes('snack') || text.includes('chip') || text.includes('namkeen') || text.includes('munch')) return VERIFIED_CATEGORY_IMAGES['snacks-munchies'];
+  if (text.includes('sweet') || text.includes('choc') || text.includes('candy') || text.includes('mithai') || text.includes('ice cream')) return VERIFIED_CATEGORY_IMAGES['sweet-tooth'];
+  if (text.includes('drink') || text.includes('juice') || text.includes('cola') || text.includes('soda')) return VERIFIED_CATEGORY_IMAGES['cold-drinks-juices'];
+  if (text.includes('tea') || text.includes('coffee')) return VERIFIED_CATEGORY_IMAGES['tea-coffee-milk-drinks'];
+  if (text.includes('sauce') || text.includes('spread') || text.includes('jam') || text.includes('pickle')) return VERIFIED_CATEGORY_IMAGES['sauces-spreads'];
+  if (text.includes('paan')) return VERIFIED_CATEGORY_IMAGES['paan-corner'];
+  if (text.includes('organic') || text.includes('healthy')) return VERIFIED_CATEGORY_IMAGES['organic-healthy-living'];
+  if (text.includes('baby')) return VERIFIED_CATEGORY_IMAGES['baby-care'];
+  if (text.includes('pet')) return VERIFIED_CATEGORY_IMAGES['pet-care'];
+  if (text.includes('beauty') || text.includes('makeup') || text.includes('cosmetic')) return VERIFIED_CATEGORY_IMAGES['beauty-personal-care'];
+  if (text.includes('personal') || text.includes('hygiene') || text.includes('bath')) return VERIFIED_CATEGORY_IMAGES['personal-care'];
+  if (text.includes('pharma') || text.includes('med') || text.includes('wellness') || text.includes('health')) return VERIFIED_CATEGORY_IMAGES['pharmacy-wellness'];
+  if (text.includes('clean') || text.includes('detergent') || text.includes('laundry')) return VERIFIED_CATEGORY_IMAGES['cleaning-essentials'];
+  if (text.includes('kitchen') || text.includes('decor') || text.includes('utensil')) return VERIFIED_CATEGORY_IMAGES['home-kitchen-decor'];
+  if (text.includes('office') || text.includes('stationery')) return VERIFIED_CATEGORY_IMAGES['home-office'];
+  if (text.includes('electr') || text.includes('gadget') || text.includes('appliance')) return VERIFIED_CATEGORY_IMAGES['electronics-electrical-decor'];
+  if (text.includes('cloth') || text.includes('fashion') || text.includes('apparel')) return VERIFIED_CATEGORY_IMAGES['clothing-fashion'];
+  if (text.includes('bag') || text.includes('shoe') || text.includes('footwear') || text.includes('travel')) return VERIFIED_CATEGORY_IMAGES['bags-footwear-travel'];
+  if (text.includes('jewel') || text.includes('accessor')) return VERIFIED_CATEGORY_IMAGES['jewellery-accessories'];
+  if (text.includes('service')) return VERIFIED_CATEGORY_IMAGES['services-local-products'];
+  return VERIFIED_CATEGORY_IMAGES['grocery-daily-essentials'];
+}
+
 export const CategoriesHubView: React.FC<CategoriesHubViewProps> = ({ onBack, initialCategorySlug }) => {
   const { addItem } = useCart();
   const [categories, setCategories] = useState<ProductCategory[]>([]);
@@ -164,16 +234,12 @@ export const CategoriesHubView: React.FC<CategoriesHubViewProps> = ({ onBack, in
                             className="bg-white hover:bg-emerald-50/40 border border-slate-200 hover:border-forest-600 rounded-2xl p-2.5 flex flex-col items-center text-center gap-2 transition shadow-2xs"
                           >
                             <div className="w-full aspect-square rounded-xl bg-slate-50 flex items-center justify-center overflow-hidden p-1.5">
-                              {cat.imageUrl ? (
-                                <img
-                                  src={cat.imageUrl}
-                                  alt={cat.name}
-                                  className="w-full h-full object-contain"
-                                  onError={(e) => { (e.target as HTMLImageElement).src = '/brand/product-placeholder.svg'; }}
-                                />
-                              ) : (
-                                <LayoutGrid className="w-6 h-6 text-forest-700" />
-                              )}
+                              <img
+                                src={resolveCategoryArtwork(cat)}
+                                alt={cat.name}
+                                className="w-full h-full object-contain"
+                                onError={(e) => { (e.target as HTMLImageElement).src = '/category-images/grocery-daily-essentials.webp'; }}
+                              />
                             </div>
                             <div className="w-full">
                               <div className="text-[11px] sm:text-xs font-bold text-slate-900 line-clamp-2 leading-tight">

@@ -34,7 +34,8 @@ import {
   ChevronRight,
   Navigation,
   Lock,
-  Sparkles
+  Sparkles,
+  Clock
 } from 'lucide-react';
 
 interface CustomerAddress {
@@ -53,6 +54,7 @@ type AccountSection =
   | 'menu'
   | 'addresses'
   | 'wishlist'
+  | 'recently-viewed'
   | 'payments'
   | 'money'
   | 'rewards'
@@ -71,6 +73,7 @@ export const CustomerAccountView: React.FC<{
   const {
     wishlistProducts,
     toggleWishlist,
+    recentlyViewed,
     notifications,
     markAllNotificationsRead,
     appearance,
@@ -476,6 +479,7 @@ export const CustomerAccountView: React.FC<{
             {[
               { id: 'addresses', label: `Address book (${addresses.length})`, icon: MapPin },
               { id: 'wishlist', label: `Your wishlist (${wishlistProducts.length})`, icon: Heart },
+              { id: 'recently-viewed', label: `Recently viewed (${recentlyViewed.length})`, icon: Clock },
               { id: 'gst', label: 'GST details', icon: FileText },
             ].map((item) => {
               const Icon = item.icon;
@@ -729,6 +733,35 @@ export const CustomerAccountView: React.FC<{
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* SUB-VIEW: RECENTLY VIEWED */}
+      {section === 'recently-viewed' && (
+        <div className="bg-white rounded-3xl border border-slate-200 p-6 space-y-4">
+          <h2 className="text-base font-black text-slate-900">Recently Viewed ({recentlyViewed.length})</h2>
+          {recentlyViewed.length === 0 ? (
+            <div className="text-xs text-slate-500 py-8 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+              No recently viewed products yet. Open any product detail card to see it here.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+              {recentlyViewed.map((p) => (
+                <div key={p.id} className="p-4 rounded-2xl border border-slate-200 flex flex-col justify-between gap-3">
+                  <div>
+                    <div className="text-xs font-black text-slate-900 line-clamp-2">{p.name}</div>
+                    <div className="text-sm font-black text-forest-800 mt-1">{formatPaise(p.pricePaise)}</div>
+                  </div>
+                  <button
+                    onClick={() => addItem(p.storeId, p.id, 1)}
+                    className="w-full py-2 rounded-xl bg-forest-800 text-white text-xs font-bold"
+                  >
+                    Add to Cart
+                  </button>
                 </div>
               ))}
             </div>

@@ -44,6 +44,17 @@ const ADDON_OPTIONS = [
   { id: 'jain-prep', label: 'Jain Prep (No Onion/Garlic)', pricePaise: 0 },
 ];
 
+function resolveFoodCatImg(url?: string, slug?: string): string {
+  if (!url || url.includes('/media/public/food-categories/')) {
+    const s = (slug || '').toLowerCase();
+    if (s.includes('dessert') || s.includes('sweet') || s.includes('ice')) return '/category-images/sweet-tooth.webp';
+    if (s.includes('pizza') || s.includes('burger') || s.includes('roll') || s.includes('sandwich')) return '/category-images/snacks-munchies.webp';
+    if (s.includes('dosa') || s.includes('thali') || s.includes('biryani') || s.includes('meal') || s.includes('paneer') || s.includes('north') || s.includes('chaap')) return '/category-images/breakfast-instant-food.webp';
+    return '/category-images/snacks-munchies.webp';
+  }
+  return url;
+}
+
 export const FoodDiningSection: React.FC<FoodDiningSectionProps> = ({
   lat,
   lng,
@@ -349,9 +360,10 @@ export const FoodDiningSection: React.FC<FoodDiningSectionProps> = ({
               >
                 <div className="w-full aspect-square rounded-full overflow-hidden bg-zinc-900">
                   <img
-                    src={c.imageUrl}
+                    src={resolveFoodCatImg(c.imageUrl, c.slug)}
                     alt={c.name}
                     loading="lazy"
+                    onError={(e) => { (e.target as HTMLImageElement).src = '/category-images/snacks-munchies.webp'; }}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                   />
                 </div>
@@ -370,8 +382,9 @@ export const FoodDiningSection: React.FC<FoodDiningSectionProps> = ({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <img
-                src={selectedCategory.imageUrl}
+                src={resolveFoodCatImg(selectedCategory.imageUrl, selectedCategory.slug)}
                 alt={selectedCategory.name}
+                onError={(e) => { (e.target as HTMLImageElement).src = '/category-images/snacks-munchies.webp'; }}
                 className="w-11 h-11 rounded-full object-cover bg-zinc-900"
               />
               <div>

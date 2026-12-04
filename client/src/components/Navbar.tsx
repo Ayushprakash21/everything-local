@@ -76,6 +76,7 @@ interface NavbarProps {
   onNavigateAbout?: () => void;
   onNavigateApps?: () => void;
   onNavigateWholesale?: () => void;
+  compactMobile?: boolean;
 }
 
 // ─── Dropdown state enum ──────────────────────────────────────────────────────
@@ -107,6 +108,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onNavigateAbout,
   onNavigateApps,
   onNavigateWholesale,
+  compactMobile = false,
 }) => {
   const { user, logout } = useAuth();
   const { selectedLocation, serviceability, setIsLocationModalOpen } = useLocation();
@@ -196,8 +198,8 @@ export const Navbar: React.FC<NavbarProps> = ({
       aria-label={`Delivery location: ${localityName}. Click to change.`}
       className={`flex items-center gap-1.5 bg-slate-50 hover:bg-emerald-50/80 border border-slate-200/90 hover:border-emerald-300 rounded-xl px-2.5 transition text-left group cursor-pointer shadow-2xs ${
         compact
-          ? 'h-8 sm:h-9 max-w-[140px] sm:max-w-[180px] md:max-w-[200px]'
-          : 'h-9 max-w-[200px]'
+          ? 'h-8 sm:h-9 px-2 sm:px-2.5 max-w-[104px] min-[390px]:max-w-[140px] sm:max-w-[180px] md:max-w-[200px]'
+          : 'h-9 px-2.5 max-w-[200px]'
       }`}
     >
       <MapPin className="w-3.5 h-3.5 text-emerald-600 shrink-0 group-hover:scale-110 transition-transform" />
@@ -301,7 +303,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <div className={`rounded-full bg-forest-800 text-amber-300 flex items-center justify-center font-black shrink-0 ${compact ? 'w-5 h-5 sm:w-6 sm:h-6 text-[10px]' : 'w-6 h-6 text-[10px]'}`}>
             {user.name ? user.name.charAt(0).toUpperCase() : 'U'}
           </div>
-          <span className={`truncate text-slate-900 text-left text-xs ${compact ? 'max-w-[70px] sm:max-w-[95px] hidden min-[360px]:inline' : 'max-w-[110px]'}`}>
+          <span className={`truncate text-slate-900 text-left text-xs ${compact ? 'max-w-[95px] hidden sm:inline' : 'max-w-[110px]'}`}>
             {user.name}
           </span>
           <ChevronDown className="w-3 h-3 text-slate-400 shrink-0" />
@@ -490,7 +492,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         {/* ================================================================ */}
         {/* ROW 1B — MOBILE/TABLET (<1200px): Logo | Controls | Hamburger    */}
         {/* ================================================================ */}
-        <div className="flex desktop:hidden items-center justify-between h-16 gap-2 sm:gap-3 min-w-0">
+        <div className="flex desktop:hidden items-center justify-between h-16 gap-1 min-[390px]:gap-2 sm:gap-3 min-w-0">
 
           {/* LEFT: Logo */}
           <div className="shrink-0">
@@ -515,7 +517,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
 
           {/* RIGHT: Utility controls + hamburger */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1 min-[390px]:gap-1.5 sm:gap-2 min-w-0">
             <LocationBtn compact />
             <NotificationControl />
             <CartBtn compact />
@@ -622,7 +624,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         {/* ROW 2: SEARCH BAR (all viewports)                                */}
         {/* ================================================================ */}
         {setSearchQuery && (
-          <div className="pb-2.5">
+          <div className={`pb-2.5 ${compactMobile ? 'hidden md:block' : ''}`}>
             <div className="relative">
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
@@ -656,7 +658,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       {/* ================================================================== */}
       {/* ROW 3: HYPERLOCAL STRIP (all viewports)                            */}
       {/* ================================================================== */}
-      <div className="bg-slate-50/90 border-t border-slate-200/70 py-1.5 px-3 sm:px-4 lg:px-6">
+      <div className={`bg-slate-50/90 border-t border-slate-200/70 py-1.5 px-3 sm:px-4 lg:px-6 ${compactMobile ? 'hidden md:block' : ''}`}>
         <div className="max-w-[1480px] mx-auto flex items-center justify-between gap-3 overflow-x-auto text-xs">
 
           <div className="flex items-center gap-2 shrink-0">
