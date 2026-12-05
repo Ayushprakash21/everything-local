@@ -36,7 +36,7 @@ fun ProfileScreen(
     // Dialog Sheets State
     var orderSmsEnabled by remember { mutableStateOf(true) }
     var promoNotificationsEnabled by remember { mutableStateOf(false) }
-    var selectedPaymentMethod by remember { mutableStateOf("UPI (Google Pay / PhonePe)") }
+    var selectedPaymentMethod by remember { mutableStateOf("Cash on Delivery (Pay at Doorstep)") }
 
     Scaffold(
         topBar = {
@@ -235,7 +235,7 @@ fun ProfileScreen(
                         color = TextMuted
                     )
                     Spacer(modifier = Modifier.height(6.dp))
-                    Text("EveryBazaar Customer App v2.0.0 • Your Neighbourhood. Your Marketplace.", fontSize = 11.sp, color = TextMuted)
+                    Text("EveryBazaar Customer App v${com.ayushp0021.everythinglocal.BuildConfig.VERSION_NAME} • Your Neighbourhood. Your Marketplace.", fontSize = 11.sp, color = TextMuted)
                 }
             }
         }
@@ -265,21 +265,40 @@ fun ProfileScreen(
                 Column {
                     Text("Select your primary delivery location in Indore:", fontSize = 12.sp, color = TextMuted)
                     Spacer(modifier = Modifier.height(10.dp))
-                    indoreAddresses.forEach { addr ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    val parts = addr.split(",")
-                                    viewModel.setNeighborhood(parts[0].trim(), 22.7244, 75.8839)
-                                    activeDialog = null
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 320.dp)
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        indoreAddresses.forEach { addr ->
+                            val isSelected = addr.startsWith(state.selectedNeighborhood, ignoreCase = true)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        val parts = addr.split(",")
+                                        viewModel.setNeighborhood(parts[0].trim(), 22.7244, 75.8839)
+                                        activeDialog = null
+                                    }
+                                    .padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Default.LocationOn, contentDescription = null, tint = ForestGreen, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(addr, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                                if (isSelected) {
+                                    Surface(color = ForestGreenLight, shape = RoundedCornerShape(6.dp)) {
+                                        Text(
+                                            "Default",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = ForestGreen,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
                                 }
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Default.LocationOn, contentDescription = null, tint = ForestGreen, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(addr, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                            }
                         }
                     }
                 }
@@ -290,41 +309,51 @@ fun ProfileScreen(
         )
     }
 
-    // 2. Payment Methods Modal
+    // 2. Payment Methods Modal (COD Active; Online Gateways Pending Activation)
     if (activeDialog == "PAYMENT") {
         val paymentOptions = listOf(
-            "UPI (Google Pay / PhonePe / Paytm)",
-            "Cash on Delivery (Pay at Doorstep)",
-            "Net Banking & Indian Debit Cards"
+            "Cash on Delivery (Pay at Doorstep)" to true,
+            "UPI (Google Pay / PhonePe / Paytm) — Activation Pending" to false,
+            "Net Banking & Cards — Activation Pending" to false
         )
         AlertDialog(
             onDismissRequest = { activeDialog = null },
             title = { Text("Payment Methods", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
             text = {
-                Column {
-                    Text("Preferred checkout payment mode:", fontSize = 12.sp, color = TextMuted)
+                Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                    Text("Only verified active checkout methods are selectable:", fontSize = 12.sp, color = TextMuted)
                     Spacer(modifier = Modifier.height(10.dp))
-                    paymentOptions.forEach { opt ->
+                    paymentOptions.forEach { (opt, isEnabled) ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable {
-                                    selectedPaymentMethod = opt
-                                    activeDialog = null
-                                }
-                                .padding(vertical = 8.dp),
+                                .then(
+                                    if (isEnabled) Modifier.clickable {
+                                        selectedPaymentMethod = opt
+                                        activeDialog = null
+                                    } else Modifier
+                                )
+                                .padding(vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             RadioButton(
                                 selected = selectedPaymentMethod == opt,
+                                enabled = isEnabled,
                                 onClick = {
-                                    selectedPaymentMethod = opt
-                                    activeDialog = null
+                                    if (isEnabled) {
+                                        selectedPaymentMethod = opt
+                                        activeDialog = null
+                                    }
                                 },
                                 colors = RadioButtonDefaults.colors(selectedColor = ForestGreen)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(opt, fontSize = 13.sp)
+                            Text(
+                                opt,
+                                fontSize = 13.sp,
+                                color = if (isEnabled) TextDark else TextMuted,
+                                modifier = Modifier.weight(1f)
+                            )
                         }
                     }
                 }
@@ -344,7 +373,7 @@ fun ProfileScreen(
                 Column {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
@@ -360,7 +389,7 @@ fun ProfileScreen(
                     Spacer(modifier = Modifier.height(12.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {

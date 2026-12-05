@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.compose.*
@@ -64,74 +65,75 @@ fun CustomerApp(viewModel: CustomerViewModel) {
                     }
                 }
 
-                // Bottom Navigation Bar
-                NavigationBar(containerColor = Color.White, tonalElevation = 8.dp) {
-                    NavigationBarItem(
-                        icon = { Icon(Icons.Default.Home, contentDescription = "Home") },
-                        label = { Text("Home") },
-                        selected = currentRoute == "home",
-                        onClick = { navController.navigate("home") },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = ForestGreen,
-                            selectedTextColor = ForestGreen,
-                            indicatorColor = ForestGreenLight
+                // Bottom Navigation Bar (6 destinations, single-line labels, consistent icon sizes, inset-aware)
+                Surface(
+                    color = Color.White,
+                    tonalElevation = 0.dp,
+                    shadowElevation = 8.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .height(64.dp)
+                            .padding(horizontal = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val navItems = listOf(
+                            Triple("home", "Home", Icons.Default.Home),
+                            Triple("search", "Search", Icons.Default.Search),
+                            Triple("food", "Food", Icons.Default.Restaurant),
+                            Triple("wholesale", "Wholesale", Icons.Default.Storefront),
+                            Triple("orders", "Orders", Icons.Default.ReceiptLong),
+                            Triple("profile", "Account", Icons.Default.Person)
                         )
-                    )
-                    NavigationBarItem(
-                        icon = { Icon(Icons.Default.Search, contentDescription = "Search") },
-                        label = { Text("Search") },
-                        selected = currentRoute == "search",
-                        onClick = { navController.navigate("search") },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = ForestGreen,
-                            selectedTextColor = ForestGreen,
-                            indicatorColor = ForestGreenLight
-                        )
-                    )
-                    NavigationBarItem(
-                        icon = { Icon(Icons.Default.Restaurant, contentDescription = "Food") },
-                        label = { Text("Food") },
-                        selected = currentRoute == "food",
-                        onClick = { navController.navigate("food") },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = ForestGreen,
-                            selectedTextColor = ForestGreen,
-                            indicatorColor = ForestGreenLight
-                        )
-                    )
-                    NavigationBarItem(
-                        icon = { Icon(Icons.Default.Storefront, contentDescription = "Wholesale") },
-                        label = { Text("Wholesale") },
-                        selected = currentRoute == "wholesale",
-                        onClick = { navController.navigate("wholesale") },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = ForestGreen,
-                            selectedTextColor = ForestGreen,
-                            indicatorColor = ForestGreenLight
-                        )
-                    )
-                    NavigationBarItem(
-                        icon = { Icon(Icons.Default.ReceiptLong, contentDescription = "Orders") },
-                        label = { Text("Orders") },
-                        selected = currentRoute == "orders",
-                        onClick = { navController.navigate("orders") },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = ForestGreen,
-                            selectedTextColor = ForestGreen,
-                            indicatorColor = ForestGreenLight
-                        )
-                    )
-                    NavigationBarItem(
-                        icon = { Icon(Icons.Default.Person, contentDescription = "Account") },
-                        label = { Text("Account") },
-                        selected = currentRoute == "profile",
-                        onClick = { navController.navigate("profile") },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = ForestGreen,
-                            selectedTextColor = ForestGreen,
-                            indicatorColor = ForestGreenLight
-                        )
-                    )
+                        navItems.forEach { (route, label, icon) ->
+                            val selected = currentRoute == route
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable {
+                                        if (currentRoute != route) {
+                                            navController.navigate(route) {
+                                                launchSingleTop = true
+                                            }
+                                        }
+                                    }
+                                    .padding(vertical = 6.dp, horizontal = 2.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(if (selected) ForestGreenLight else Color.Transparent)
+                                        .padding(horizontal = 10.dp, vertical = 3.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = label,
+                                        tint = if (selected) ForestGreen else TextMuted,
+                                        modifier = Modifier.size(21.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = label,
+                                    fontSize = 10.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) ForestGreen else TextMuted,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
