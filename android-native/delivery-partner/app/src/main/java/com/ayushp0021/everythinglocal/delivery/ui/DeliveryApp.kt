@@ -1,6 +1,7 @@
 package com.ayushp0021.everythinglocal.delivery.ui
 
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -33,6 +34,12 @@ fun DeliveryApp(viewModel: DeliveryViewModel) {
     var activeTripId by remember { mutableStateOf("") }
 
     Scaffold(
+        topBar = {
+            com.ayushp0021.everythinglocal.core.designsystem.components.EnvironmentBanner(
+                environment = viewModel.environment,
+                modifier = Modifier.statusBarsPadding()
+            )
+        },
         bottomBar = {
             if (state.isLoggedIn && currentScreen != DeliveryScreen.LOGIN && currentScreen != DeliveryScreen.ONBOARDING) {
                 NavigationBar(containerColor = Color.White) {

@@ -154,13 +154,11 @@ fun WholesaleRfqCard(
                         .background(WholesalerSurfaceVariantLight),
                     contentAlignment = Alignment.Center
                 ) {
-                    val imageUrl = product?.mainImageUrl?.let {
-                        if (it.startsWith("http")) it else "https://everything-local.ayushprakash21.workers.dev$it"
-                    }
+                    val imageUrl = com.ayushp0021.everythinglocal.core.designsystem.ImageUrlResolver.resolve(product?.mainImageUrl)
                     if (imageUrl != null) {
                         AsyncImage(
                             model = imageUrl,
-                            contentDescription = product.title,
+                            contentDescription = product?.title,
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Crop
                         )

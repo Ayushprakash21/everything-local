@@ -1,137 +1,207 @@
 package com.ayushp0021.everythinglocal.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ayushp0021.everythinglocal.core.common.Formatters
-import com.ayushp0021.everythinglocal.core.designsystem.*
+import com.ayushp0021.everythinglocal.core.designsystem.EveryBazaarColors
+import com.ayushp0021.everythinglocal.core.designsystem.EveryBazaarShapes
+import com.ayushp0021.everythinglocal.core.designsystem.components.EmptyStateView
+import com.ayushp0021.everythinglocal.core.designsystem.components.ErrorStateView
+import com.ayushp0021.everythinglocal.ui.components.OrderStatusChip
+
+private val orderFilters = listOf("ALL", "ACTIVE", "DELIVERED", "CANCELLED")
 
 @Composable
 fun OrdersScreen(
-    viewModel: CustomerViewModel
+    viewModel: CustomerViewModel,
+    onOrderClick: (String) -> Unit,
+    onRequireAuth: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
+    var activeFilter by remember { mutableStateOf("ALL") }
 
-    LaunchedEffect(Unit) {
-        viewModel.loadOrders()
+    LaunchedEffect(state.isLoggedIn) {
+        if (state.isLoggedIn) viewModel.loadOrders()
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("My Orders", fontWeight = FontWeight.Bold) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
-            )
+    val filteredOrders = remember(state.orders, activeFilter) {
+        when (activeFilter) {
+            "ACTIVE" -> state.orders.filter {
+                it.status.uppercase() in setOf("PLACED", "ACCEPTED", "PREPARING", "READY_FOR_PICKUP", "OUT_FOR_DELIVERY")
+            }
+            "DELIVERED" -> state.orders.filter {
+                it.status.uppercase() in setOf("DELIVERED", "COLLECTED")
+            }
+            "CANCELLED" -> state.orders.filter {
+                it.status.uppercase() in setOf("CANCELLED", "REJECTED")
+            }
+            else -> state.orders
         }
-    ) { padding ->
-        if (state.orders.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Default.ReceiptLong, contentDescription = null, modifier = Modifier.size(64.dp), tint = Color(0xFFCBD5E1))
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text("No past orders found", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Text("Your placed orders will appear here", fontSize = 13.sp, color = TextMuted)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(EveryBazaarColors.SurfaceBackground)
+    ) {
+        Surface(color = EveryBazaarColors.White, shadowElevation = 1.dp) {
+            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "My Orders",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = EveryBazaarColors.Navy
+                    )
+                    if (state.isLoggedIn) {
+                        IconButton(
+                            onClick = { viewModel.loadOrders() },
+                            modifier = Modifier.testTag("orders_refresh_button")
+                        ) {
+                            Icon(Icons.Default.Refresh, contentDescription = "Refresh orders", tint = EveryBazaarColors.Navy)
+                        }
+                    }
+                }
+                if (state.isLoggedIn) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(orderFilters) { filter ->
+                            FilterChip(
+                                selected = activeFilter == filter,
+                                onClick = { activeFilter = filter },
+                                label = { Text(filter.lowercase().replaceFirstChar { it.uppercase() }) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = EveryBazaarColors.Navy,
+                                    selectedLabelColor = EveryBazaarColors.White
+                                ),
+                                modifier = Modifier.testTag("order_filter_$filter")
+                            )
+                        }
+                    }
                 }
             }
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-                    .background(SurfaceOffWhite)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                items(state.orders) { order ->
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        shape = RoundedCornerShape(14.dp),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+        }
+
+        when {
+            !state.isLoggedIn -> {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    EmptyStateView(
+                        icon = Icons.AutoMirrored.Outlined.ReceiptLong,
+                        title = "Sign in to view orders",
+                        description = "Track live order status and review past receipts.",
+                        actionLabel = "Sign In / Register",
+                        onAction = onRequireAuth
+                    )
+                }
+            }
+            state.isOrdersLoading && state.orders.isEmpty() -> {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = EveryBazaarColors.Navy)
+                }
+            }
+            !state.ordersError.isNullOrBlank() && state.orders.isEmpty() -> {
+                ErrorStateView(
+                    message = state.ordersError ?: "Failed to load orders.",
+                    onRetry = { viewModel.loadOrders() }
+                )
+            }
+            filteredOrders.isEmpty() -> {
+                EmptyStateView(
+                    icon = Icons.AutoMirrored.Outlined.ReceiptLong,
+                    title = if (state.orders.isEmpty()) "No orders yet" else "No orders in this filter",
+                    description = if (state.orders.isEmpty()) {
+                        "Place your first order from nearby stores to track it here."
+                    } else {
+                        "Switch to All to view your full order history."
+                    }
+                )
+            }
+            else -> {
+                LazyColumn(
+                    contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 110.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(filteredOrders, key = { it.id }) { order ->
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onOrderClick(order.id) }
+                                .testTag("order_card_${order.id}"),
+                            shape = EveryBazaarShapes.large,
+                            colors = CardDefaults.cardColors(containerColor = EveryBazaarColors.White),
+                            border = BorderStroke(1.dp, EveryBazaarColors.BorderDefault)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text(
-                                    text = "Order #${order.orderNumber.ifBlank { order.id.take(8).uppercase() }}",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .background(
-                                            when (order.status) {
-                                                "DELIVERED", "COLLECTED" -> ForestGreenLight
-                                                "REJECTED", "CANCELLED" -> Color(0xFFFEE2E2)
-                                                else -> AmberLight
-                                            },
-                                            RoundedCornerShape(6.dp)
-                                        )
-                                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(
-                                        text = order.status.replace("_", " "),
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = when (order.status) {
-                                            "DELIVERED", "COLLECTED" -> ForestGreen
-                                            "REJECTED", "CANCELLED" -> Color(0xFFDC2626)
-                                            else -> AmberDark
+                                    Column {
+                                        Text(
+                                            text = order.orderNumber.ifBlank { "#${order.id.take(8)}" },
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                            color = EveryBazaarColors.Navy
+                                        )
+                                        Text(
+                                            text = order.store?.name ?: "EveryBazaar Order",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = EveryBazaarColors.TextSecondary
+                                        )
+                                    }
+                                    OrderStatusChip(order.status)
+                                }
+
+                                HorizontalDivider(color = EveryBazaarColors.BorderLight)
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column {
+                                        Text(
+                                            text = "${order.items.size} item(s) • ${order.fulfillmentMode.replace('_', ' ')}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = EveryBazaarColors.TextSecondary
+                                        )
+                                        if (order.createdAt.isNotBlank()) {
+                                            Text(
+                                                text = order.createdAt.take(10),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = EveryBazaarColors.TextMuted
+                                            )
                                         }
+                                    }
+                                    Text(
+                                        text = Formatters.formatPaise(order.totalAmountPaise),
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = EveryBazaarColors.Navy
                                     )
                                 }
-                            }
-
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = "Store: ${order.store?.name ?: "Neighborhood Store"}",
-                                fontSize = 13.sp,
-                                color = TextDark
-                            )
-
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = "Items (${order.items.size}): ${order.items.joinToString { "${it.product?.name ?: "Item"} x${it.quantity}" }}",
-                                fontSize = 12.sp,
-                                color = TextMuted,
-                                maxLines = 2
-                            )
-
-                            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text("Mode: ${order.fulfillmentMode.replace("_", " ")}", fontSize = 12.sp, color = TextMuted)
-                                Text(
-                                    text = Formatters.formatPaise(order.totalAmountPaise),
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 15.sp,
-                                    color = ForestGreen
-                                )
                             }
                         }
                     }

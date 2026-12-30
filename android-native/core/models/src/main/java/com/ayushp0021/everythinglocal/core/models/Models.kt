@@ -34,7 +34,8 @@ data class Store(
     val reviewCount: Int = 0,
     val isOpen: Boolean = true,
     val isVerified: Boolean = true,
-    val sampleProducts: List<Product> = emptyList()
+    val sampleProducts: List<Product> = emptyList(),
+    val products: List<Product> = emptyList()
 )
 
 @Serializable
@@ -89,7 +90,18 @@ data class Order(
     val discountPaise: Int = 0,
     val totalAmountPaise: Int = 0,
     val createdAt: String = "",
-    val items: List<OrderItem> = emptyList()
+    val items: List<OrderItem> = emptyList(),
+    val events: List<OrderEvent> = emptyList(),
+    val deliveryAddress: String? = null,
+    val deliveryPriorityTier: String? = null
+)
+
+@Serializable
+data class OrderEvent(
+    val id: String = "",
+    val status: String = "",
+    val note: String? = null,
+    val createdAt: String = ""
 )
 
 @Serializable
@@ -162,9 +174,190 @@ data class ProductsSearchResponse(
 )
 
 @Serializable
+data class AuthMeResponse(
+    val user: User
+)
+
+@Serializable
+data class CartItemUpsertRequest(
+    val storeId: String,
+    val productId: String,
+    val quantity: Int
+)
+
+@Serializable
 data class CartResponse(
     val success: Boolean = true,
-    val cart: Cart? = null
+    val cart: Cart? = null,
+    val subtotalPaise: Int? = null,
+    val shortfallPaise: Int? = null,
+    val meetsMinimumOrderValue: Boolean? = null
+)
+
+@Serializable
+data class DeliveryQuoteItemRequest(
+    val storeId: String,
+    val quantity: Int,
+    val weightKg: Double = 0.5
+)
+
+@Serializable
+data class DeliveryQuoteRequest(
+    val storeIds: List<String>,
+    val customerLat: Double,
+    val customerLng: Double,
+    val items: List<DeliveryQuoteItemRequest>
+)
+
+@Serializable
+data class DeliveryTierPricing(
+    val basePaise: Int = 0,
+    val distancePaise: Int = 0,
+    val prioritySurchargePaise: Int = 0,
+    val extraPickupStopPaise: Int = 0,
+    val weightSurchargePaise: Int = 0,
+    val totalDeliveryFeePaise: Int = 0,
+    val peakMultiplier: Double = 1.0,
+    val maxRadiusKm: Double = 0.0
+)
+
+@Serializable
+data class DeliveryTierQuote(
+    val tier: String,
+    val tierName: String = "",
+    val promisedMinutes: Int = 0,
+    val feasible: Boolean = false,
+    val unfeasibleReason: String? = null,
+    val pricing: DeliveryTierPricing = DeliveryTierPricing()
+)
+
+@Serializable
+data class DeliveryQuoteResponse(
+    val quotes: List<DeliveryTierQuote> = emptyList()
+)
+
+@Serializable
+data class MultiStoreCheckoutRequest(
+    val deliveryPriorityTier: String,
+    val customerLat: Double,
+    val customerLng: Double,
+    val deliveryAddress: String,
+    val idempotencyKey: String
+)
+
+@Serializable
+data class MultiStoreParentOrder(
+    val id: String = "",
+    val orderNumber: String = "",
+    val status: String = "PLACED",
+    val totalAmountPaise: Int = 0,
+    val itemSubtotalPaise: Int = 0,
+    val deliveryFeePaise: Int = 0,
+    val deliveryPriorityTier: String? = null,
+    val deliveryAddress: String? = null,
+    val createdAt: String = ""
+)
+
+@Serializable
+data class MultiStoreCheckoutResponse(
+    val parentOrder: MultiStoreParentOrder? = null,
+    val childOrders: List<Order> = emptyList(),
+    val message: String? = null
+)
+
+@Serializable
+data class CustomerAddress(
+    val id: String = "",
+    val label: String = "Home",
+    val addressLine: String = "",
+    val landmark: String? = null,
+    val city: String = "Indore",
+    val pincode: String = "",
+    val latitude: Double = 0.0,
+    val longitude: Double = 0.0,
+    val isDefault: Boolean = false
+)
+
+@Serializable
+data class CustomerAddressesResponse(
+    val addresses: List<CustomerAddress> = emptyList()
+)
+
+@Serializable
+data class CreateAddressRequest(
+    val label: String,
+    val addressLine: String,
+    val landmark: String? = null,
+    val city: String,
+    val pincode: String,
+    val latitude: Double,
+    val longitude: Double,
+    val isDefault: Boolean = false
+)
+
+@Serializable
+data class GeocodedLocation(
+    val id: String = "",
+    val name: String = "",
+    val locality: String = "",
+    val subLocality: String? = null,
+    val road: String? = null,
+    val city: String = "Indore",
+    val state: String = "Madhya Pradesh",
+    val stateCode: String? = null,
+    val pincode: String = "",
+    val latitude: Double = 0.0,
+    val longitude: Double = 0.0,
+    val formattedAddress: String = "",
+    val isServiceable: Boolean? = null,
+    val deliveryEta: String? = null,
+    val isInsideIndia: Boolean? = null
+)
+
+@Serializable
+data class ReverseGeocodeResponse(
+    val address: GeocodedLocation? = null
+)
+
+@Serializable
+data class ServiceabilityInfo(
+    val isServiceable: Boolean = true,
+    val city: String? = null,
+    val zoneName: String? = null,
+    val message: String? = null,
+    val estimatedDeliveryText: String? = null,
+    val nearbyStoreCount: Int? = null
+)
+
+@Serializable
+data class PincodeCheckResponse(
+    val pincode: String = "",
+    val isServiceable: Boolean = false,
+    val state: String = "",
+    val hub: String = "",
+    val estimatedDeliveryText: String = ""
+)
+
+@Serializable
+data class CartValidationRequest(
+    val items: List<CartItem> = emptyList(),
+    val lat: Double,
+    val lng: Double,
+    val city: String? = null
+)
+
+@Serializable
+data class UnserviceableCartItem(
+    val storeName: String = "",
+    val reason: String = ""
+)
+
+@Serializable
+data class CartValidationResponse(
+    val isAllServiceable: Boolean = true,
+    val unserviceableCount: Int = 0,
+    val unserviceableItems: List<UnserviceableCartItem> = emptyList(),
+    val message: String = ""
 )
 
 @Serializable

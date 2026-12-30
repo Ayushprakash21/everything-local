@@ -3,6 +3,7 @@ package com.ayushp0021.everythinglocal.wholesaler
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -35,6 +36,8 @@ import com.ayushp0021.everythinglocal.wholesaler.theme.*
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        com.ayushp0021.everythinglocal.core.designsystem.ImageUrlResolver.configure(BuildConfig.IMAGE_BASE_URL)
         setContent {
             WholesalerTheme {
                 WholesalerAppRoot()
@@ -73,8 +76,8 @@ fun WholesalerLoginScreen(
     error: String?,
     onLogin: (String, String) -> Unit
 ) {
-    var email by remember { mutableStateOf("demo.wholesaler@everybazaar.in") }
-    var password by remember { mutableStateOf("EveryBazaar@Wholesale2026") }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
 
     Column(
         modifier = Modifier
@@ -289,16 +292,22 @@ fun WholesalerDashboardScaffold(
 
     Scaffold(
         topBar = {
-            B2BTopAppBar(
-                businessName = state.profile?.businessName ?: "Malwa Agro & FMCG Distributors",
-                isVerified = state.profile?.isVerified ?: true,
+            Column {
+                com.ayushp0021.everythinglocal.core.designsystem.components.EnvironmentBanner(
+                    environment = vm.environmentConfig.environment,
+                    modifier = Modifier.statusBarsPadding()
+                )
+                B2BTopAppBar(
+                    businessName = state.profile?.businessName ?: "Supplier Console",
+                    isVerified = state.profile?.isVerified ?: false,
                 warehouses = state.profile?.warehouses ?: emptyList(),
                 selectedWarehouse = state.selectedWarehouse,
                 onSelectWarehouse = { wh -> vm.selectWarehouse(wh) },
                 onRefresh = { vm.loadConsole() },
-                onLogout = { vm.logout() },
-                isLoading = state.isLoading
-            )
+                    onLogout = { vm.logout() },
+                    isLoading = state.isLoading
+                )
+            }
         },
         bottomBar = {
             WholesalerBottomNav(

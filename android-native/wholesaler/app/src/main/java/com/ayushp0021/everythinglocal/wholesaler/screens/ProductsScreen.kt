@@ -184,11 +184,7 @@ fun WholesaleProductCard(
                         .background(WholesalerSurfaceVariantLight),
                     contentAlignment = Alignment.Center
                 ) {
-                    val imageUrl = if (product.mainImageUrl.startsWith("http")) {
-                        product.mainImageUrl
-                    } else {
-                        "https://everything-local.ayushprakash21.workers.dev${product.mainImageUrl}"
-                    }
+                    val imageUrl = com.ayushp0021.everythinglocal.core.designsystem.ImageUrlResolver.resolve(product.mainImageUrl)
                     AsyncImage(
                         model = imageUrl,
                         contentDescription = product.title,

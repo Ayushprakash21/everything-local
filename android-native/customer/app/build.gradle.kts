@@ -27,16 +27,24 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    val releaseKeystoreFile = rootProject.file(
+        keystoreProps.getProperty("storeFile") ?: "keystore/everythinglocal-release.jks"
+    )
+    val releaseStorePassword = keystoreProps.getProperty("storePassword") ?: System.getenv("EL_KEYSTORE_PASSWORD")
+    val releaseKeyAlias = keystoreProps.getProperty("keyAlias") ?: System.getenv("EL_KEY_ALIAS")
+    val releaseKeyPassword = keystoreProps.getProperty("keyPassword") ?: System.getenv("EL_KEY_PASSWORD")
+    val hasReleaseSigning = releaseKeystoreFile.exists() &&
+        !releaseStorePassword.isNullOrBlank() &&
+        !releaseKeyAlias.isNullOrBlank() &&
+        !releaseKeyPassword.isNullOrBlank()
+
     signingConfigs {
-        create("release") {
-            val keyStoreFile = rootProject.file(
-                keystoreProps.getProperty("storeFile") ?: "keystore/everythinglocal-release.jks"
-            )
-            if (keyStoreFile.exists()) {
-                storeFile = keyStoreFile
-                storePassword = keystoreProps.getProperty("storePassword") ?: System.getenv("EL_KEYSTORE_PASSWORD") ?: "EverythingLocal@2026"
-                keyAlias = keystoreProps.getProperty("keyAlias") ?: System.getenv("EL_KEY_ALIAS") ?: "everythinglocal"
-                keyPassword = keystoreProps.getProperty("keyPassword") ?: System.getenv("EL_KEY_PASSWORD") ?: "EverythingLocal@2026"
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = releaseKeystoreFile
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
             }
         }
     }
@@ -44,24 +52,35 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = ""
-            buildConfigField("String", "API_BASE_URL", "\"https://everything-local-api.everything-local.workers.dev/api/\"")
+            buildConfigField("String", "API_BASE_URL", "\"https://everybazaar-api-dev.everything-local.workers.dev/api/\"")
+            buildConfigField("String", "IMAGE_BASE_URL", "\"https://everybazaar-api-dev.everything-local.workers.dev\"")
             buildConfigField("String", "ENVIRONMENT", "\"DEBUG\"")
+            buildConfigField("Boolean", "ENABLE_HTTP_LOGS", "true")
+            buildConfigField("Boolean", "ALLOW_DEBUG_URL_OVERRIDE", "true")
             buildConfigField("Boolean", "IS_DEBUG_NETWORK", "true")
         }
         create("staging") {
             initWith(getByName("debug"))
             matchingFallbacks += listOf("debug")
             buildConfigField("String", "API_BASE_URL", "\"https://everybazaar-api-dev.everything-local.workers.dev/api/\"")
+            buildConfigField("String", "IMAGE_BASE_URL", "\"https://everybazaar-api-dev.everything-local.workers.dev\"")
             buildConfigField("String", "ENVIRONMENT", "\"STAGING\"")
+            buildConfigField("Boolean", "ENABLE_HTTP_LOGS", "true")
+            buildConfigField("Boolean", "ALLOW_DEBUG_URL_OVERRIDE", "false")
             buildConfigField("Boolean", "IS_DEBUG_NETWORK", "false")
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = if (hasReleaseSigning) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
         }
         release {
             isMinifyEnabled = false
             buildConfigField("String", "API_BASE_URL", "\"https://everything-local-api.everything-local.workers.dev/api/\"")
-            buildConfigField("String", "ENVIRONMENT", "\"RELEASE\"")
+            buildConfigField("String", "IMAGE_BASE_URL", "\"https://everything-local-api.everything-local.workers.dev\"")
+            buildConfigField("String", "ENVIRONMENT", "\"PRODUCTION\"")
+            buildConfigField("Boolean", "ENABLE_HTTP_LOGS", "false")
+            buildConfigField("Boolean", "ALLOW_DEBUG_URL_OVERRIDE", "false")
             buildConfigField("Boolean", "IS_DEBUG_NETWORK", "false")
-            signingConfig = signingConfigs.getByName("release")
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -116,4 +135,9 @@ dependencies {
 
     implementation("io.coil-kt:coil-compose:2.6.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3")
+    implementation("androidx.datastore:datastore-preferences:1.1.1")
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("com.squareup.retrofit2:retrofit:2.11.0")
 }

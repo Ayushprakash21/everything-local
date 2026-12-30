@@ -57,9 +57,9 @@ fun ServerConfigDialog(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                if (BuildConfig.IS_DEBUG_NETWORK) {
+                if (BuildConfig.ALLOW_DEBUG_URL_OVERRIDE) {
                     Text(
-                        "Configurable LAN Server URL (for physical device testing over Wi-Fi):",
+                        "Configurable local/debug API URL (debug builds only):",
                         fontSize = 12.sp
                     )
                     Spacer(modifier = Modifier.height(6.dp))
@@ -67,19 +67,19 @@ fun ServerConfigDialog(
                         value = customUrl,
                         onValueChange = { customUrl = it },
                         label = { Text("Server API Base URL") },
-                        placeholder = { Text("http://192.168.1.X:4000/api/") },
+                        placeholder = { Text("https://... or http://10.0.2.2:4000/api/") },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     TextButton(
                         onClick = {
-                            customUrl = "http://10.0.2.2:4000/api/"
+                            customUrl = BuildConfig.API_BASE_URL
                         }
                     ) {
                         Icon(Icons.Default.RestartAlt, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Reset to Emulator (10.0.2.2)", fontSize = 12.sp)
+                        Text("Reset to Default Staging URL", fontSize = 12.sp)
                     }
                 } else {
                     Card(
@@ -88,7 +88,7 @@ fun ServerConfigDialog(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            "Production build connects securely via TLS/HTTPS to ${BuildConfig.API_BASE_URL}. Cleartext traffic and arbitrary dev endpoints are permanently disabled.",
+                            "${BuildConfig.ENVIRONMENT} build connects strictly via TLS/HTTPS to ${BuildConfig.API_BASE_URL}. Cleartext traffic and dynamic endpoint overrides are disabled.",
                             fontSize = 12.sp,
                             modifier = Modifier.padding(10.dp),
                             color = TextMuted
@@ -98,7 +98,7 @@ fun ServerConfigDialog(
             }
         },
         confirmButton = {
-            if (BuildConfig.IS_DEBUG_NETWORK) {
+            if (BuildConfig.ALLOW_DEBUG_URL_OVERRIDE) {
                 Button(
                     onClick = {
                         val toSave = if (customUrl.trim() == BuildConfig.API_BASE_URL) null else customUrl.trim()
@@ -119,7 +119,7 @@ fun ServerConfigDialog(
             }
         },
         dismissButton = {
-            if (BuildConfig.IS_DEBUG_NETWORK) {
+            if (BuildConfig.ALLOW_DEBUG_URL_OVERRIDE) {
                 TextButton(onClick = onDismiss) {
                     Text("Cancel")
                 }

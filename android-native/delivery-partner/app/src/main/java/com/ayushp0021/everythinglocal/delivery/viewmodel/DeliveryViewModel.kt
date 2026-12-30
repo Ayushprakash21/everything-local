@@ -38,9 +38,26 @@ class DeliveryViewModel(
     private val repository: DeliveryRepository
 ) : ViewModel() {
 
+    val environment get() = repository.environmentConfig.environment
     private val TAG = "DeliveryViewModel"
     private val _uiState = MutableStateFlow(DeliveryUiState(isLoggedIn = repository.isLoggedIn()))
     val uiState: StateFlow<DeliveryUiState> = _uiState.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            repository.sessionManager.hydrate()
+            if (repository.isLoggedIn()) {
+                _uiState.update { it.copy(isLoggedIn = true) }
+            }
+        }
+        viewModelScope.launch {
+            repository.sessionManager.authEventBus.events.collect { event ->
+                if (event is com.ayushp0021.everythinglocal.core.authentication.AuthEvent.SessionExpired) {
+                    _uiState.value = DeliveryUiState(isLoggedIn = false, errorMessage = event.reason)
+                }
+            }
+        }
+    }
 
     private var loginJob: Job? = null
     private var countdownJob: Job? = null

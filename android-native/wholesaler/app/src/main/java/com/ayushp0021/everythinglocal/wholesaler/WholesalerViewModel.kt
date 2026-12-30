@@ -3,7 +3,10 @@ package com.ayushp0021.everythinglocal.wholesaler
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.ayushp0021.everythinglocal.core.authentication.AuthEvent
 import com.ayushp0021.everythinglocal.core.authentication.SessionManager
+import com.ayushp0021.everythinglocal.core.common.AppEnvironment
+import com.ayushp0021.everythinglocal.core.common.EnvironmentConfig
 import com.ayushp0021.everythinglocal.core.models.*
 import com.ayushp0021.everythinglocal.core.network.EverythingLocalApi
 import com.ayushp0021.everythinglocal.core.network.NetworkClient
@@ -29,22 +32,42 @@ data class WholesalerUiState(
 )
 
 class WholesalerViewModel(application: Application) : AndroidViewModel(application) {
+    val environmentConfig = EnvironmentConfig(
+        environment = AppEnvironment.fromBuildConfig(BuildConfig.ENVIRONMENT),
+        apiBaseUrl = BuildConfig.API_BASE_URL,
+        imageBaseUrl = BuildConfig.IMAGE_BASE_URL,
+        enableHttpLogging = BuildConfig.ENABLE_HTTP_LOGS,
+        allowDebugUrlOverride = BuildConfig.ALLOW_DEBUG_URL_OVERRIDE
+    )
     private val sessionManager = SessionManager(application)
     private val networkClient = NetworkClient(
-        tokenProvider = { kotlinx.coroutines.runBlocking { sessionManager.getToken() } },
-        baseUrlProvider = { BuildConfig.API_BASE_URL },
-        isDebug = BuildConfig.IS_DEBUG_NETWORK
+        environmentConfig = environmentConfig,
+        tokenProvider = { sessionManager.cachedToken },
+        debugBaseUrlOverrideProvider = { sessionManager.cachedCustomBaseUrl },
+        onUnauthorized = {
+            viewModelScope.launch { sessionManager.handleSessionExpired() }
+        }
     )
     private val api: EverythingLocalApi = networkClient.api
 
-    private val _uiState = MutableStateFlow(
-        WholesalerUiState(isLoggedIn = !kotlinx.coroutines.runBlocking { sessionManager.getToken() }.isNullOrBlank())
-    )
+    private val _uiState = MutableStateFlow(WholesalerUiState())
     val uiState: StateFlow<WholesalerUiState> = _uiState.asStateFlow()
 
     init {
-        if (_uiState.value.isLoggedIn) {
-            loadConsole()
+        viewModelScope.launch {
+            sessionManager.hydrate()
+            val hasToken = !sessionManager.cachedToken.isNullOrBlank()
+            if (hasToken) {
+                _uiState.value = _uiState.value.copy(isLoggedIn = true)
+                loadConsole()
+            }
+        }
+        viewModelScope.launch {
+            sessionManager.authEventBus.events.collect { event ->
+                if (event is AuthEvent.SessionExpired) {
+                    _uiState.value = WholesalerUiState(error = event.reason)
+                }
+            }
         }
     }
 

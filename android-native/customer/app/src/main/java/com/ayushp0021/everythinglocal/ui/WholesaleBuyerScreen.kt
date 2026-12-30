@@ -10,18 +10,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ayushp0021.everythinglocal.core.common.Formatters
 import com.ayushp0021.everythinglocal.core.models.*
-import com.ayushp0021.everythinglocal.core.network.NetworkClient
+import com.ayushp0021.everythinglocal.core.network.EverythingLocalApi
 import kotlinx.coroutines.launch
 
 @Composable
 fun WholesaleBuyerScreen(
-    tokenProvider: () -> String?,
-    apiBaseUrl: String
+    api: EverythingLocalApi
 ) {
     val scope = rememberCoroutineScope()
-    val api = remember {
-        NetworkClient(tokenProvider = tokenProvider, baseUrlProvider = { apiBaseUrl }).api
-    }
 
     var products by remember { mutableStateOf<List<WholesaleProductDto>>(emptyList()) }
     var cart by remember { mutableStateOf(WholesaleCartResponse()) }

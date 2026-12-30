@@ -16,6 +16,9 @@ interface EverythingLocalApi {
     @GET("auth/me")
     suspend fun getProfile(): AuthResponse
 
+    @GET("auth/me")
+    suspend fun getMe(): AuthMeResponse
+
     // --- Customer Endpoints ---
     @GET("customer/stores")
     suspend fun getNearbyStores(
@@ -47,22 +50,79 @@ interface EverythingLocalApi {
         @Body body: Map<String, String> // storeId, productId, quantity
     ): CartResponse
 
+    @POST("customer/cart/items")
+    suspend fun upsertCartItem(
+        @Body body: CartItemUpsertRequest
+    ): CartResponse
+
     @DELETE("customer/cart/items/{itemId}")
     suspend fun removeCartItem(@Path("itemId") itemId: String): CartResponse
 
     @DELETE("customer/cart")
     suspend fun clearCart(): CartResponse
 
+    @POST("customer/delivery/quote")
+    suspend fun getDeliveryQuotes(
+        @Body body: DeliveryQuoteRequest
+    ): DeliveryQuoteResponse
+
     @POST("customer/orders/checkout")
     suspend fun checkout(
         @Body body: Map<String, String>
     ): SingleOrderResponse
+
+    @POST("customer/orders/multi-store")
+    suspend fun checkoutMultiStore(
+        @Body body: MultiStoreCheckoutRequest
+    ): MultiStoreCheckoutResponse
 
     @GET("customer/orders")
     suspend fun getCustomerOrders(): OrdersResponse
 
     @GET("customer/orders/{id}")
     suspend fun getOrderDetail(@Path("id") orderId: String): SingleOrderResponse
+
+    // --- Customer Addresses ---
+    @GET("customer/addresses")
+    suspend fun getCustomerAddresses(): CustomerAddressesResponse
+
+    @POST("customer/addresses")
+    suspend fun createCustomerAddress(
+        @Body body: CreateAddressRequest
+    ): Map<String, kotlinx.serialization.json.JsonElement>
+
+    @DELETE("customer/addresses/{id}")
+    suspend fun deleteCustomerAddress(
+        @Path("id") id: String
+    ): Map<String, kotlinx.serialization.json.JsonElement>
+
+    @PUT("customer/addresses/{id}/default")
+    suspend fun setDefaultCustomerAddress(
+        @Path("id") id: String
+    ): Map<String, kotlinx.serialization.json.JsonElement>
+
+    // --- Location Endpoints ---
+    @GET("location/serviceability")
+    suspend fun getLocationServiceability(
+        @Query("lat") lat: Double,
+        @Query("lng") lng: Double
+    ): ServiceabilityInfo
+
+    @GET("location/reverse")
+    suspend fun reverseGeocode(
+        @Query("lat") lat: Double,
+        @Query("lng") lng: Double
+    ): ReverseGeocodeResponse
+
+    @GET("location/pincode/{pincode}")
+    suspend fun checkPincode(
+        @Path("pincode") pincode: String
+    ): PincodeCheckResponse
+
+    @POST("location/validate-cart")
+    suspend fun validateCartLocation(
+        @Body body: CartValidationRequest
+    ): CartValidationResponse
 
     // --- Merchant Endpoints ---
     @GET("merchant/store")

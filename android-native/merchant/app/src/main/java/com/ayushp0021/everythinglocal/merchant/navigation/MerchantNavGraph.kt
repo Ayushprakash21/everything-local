@@ -1,6 +1,7 @@
 package com.ayushp0021.everythinglocal.merchant.navigation
 
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -23,6 +24,12 @@ fun MerchantApp(viewModel: MerchantViewModel) {
     val showBottomBar = currentRoute in listOf("dashboard", "orders", "inventory", "analytics", "settings")
 
     Scaffold(
+        topBar = {
+            com.ayushp0021.everythinglocal.core.designsystem.components.EnvironmentBanner(
+                environment = viewModel.environment,
+                modifier = Modifier.statusBarsPadding()
+            )
+        },
         bottomBar = {
             if (showBottomBar) {
                 NavigationBar(containerColor = Color.White, tonalElevation = 8.dp) {

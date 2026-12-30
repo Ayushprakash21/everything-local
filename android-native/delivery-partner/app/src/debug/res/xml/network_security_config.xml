@@ -1,10 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-    <!-- Debug configuration: Allows cleartext traffic to local development hosts and emulators -->
-    <base-config cleartextTrafficPermitted="true">
+    <!-- Debug default: Enforce HTTPS everywhere except explicit local emulator/loopback hosts -->
+    <base-config cleartextTrafficPermitted="false">
         <trust-anchors>
             <certificates src="system" />
-            <certificates src="user" />
         </trust-anchors>
     </base-config>
 

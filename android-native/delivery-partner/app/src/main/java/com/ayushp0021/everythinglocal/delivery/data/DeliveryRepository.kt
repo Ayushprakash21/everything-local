@@ -3,24 +3,28 @@ package com.ayushp0021.everythinglocal.delivery.data
 import android.content.Context
 import android.util.Log
 import com.ayushp0021.everythinglocal.core.authentication.SessionManager
+import com.ayushp0021.everythinglocal.core.common.EnvironmentConfig
 import com.ayushp0021.everythinglocal.core.models.*
 import com.ayushp0021.everythinglocal.core.network.EverythingLocalApi
 import com.ayushp0021.everythinglocal.core.network.NetworkClient
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class DeliveryRepository(
     private val context: Context,
     val sessionManager: SessionManager,
+    val environmentConfig: EnvironmentConfig,
+    private val authScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     private val networkClient: NetworkClient = NetworkClient(
-        tokenProvider = { runBlocking { sessionManager.getToken() } },
-        baseUrlProvider = {
-            runBlocking {
-                sessionManager.getCustomBaseUrl()
-            } ?: com.ayushp0021.everythinglocal.delivery.BuildConfig.API_BASE_URL
-        },
-        isDebug = com.ayushp0021.everythinglocal.delivery.BuildConfig.DEBUG
+        environmentConfig = environmentConfig,
+        tokenProvider = { sessionManager.cachedToken },
+        debugBaseUrlOverrideProvider = { sessionManager.cachedCustomBaseUrl },
+        onUnauthorized = {
+            authScope.launch { sessionManager.handleSessionExpired() }
+        }
     )
 ) {
     private val api: EverythingLocalApi = networkClient.api
@@ -159,7 +163,7 @@ class DeliveryRepository(
         }
     }
 
-    fun isLoggedIn(): Boolean = runBlocking { sessionManager.getToken() != null }
+    fun isLoggedIn(): Boolean = !sessionManager.cachedToken.isNullOrBlank()
 
     suspend fun logout() = withContext(Dispatchers.IO) {
         sessionManager.clearSession()

@@ -35,8 +35,21 @@ class MerchantViewModel(
     private val _uiState = MutableStateFlow(MerchantUiState())
     val uiState: StateFlow<MerchantUiState> = _uiState.asStateFlow()
 
+    val environment get() = repository.environmentConfig.environment
+
     init {
         checkSessionAndLoad()
+        observeAuthEvents()
+    }
+
+    private fun observeAuthEvents() {
+        viewModelScope.launch {
+            repository.sessionManager.authEventBus.events.collect { event ->
+                if (event is com.ayushp0021.everythinglocal.core.authentication.AuthEvent.SessionExpired) {
+                    _uiState.value = MerchantUiState(errorMessage = event.reason)
+                }
+            }
+        }
     }
 
     fun checkSessionAndLoad() {

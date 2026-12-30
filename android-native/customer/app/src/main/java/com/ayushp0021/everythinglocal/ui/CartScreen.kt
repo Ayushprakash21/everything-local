@@ -1,282 +1,625 @@
 package com.ayushp0021.everythinglocal.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.ShoppingBag
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ayushp0021.everythinglocal.core.common.Formatters
-import com.ayushp0021.everythinglocal.core.designsystem.*
+import com.ayushp0021.everythinglocal.core.designsystem.EveryBazaarColors
+import com.ayushp0021.everythinglocal.core.designsystem.EveryBazaarShapes
+import com.ayushp0021.everythinglocal.core.designsystem.components.EmptyStateView
+import com.ayushp0021.everythinglocal.data.CustomerLogic
+import com.ayushp0021.everythinglocal.data.DISPLAY_FALLBACK_MOV_PAISE
+import com.ayushp0021.everythinglocal.data.FulfillmentOption
+import com.ayushp0021.everythinglocal.ui.components.CustomerQuantityStepper
 
 @Composable
 fun CartScreen(
     viewModel: CustomerViewModel,
     onCheckoutSuccess: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onRequireAuth: () -> Unit,
+    onOpenLocationPicker: () -> Unit
 ) {
-    val state by viewModel.uiState.collectAsState()
-    var fulfillmentMode by remember { mutableStateOf("PICKUP") } // "PICKUP" or "MERCHANT_DELIVERY"
-    val minOrderPaise = 29900 // ₹299
-    val subtotal = state.cart.subtotalPaise
-    val deliveryFee = if (fulfillmentMode == "PICKUP" || subtotal >= minOrderPaise) 0 else 2500 // ₹25
-    val total = subtotal + deliveryFee
+    BackHandler { onBack() }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("My Shopping Cart", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+    val state by viewModel.uiState.collectAsState()
+    val snapshot = state.cartSnapshot
+    val storeGroups = state.storeGroups
+    val activeQuote = state.activeQuote
+    val deliveryFeePaise = if (state.fulfillmentOption == FulfillmentOption.PICKUP && storeGroups.size == 1) {
+        0
+    } else {
+        activeQuote?.pricing?.totalDeliveryFeePaise ?: 0
+    }
+    val grandTotalPaise = snapshot.subtotalPaise + deliveryFeePaise
+    val movTarget = (snapshot.subtotalPaise + snapshot.shortfallPaise).takeIf { it > 0 } ?: DISPLAY_FALLBACK_MOV_PAISE
+    val movProgress = (snapshot.subtotalPaise.toFloat() / movTarget.toFloat()).coerceIn(0f, 1f)
+
+    LaunchedEffect(state.isLoggedIn) {
+        if (state.isLoggedIn) viewModel.refreshCart()
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(EveryBazaarColors.SurfaceBackground)
+    ) {
+        // Header
+        Surface(color = EveryBazaarColors.White, shadowElevation = 1.dp) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.testTag("cart_back_button")
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = EveryBazaarColors.Navy)
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
-            )
-        },
-        bottomBar = {
-            if (state.cart.items.isNotEmpty()) {
+                    Column {
+                        Text(
+                            text = "Your Hyperlocal Cart",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = EveryBazaarColors.Navy
+                        )
+                        Text(
+                            text = "${storeGroups.size} store(s) • ${state.totalCartItems} item(s)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = EveryBazaarColors.TextSecondary
+                        )
+                    }
+                }
+                if (state.cart.items.isNotEmpty()) {
+                    TextButton(
+                        onClick = { viewModel.clearCart() },
+                        modifier = Modifier.testTag("cart_clear_button")
+                    ) {
+                        Text("Clear", color = EveryBazaarColors.Error, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+
+        when {
+            !state.isLoggedIn -> {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    EmptyStateView(
+                        icon = Icons.Outlined.ShoppingBag,
+                        title = "Sign in to manage your cart",
+                        description = "Add groceries and essentials from nearby stores with server-verified pricing.",
+                        actionLabel = "Sign In / Register",
+                        onAction = onRequireAuth
+                    )
+                }
+            }
+            state.isCartLoading && state.cart.items.isEmpty() -> {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = EveryBazaarColors.Navy)
+                }
+            }
+            state.cart.items.isEmpty() -> {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    EmptyStateView(
+                        icon = Icons.Outlined.ShoppingBag,
+                        title = "Your cart is empty",
+                        description = "Browse nearby stores and add everyday essentials to start your order.",
+                        actionLabel = "Explore Stores",
+                        onAction = onBack
+                    )
+                }
+            }
+            else -> {
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    // Unserviceable cart safety notice
+                    if (!state.unserviceableCartNotice.isNullOrBlank()) {
+                        item {
+                            Surface(
+                                color = EveryBazaarColors.WarningBg,
+                                shape = EveryBazaarShapes.medium,
+                                border = BorderStroke(1.dp, EveryBazaarColors.Warning)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalAlignment = Alignment.Top
+                                ) {
+                                    Icon(Icons.Default.WarningAmber, contentDescription = null, tint = EveryBazaarColors.Warning)
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = state.unserviceableCartNotice ?: "",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = EveryBazaarColors.Navy
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Multi-store consolidated banner
+                    if (storeGroups.size > 1) {
+                        item {
+                            Surface(
+                                color = EveryBazaarColors.Navy,
+                                shape = EveryBazaarShapes.medium,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(Icons.Default.Layers, contentDescription = null, tint = EveryBazaarColors.AccentGold)
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Column {
+                                        Text(
+                                            text = "Consolidated Multi-Store Basket",
+                                            color = EveryBazaarColors.White,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 13.sp
+                                        )
+                                        Text(
+                                            text = "Items from ${storeGroups.size} stores will be delivered in one checkout.",
+                                            color = EveryBazaarColors.TextMuted,
+                                            fontSize = 11.sp
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // MOV Progress Bar (server-authoritative when provided)
+                    item {
+                        Card(
+                            shape = EveryBazaarShapes.medium,
+                            colors = CardDefaults.cardColors(containerColor = EveryBazaarColors.White)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = if (snapshot.meetsMinimumOrderValue) {
+                                            "Minimum order value met"
+                                        } else {
+                                            "Add ${Formatters.formatPaise(snapshot.shortfallPaise)} more to reach MOV"
+                                        },
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = if (snapshot.meetsMinimumOrderValue) EveryBazaarColors.WholesaleForest else EveryBazaarColors.Navy
+                                    )
+                                    Text(
+                                        text = if (snapshot.isServerMovAuthoritative) "Verified" else "Est.",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = EveryBazaarColors.TextSecondary
+                                    )
+                                }
+                                LinearProgressIndicator(
+                                    progress = { movProgress },
+                                    color = if (snapshot.meetsMinimumOrderValue) EveryBazaarColors.SuccessGreen else EveryBazaarColors.AccentGold,
+                                    trackColor = EveryBazaarColors.SurfaceMuted,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(6.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    // Store-grouped Cart Items
+                    items(storeGroups, key = { it.storeId }) { group ->
+                        Card(
+                            shape = EveryBazaarShapes.large,
+                            colors = CardDefaults.cardColors(containerColor = EveryBazaarColors.White),
+                            border = BorderStroke(1.dp, EveryBazaarColors.BorderDefault)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            Icons.Default.Storefront,
+                                            contentDescription = null,
+                                            tint = EveryBazaarColors.WholesaleForest,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = group.storeName,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = EveryBazaarColors.Navy
+                                        )
+                                    }
+                                    Text(
+                                        text = Formatters.formatPaise(group.subtotalPaise),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                        color = EveryBazaarColors.Navy
+                                    )
+                                }
+                                HorizontalDivider(color = EveryBazaarColors.BorderLight)
+
+                                group.items.forEach { item ->
+                                    val unitPrice = if (item.unitPricePaise > 0) item.unitPricePaise else item.product.pricePaise
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                            Text(
+                                                text = item.product.name,
+                                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                                color = EveryBazaarColors.Navy
+                                            )
+                                            Text(
+                                                text = "${Formatters.formatPaise(unitPrice)} × ${item.quantity} = ${Formatters.formatPaise(unitPrice * item.quantity)}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = EveryBazaarColors.TextSecondary
+                                            )
+                                        }
+                                        CustomerQuantityStepper(
+                                            quantity = item.quantity,
+                                            onAdd = {
+                                                viewModel.updateCartQuantity(group.storeId, item.productId, item.quantity + 1, onRequireAuth)
+                                            },
+                                            onChange = { qty ->
+                                                viewModel.updateCartQuantity(group.storeId, item.productId, qty, onRequireAuth)
+                                            },
+                                            compact = true,
+                                            testTagPrefix = "cart_qty_${item.productId}"
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Delivery Address Card
+                    item {
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(onClick = onOpenLocationPicker),
+                            shape = EveryBazaarShapes.large,
+                            colors = CardDefaults.cardColors(containerColor = EveryBazaarColors.White)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Default.LocationOn, contentDescription = null, tint = EveryBazaarColors.AccentGoldHover)
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Delivering to", style = MaterialTheme.typography.labelSmall, color = EveryBazaarColors.TextSecondary)
+                                    Text(
+                                        text = state.selectedLocation.formattedAddress.ifBlank { state.selectedLocation.name },
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = EveryBazaarColors.Navy
+                                    )
+                                }
+                                Text("Change", color = EveryBazaarColors.WholesaleForest, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            }
+                        }
+                    }
+
+                    // Fulfillment Option (Single store can switch Delivery / Pickup)
+                    if (storeGroups.size == 1) {
+                        item {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FulfillmentOption.entries.forEach { option ->
+                                    val selected = state.fulfillmentOption == option
+                                    FilterChip(
+                                        selected = selected,
+                                        onClick = { viewModel.selectFulfillmentOption(option) },
+                                        label = { Text(option.label) },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = EveryBazaarColors.Navy,
+                                            selectedLabelColor = EveryBazaarColors.White
+                                        ),
+                                        modifier = Modifier.testTag("fulfillment_${option.apiValue.lowercase()}")
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // 4-Tier Server Delivery Quotes
+                    if (state.fulfillmentOption == FulfillmentOption.DELIVERY || storeGroups.size > 1) {
+                        item {
+                            Card(
+                                shape = EveryBazaarShapes.large,
+                                colors = CardDefaults.cardColors(containerColor = EveryBazaarColors.White)
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "Delivery Speed",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = EveryBazaarColors.Navy
+                                        )
+                                        if (state.isQuoteLoading) {
+                                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                        }
+                                    }
+
+                                    if (!state.quoteError.isNullOrBlank()) {
+                                        Text(
+                                            text = "Live quote unavailable: ${state.quoteError}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = EveryBazaarColors.Error
+                                        )
+                                    }
+
+                                    state.deliveryQuotes.forEach { quote ->
+                                        val isSelected = quote.tier == state.selectedDeliveryTier
+                                        Surface(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable(enabled = quote.feasible) {
+                                                    viewModel.selectDeliveryTier(quote.tier)
+                                                }
+                                                .testTag("delivery_tier_${quote.tier}"),
+                                            shape = EveryBazaarShapes.medium,
+                                            border = BorderStroke(
+                                                width = if (isSelected) 2.dp else 1.dp,
+                                                color = when {
+                                                    !quote.feasible -> EveryBazaarColors.BorderLight
+                                                    isSelected -> EveryBazaarColors.WholesaleForest
+                                                    else -> EveryBazaarColors.BorderDefault
+                                                }
+                                            ),
+                                            color = when {
+                                                !quote.feasible -> EveryBazaarColors.SurfaceSubtle
+                                                isSelected -> EveryBazaarColors.SuccessBg
+                                                else -> EveryBazaarColors.White
+                                            }
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(12.dp),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = quote.tierName.ifBlank { CustomerLogic.tierShortLabel(quote.tier) },
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = if (quote.feasible) EveryBazaarColors.Navy else EveryBazaarColors.TextMuted,
+                                                        fontSize = 13.sp
+                                                    )
+                                                    Text(
+                                                        text = if (quote.feasible) {
+                                                            "Est. ${quote.promisedMinutes} min"
+                                                        } else {
+                                                            quote.unfeasibleReason ?: "Unavailable for this route"
+                                                        },
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = if (quote.feasible) EveryBazaarColors.TextSecondary else EveryBazaarColors.Error
+                                                    )
+                                                }
+                                                Text(
+                                                    text = if (quote.feasible) Formatters.formatPaise(quote.pricing.totalDeliveryFeePaise) else "N/A",
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = if (quote.feasible) EveryBazaarColors.Navy else EveryBazaarColors.TextMuted
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Transparent Bill Breakdown + COD Info
+                    item {
+                        Card(
+                            shape = EveryBazaarShapes.large,
+                            colors = CardDefaults.cardColors(containerColor = EveryBazaarColors.White)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text("Bill Summary", style = MaterialTheme.typography.titleSmall, color = EveryBazaarColors.Navy)
+                                BillRow("Items Subtotal", Formatters.formatPaise(snapshot.subtotalPaise))
+                                if (activeQuote != null && state.fulfillmentOption == FulfillmentOption.DELIVERY) {
+                                    if (activeQuote.pricing.basePaise > 0) {
+                                        BillRow("Delivery Base Fee", Formatters.formatPaise(activeQuote.pricing.basePaise), subtle = true)
+                                    }
+                                    if (activeQuote.pricing.distancePaise > 0) {
+                                        BillRow("Distance Fee", Formatters.formatPaise(activeQuote.pricing.distancePaise), subtle = true)
+                                    }
+                                    if (activeQuote.pricing.extraPickupStopPaise > 0) {
+                                        BillRow("Extra Store Pickup Stop", Formatters.formatPaise(activeQuote.pricing.extraPickupStopPaise), subtle = true)
+                                    }
+                                    if (activeQuote.pricing.prioritySurchargePaise > 0) {
+                                        BillRow("Priority Surcharge", Formatters.formatPaise(activeQuote.pricing.prioritySurchargePaise), subtle = true)
+                                    }
+                                    if (activeQuote.pricing.weightSurchargePaise > 0) {
+                                        BillRow("Weight Surcharge", Formatters.formatPaise(activeQuote.pricing.weightSurchargePaise), subtle = true)
+                                    }
+                                }
+                                BillRow(
+                                    label = "Total Delivery Fee",
+                                    value = if (deliveryFeePaise == 0 && state.fulfillmentOption == FulfillmentOption.PICKUP) "FREE (Pickup)"
+                                    else if (activeQuote != null) Formatters.formatPaise(deliveryFeePaise)
+                                    else "Pending quote"
+                                )
+                                HorizontalDivider(color = EveryBazaarColors.BorderDefault)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "Grand Total",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = EveryBazaarColors.Navy
+                                    )
+                                    Text(
+                                        text = Formatters.formatPaise(grandTotalPaise),
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                        color = EveryBazaarColors.Navy
+                                    )
+                                }
+                                Surface(
+                                    color = EveryBazaarColors.SurfaceSubtle,
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(Icons.Default.Payments, contentDescription = null, tint = EveryBazaarColors.WholesaleForest, modifier = Modifier.size(18.dp))
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = "Payment: Cash on Delivery / Pay at Store (server-confirmed)",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = EveryBazaarColors.Navy
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Server checkout error banner (never simulate success!)
+                    if (!state.checkoutError.isNullOrBlank()) {
+                        item {
+                            Surface(
+                                color = EveryBazaarColors.ErrorBg,
+                                shape = EveryBazaarShapes.medium,
+                                border = BorderStroke(1.dp, EveryBazaarColors.Error),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("checkout_error_banner")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(Icons.Default.ErrorOutline, contentDescription = "Error", tint = EveryBazaarColors.Error)
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = state.checkoutError ?: "",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = EveryBazaarColors.Error,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Bottom Checkout CTA
                 Surface(
-                    color = Color.White,
+                    color = EveryBazaarColors.White,
                     shadowElevation = 8.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column {
-                                Text("Total Amount", fontSize = 12.sp, color = TextMuted)
-                                Text(
-                                    Formatters.formatPaise(total),
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 18.sp,
-                                    color = ForestGreen
-                                )
-                            }
-                            Button(
-                                onClick = {
-                                    viewModel.checkout(fulfillmentMode) {
-                                        onCheckoutSuccess()
-                                    }
-                                },
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = ForestGreen),
-                                modifier = Modifier.height(48.dp)
-                            ) {
-                                Text("Place Order ➔", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    ) { padding ->
-        if (state.cart.items.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        Icons.Default.ShoppingCart,
-                        contentDescription = null,
-                        modifier = Modifier.size(64.dp),
-                        tint = Color(0xFFCBD5E1)
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text("Your cart is empty", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = TextDark)
-                    Text("Add items from your neighborhood store to get started", fontSize = 13.sp, color = TextMuted)
-                }
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-                    .background(SurfaceOffWhite)
-                    .padding(16.dp)
-            ) {
-                // Single-Store Fulfillment Badge
-                item {
-                    state.cart.store?.let { store ->
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = ForestGreenLight),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(Icons.Default.Storefront, contentDescription = null, tint = ForestGreen)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Column {
-                                    Text("Fulfilling from:", fontSize = 11.sp, color = ForestGreenMedium)
-                                    Text(store.name, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = ForestGreen)
-                                }
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(12.dp))
-                    }
-                }
-
-                // Minimum Order Value (MOV) Progress Bar
-                item {
-                    val progress = (subtotal.toFloat() / minOrderPaise.toFloat()).coerceIn(0f, 1f)
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    if (subtotal >= minOrderPaise) "🎉 Free Delivery Unlocked!" else "Add ${Formatters.formatPaise(minOrderPaise - subtotal)} more for Free Delivery",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (subtotal >= minOrderPaise) ForestGreen else AmberDark
-                                )
-                                Text("MOV: ₹299", fontSize = 11.sp, color = TextMuted)
-                            }
-                            Spacer(modifier = Modifier.height(6.dp))
-                            LinearProgressIndicator(
-                                progress = { progress },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(6.dp)
-                                    .clip(RoundedCornerShape(3.dp)),
-                                color = if (subtotal >= minOrderPaise) ForestGreen else AmberPrimary,
-                                trackColor = Color(0xFFE2E8F0)
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(14.dp))
-                }
-
-                // Cart Items
-                items(state.cart.items) { item ->
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        shape = RoundedCornerShape(12.dp),
+                    Column(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp)
+                            .navigationBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
                     ) {
-                        Row(
+                        Button(
+                            onClick = {
+                                viewModel.placeOrder(
+                                    onSuccess = onCheckoutSuccess,
+                                    onRequireAuth = onRequireAuth
+                                )
+                            },
+                            enabled = !state.isCheckingOut,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                                .height(52.dp)
+                                .testTag("checkout_place_order_button"),
+                            shape = EveryBazaarShapes.medium,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = EveryBazaarColors.Navy,
+                                contentColor = EveryBazaarColors.White
+                            )
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(item.product.name, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            if (state.isCheckingOut) {
+                                CircularProgressIndicator(
+                                    color = EveryBazaarColors.AccentGold,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Confirming order with server...")
+                            } else {
                                 Text(
-                                    Formatters.formatPaise(item.unitPricePaise),
-                                    fontSize = 13.sp,
-                                    color = ForestGreen,
-                                    fontWeight = FontWeight.Bold
+                                    text = "Place Order • ${Formatters.formatPaise(grandTotalPaise)}",
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 15.sp
                                 )
                             }
-
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .background(ForestGreen, RoundedCornerShape(8.dp))
-                                    .padding(horizontal = 4.dp, vertical = 2.dp)
-                            ) {
-                                IconButton(
-                                    onClick = { viewModel.removeFromCart(item.id) },
-                                    modifier = Modifier.size(24.dp)
-                                ) {
-                                    Icon(Icons.Default.Remove, contentDescription = "Decrease", tint = Color.White, modifier = Modifier.size(16.dp))
-                                }
-                                Text("${item.quantity}", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp))
-                                IconButton(
-                                    onClick = {
-                                        val sId = state.cart.storeId ?: ""
-                                        if (sId.isNotBlank()) viewModel.addToCart(sId, item.productId)
-                                    },
-                                    modifier = Modifier.size(24.dp)
-                                ) {
-                                    Icon(Icons.Default.Add, contentDescription = "Increase", tint = Color.White, modifier = Modifier.size(16.dp))
-                                }
-                            }
                         }
                     }
-                }
-
-                // Fulfillment Mode Selector
-                item {
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Text("Select Fulfillment Mode", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
-                            selected = fulfillmentMode == "PICKUP",
-                            onClick = { fulfillmentMode = "PICKUP" },
-                            label = { Text("Store Pickup (Free)") },
-                            leadingIcon = { Icon(Icons.Default.Store, contentDescription = null) },
-                            modifier = Modifier.weight(1f)
-                        )
-                        FilterChip(
-                            selected = fulfillmentMode == "MERCHANT_DELIVERY",
-                            onClick = { fulfillmentMode = "MERCHANT_DELIVERY" },
-                            label = { Text("Delivery") },
-                            leadingIcon = { Icon(Icons.Default.Moped, contentDescription = null) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-
-                // Bill Summary
-                item {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            Text("Bill Summary", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Item Total", color = TextMuted, fontSize = 13.sp)
-                                Text(Formatters.formatPaise(subtotal), fontSize = 13.sp)
-                            }
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Delivery Fee", color = TextMuted, fontSize = 13.sp)
-                                Text(if (deliveryFee == 0) "FREE" else Formatters.formatPaise(deliveryFee), fontSize = 13.sp, color = if (deliveryFee == 0) ForestGreen else TextDark)
-                            }
-                            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("Grand Total", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                                Text(Formatters.formatPaise(total), fontWeight = FontWeight.Bold, fontSize = 15.sp, color = ForestGreen)
-                            }
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(20.dp))
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun BillRow(label: String, value: String, subtle: Boolean = false) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = label,
+            style = if (subtle) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
+            color = if (subtle) EveryBazaarColors.TextMuted else EveryBazaarColors.TextSecondary
+        )
+        Text(
+            text = value,
+            style = if (subtle) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
+            color = if (subtle) EveryBazaarColors.TextSecondary else EveryBazaarColors.Navy
+        )
     }
 }

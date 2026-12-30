@@ -1,5 +1,8 @@
 package com.ayushp0021.everythinglocal.core.network
 
+import com.ayushp0021.everythinglocal.core.common.AppEnvironment
+import com.ayushp0021.everythinglocal.core.common.AppLogger
+import com.ayushp0021.everythinglocal.core.common.EnvironmentConfig
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -17,50 +20,57 @@ import java.util.concurrent.TimeUnit
 open class BackendUnavailableException(
     val endpoint: String,
     cause: Throwable? = null,
-    message: String = "Unable to connect to EveryBazaar backend at $endpoint. Please verify that the server is online and reachable."
+    message: String = "Unable to connect to EveryBazaar backend. Please verify your internet connection."
 ) : IOException(message, cause)
 
+/**
+ * Strictly environment-isolated Retrofit/OkHttp client.
+ *
+ * Security invariants:
+ * - Zero hardcoded production or staging fallback URLs inside core:network.
+ * - Dynamic base-URL overrides are honored ONLY when environment == DEBUG and allowDebugUrlOverride == true.
+ * - Authorization and Cookie headers are redacted from HTTP logs.
+ * - HTTP 401/403 trigger explicit callbacks without swallowing errors or retrying silently.
+ */
 class NetworkClient(
+    val environmentConfig: EnvironmentConfig,
     private val tokenProvider: () -> String? = { null },
     private val storeIdProvider: () -> String? = { null },
-    val baseUrlProvider: () -> String = { DEFAULT_BASE_URL },
-    private val isDebug: Boolean = false
+    private val debugBaseUrlOverrideProvider: () -> String? = { null },
+    private val onUnauthorized: () -> Unit = {},
+    private val onForbidden: (String) -> Unit = {}
 ) {
-    companion object {
-        // Default live production Cloudflare Worker API URL
-        const val DEFAULT_BASE_URL = "https://everything-local-api.everything-local.workers.dev/api/"
-        const val PRODUCTION_BASE_URL = "https://everything-local-api.everything-local.workers.dev/api/"
-        const val STAGING_BASE_URL = "https://everybazaar-api-dev.everything-local.workers.dev/api/"
-    }
-
     private val json = Json {
         ignoreUnknownKeys = true
         coerceInputValues = true
         isLenient = true
     }
 
-    // Dynamic Base URL Interceptor: Allows overriding host/port/scheme in debug only. In release builds, locked to verified production.
+    private fun resolveEffectiveBaseUrl(): String {
+        if (environmentConfig.environment == AppEnvironment.DEBUG && environmentConfig.allowDebugUrlOverride) {
+            val overrideUrl = debugBaseUrlOverrideProvider()?.trim()
+            if (!overrideUrl.isNullOrBlank()) {
+                return if (overrideUrl.endsWith("/")) overrideUrl else "$overrideUrl/"
+            }
+        }
+        return environmentConfig.normalizedApiBaseUrl
+    }
+
     private val dynamicUrlInterceptor = Interceptor { chain ->
         var request = chain.request()
-        val rawBaseUrl = if (isDebug) baseUrlProvider() else PRODUCTION_BASE_URL
-        val currentBaseUrl = if (rawBaseUrl.endsWith("/")) rawBaseUrl else "$rawBaseUrl/"
-        val currentHttpUrl = currentBaseUrl.toHttpUrlOrNull()
-        if (currentHttpUrl != null) {
-            val updatedUrl = request.url.newBuilder()
-                .scheme(currentHttpUrl.scheme)
-                .host(currentHttpUrl.host)
-                .port(currentHttpUrl.port)
-                .encodedPath(
-                    if (request.url.encodedPath.startsWith(currentHttpUrl.encodedPath)) {
-                        request.url.encodedPath
-                    } else {
-                        val basePrefix = currentHttpUrl.encodedPath.removeSuffix("/")
-                        val reqPath = request.url.encodedPath.removePrefix("/api").removePrefix("/")
-                        "$basePrefix/$reqPath"
-                    }
-                )
-                .build()
-            request = request.newBuilder().url(updatedUrl).build()
+        if (environmentConfig.environment == AppEnvironment.DEBUG && environmentConfig.allowDebugUrlOverride) {
+            val currentHttpUrl = resolveEffectiveBaseUrl().toHttpUrlOrNull()
+            if (currentHttpUrl != null) {
+                val basePrefix = currentHttpUrl.encodedPath.removeSuffix("/")
+                val reqPath = request.url.encodedPath.removePrefix("/api").removePrefix("/")
+                val updatedUrl = request.url.newBuilder()
+                    .scheme(currentHttpUrl.scheme)
+                    .host(currentHttpUrl.host)
+                    .port(currentHttpUrl.port)
+                    .encodedPath("$basePrefix/$reqPath")
+                    .build()
+                request = request.newBuilder().url(updatedUrl).build()
+            }
         }
         chain.proceed(request)
     }
@@ -68,6 +78,7 @@ class NetworkClient(
     private val authInterceptor = Interceptor { chain ->
         val original = chain.request()
         val builder = original.newBuilder()
+            .header("X-App-Environment", environmentConfig.environment.label)
 
         tokenProvider()?.let { token ->
             if (token.isNotBlank()) {
@@ -81,41 +92,52 @@ class NetworkClient(
             }
         }
 
-        chain.proceed(builder.build())
+        val response = chain.proceed(builder.build())
+        when (response.code) {
+            401 -> onUnauthorized()
+            403 -> onForbidden("Access denied for this account or store.")
+        }
+        response
     }
 
-    // Connectivity Interceptor: Catches raw socket exceptions and surfaces human-friendly messages
     private val connectivityInterceptor = Interceptor { chain ->
         val request = chain.request()
         try {
             chain.proceed(request)
         } catch (e: ConnectException) {
-            val host = request.url.host
-            val port = request.url.port
             throw BackendUnavailableException(
-                endpoint = "${request.url}",
+                endpoint = request.url.encodedPath,
                 cause = e,
-                message = "Cannot connect to server at $host:$port. Please ensure the backend is running and reachable."
+                message = "Cannot connect to server (${request.url.host}). Please check your connection."
             )
         } catch (e: UnknownHostException) {
             throw BackendUnavailableException(
-                endpoint = "${request.url}",
+                endpoint = request.url.encodedPath,
                 cause = e,
-                message = "Unable to resolve server host '${request.url.host}'. Please check your network connection."
+                message = "Unable to resolve server host (${request.url.host}). Please check your network."
             )
         } catch (e: SocketTimeoutException) {
             throw BackendUnavailableException(
-                endpoint = "${request.url}",
+                endpoint = request.url.encodedPath,
                 cause = e,
-                message = "Connection to server timed out. Please try again."
+                message = "Connection timed out. Please try again."
             )
         } catch (e: IOException) {
             throw e
         }
     }
 
-    private val loggingInterceptor = HttpLoggingInterceptor().apply {
-        level = if (isDebug) HttpLoggingInterceptor.Level.BODY else HttpLoggingInterceptor.Level.NONE
+    private val loggingInterceptor = HttpLoggingInterceptor { message ->
+        android.util.Log.d("EveryBazaarHTTP", AppLogger.redact(message))
+    }.apply {
+        level = if (environmentConfig.enableHttpLogging) {
+            HttpLoggingInterceptor.Level.BASIC
+        } else {
+            HttpLoggingInterceptor.Level.NONE
+        }
+        redactHeader("Authorization")
+        redactHeader("Cookie")
+        redactHeader("Set-Cookie")
     }
 
     private val okHttpClient = OkHttpClient.Builder()
@@ -123,7 +145,7 @@ class NetworkClient(
         .addInterceptor(authInterceptor)
         .addInterceptor(connectivityInterceptor)
         .apply {
-            if (isDebug) {
+            if (environmentConfig.enableHttpLogging) {
                 addInterceptor(loggingInterceptor)
             }
         }
@@ -133,7 +155,7 @@ class NetworkClient(
         .build()
 
     val api: EverythingLocalApi = Retrofit.Builder()
-        .baseUrl(DEFAULT_BASE_URL)
+        .baseUrl(environmentConfig.normalizedApiBaseUrl)
         .client(okHttpClient)
         .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
         .build()
